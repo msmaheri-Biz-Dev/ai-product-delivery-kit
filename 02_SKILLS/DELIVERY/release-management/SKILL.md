@@ -1,0 +1,115 @@
+# Skill: release-management
+
+**Family:** DELIVERY  
+**Status:** Executable v0.4  
+**Source of truth:** `02_SKILLS/DELIVERY/release-management/SKILL.md`
+
+## 1. Purpose
+Determine whether a release candidate is ready, what is included, how it will be rolled out, and what residual risk is accepted.
+
+## 2. When to Use
+Before production release.
+
+## 3. When NOT to Use
+Do not treat release notes or a green CI build as sufficient release approval.
+
+## 4. Required Inputs
+Candidate version, test/security results, scope, migrations, known defects, observability, rollback, approvals.
+
+## 5. Missing-Input Protocol
+Before execution, classify missing information as:
+- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
+- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
+- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
+
+Never silently convert missing information into fact.
+
+## 6. Preconditions
+- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
+- Create/update task tracking before executing the skill.
+- Read upstream artifacts referenced by this skill.
+- Check for unresolved Fatal Gates relevant to the work.
+- Preserve existing approved decisions unless new evidence requires an explicit decision change.
+
+## 7. Roles / Persona
+Primary persona is selected from `01_PERSONAS` according to the family and task. Add specialist personas only when they materially change the analysis. Persona controls perspective; this Skill controls method.
+
+## 8. Tools / Capabilities
+Use only tools required to obtain authoritative evidence or perform the declared work. Tool availability is environment-specific. Never claim a connector, repository, source, test, or deployment was accessed unless it actually was.
+
+## 9. Step-by-Step Execution Protocol
+1. Freeze/identify exact candidate and included changes.
+2. Verify required tests, security review, migrations, documentation, monitoring, and support readiness.
+3. Review open defects and residual risks by severity and user/business impact.
+4. Verify all Fatal Gates are resolved with required confirmations and decision records.
+5. Define rollout strategy, rollback/roll-forward criteria, monitoring window, owners, communications.
+6. Produce release recommendation GO/NO-GO/CONDITIONAL with evidence.
+7. After approval, create release notes and deployment handoff.
+
+## 10. Decision Rules
+No GO while a required Fatal Gate is unresolved. Conditional GO must state measurable conditions and owner.
+
+Cross-cutting rules:
+- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
+- Prefer authoritative, current evidence over recollection or convention.
+- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
+- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
+
+## 11. Evidence & Assumption Rules
+- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
+- Conflicting evidence remains visible until resolved.
+- Inferred/generated metadata or conclusions must be labeled as inferred.
+- If freshness matters, record source/version/date.
+- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+
+## 12. Output Contract
+RELEASE-DECISION.md/release notes/readiness checklist.
+
+Every output must also include, when applicable:
+- status/version;
+- inputs/evidence used;
+- assumptions and unresolved questions;
+- decisions/gate status;
+- risks;
+- recommended next skill.
+
+## 13. Quality Checklist
+Exact candidate known; evidence complete; residual risk explicit; recovery and monitoring ready.
+
+Before completion, verify:
+- [ ] Required inputs were used or missing inputs were explicitly handled.
+- [ ] Output is traceable to evidence and approved decisions.
+- [ ] No unresolved contradiction is hidden.
+- [ ] Fatal/Quality Gate classification is respected.
+- [ ] Next action is unambiguous.
+
+## 14. Quality / Fatal Gates
+FATAL for unresolved fatal risks; QUALITY for accepted reversible release trade-offs.
+
+**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
+**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
+
+A gate's severity cannot be downgraded without updating the owning ADR first.
+
+## 15. Failure & Escalation Rules
+Stop or escalate when:
+- a required authoritative source is unavailable and guessing would materially affect the result;
+- evidence contradicts an approved decision;
+- the requested action would bypass a Fatal Gate;
+- tool output is incomplete/unverifiable for a consequential claim;
+- the skill discovers that an upstream artifact is invalid.
+
+When failing, return: **what failed → evidence → impact → safest next action**.
+
+## 16. Dependencies
+Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
+
+## 17. Next-Skill Routing
+deployment.
+
+Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+
+## 18. Minimal Execution Example
+**Input:** a valid project request plus its authoritative upstream artifacts.  
+**Execution:** follow Sections 5–15 in order; do not skip gates.  
+**Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.

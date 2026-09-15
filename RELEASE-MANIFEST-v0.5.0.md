@@ -28,6 +28,10 @@ Deterministic tree SHA-256 (SHA-256 of sorted `<file-sha256> <relative-path>` li
 
 `08_ADAPTERS/CLAUDE_CODE_V050/` is a new v0.5.0 layer built beside the frozen baseline. It includes 41 wrappers, 19 RAG contract bindings, plugin metadata, collision-safe installers, validation, and standalone packaging. Its presence does not alter the frozen tree hash above.
 
+## Codex installation addition
+
+`09_TOOLS/install-codex-layer.ps1` materializes all 41 canonical skills into the configured Codex home, stores shared runtime context under `aipdk/v0.5.0/`, rejects collisions by default, and requires explicit `-Force` for refresh.
+
 ## Truthfulness boundary
 
 Passing release checks proves package structure, required specification sections, adapter freeze, and readable ZIP integrity. It does not claim external deployment, connector, corpus, model, or benchmark validation.

@@ -35,6 +35,12 @@ else {
 
 $requiredReleaseFiles = @('README.md','RAG-FAMILY-DEEP-AUDIT-v0.5.0.md','SKILL-COVERAGE-v0.5.0.md','RELEASE-MANIFEST-v0.5.0.md','03_WORKFLOWS/knowledge-base-to-rag.md')
 foreach ($item in $requiredReleaseFiles) { if (-not (Test-Path -LiteralPath (Join-Path $KitRoot $item))) { $errors.Add("Missing release file: $item") } }
+$codexInstaller = Join-Path $KitRoot '09_TOOLS/install-codex-layer.ps1'
+if (-not (Test-Path -LiteralPath $codexInstaller)) { $errors.Add('Codex Layer installer missing.') }
+else {
+  $installerText = Get-Content -Raw -LiteralPath $codexInstaller
+  foreach ($token in @('TargetCodexHome','CODEX_HOME','Expected 41 canonical skills','RAG-CROSS-SKILL-CONTRACT.md','-Force')) { if (-not $installerText.Contains($token)) { $errors.Add("Codex installer missing safety token: $token") } }
+}
 $releaseManifest = Get-Content -Raw -LiteralPath (Join-Path $KitRoot 'RELEASE-MANIFEST-v0.5.0.md')
 if (-not $releaseManifest.Contains('Direct parent / release baseline: `AI-Product-Delivery-Kit-v0.4.3.zip`')) { $errors.Add('Release manifest direct parent must be v0.4.3.') }
 if (-not $releaseManifest.Contains('Original audited source: `ai-product-delivery-kit-v0.4.2.zip`')) { $errors.Add('Release manifest must preserve v0.4.2 as historical source provenance.') }

@@ -25,9 +25,71 @@ Reusable, Codex-oriented (Claude Code compatibility documented in `06_PLUGINS-TO
 ## Start a product
 Copy `PROJECTS/_template/` to a new project folder, complete `CONTEXT.md`, then ask the orchestrator to run `idea-to-product` or another workflow.
 
+## Easy installation
+
+Claude Code and Codex discover skills in different locations, so use the section for your application. You need Git plus the selected application already installed and signed in.
+
+### Install for Claude Code — Windows
+
+Open PowerShell and paste the complete block. Replace `C:\Projects\MyApp` with your project folder:
+
+```powershell
+git clone https://github.com/msmaheri-Biz-Dev/ai-product-delivery-kit.git
+cd ai-product-delivery-kit
+.\08_ADAPTERS\CLAUDE_CODE_V050\scripts\install-claude-layer.ps1 -TargetProject "C:\Projects\MyApp"
+cd "C:\Projects\MyApp"
+claude
+```
+
+Inside Claude Code, run `/skills`, then try `/product-discovery`. To update an existing installation, run the installer again with `-Force`.
+
+### Install for Claude Code — Linux, macOS, or WSL
+
+```bash
+git clone https://github.com/msmaheri-Biz-Dev/ai-product-delivery-kit.git
+cd ai-product-delivery-kit
+chmod +x 08_ADAPTERS/CLAUDE_CODE_V050/scripts/install-claude-layer.sh
+./08_ADAPTERS/CLAUDE_CODE_V050/scripts/install-claude-layer.sh /path/to/my-project
+cd /path/to/my-project
+claude
+```
+
+Use `--force` as the second installer argument only when intentionally updating an existing installation.
+
+### Install for Codex — Windows
+
+Open PowerShell and paste the block below. It uses `CODEX_HOME` when configured; otherwise it installs under `%USERPROFILE%\.codex`.
+
+```powershell
+git clone https://github.com/msmaheri-Biz-Dev/ai-product-delivery-kit.git
+cd ai-product-delivery-kit
+.\09_TOOLS\install-codex-layer.ps1
+```
+
+Restart Codex after the first installation, open your software project, and invoke a skill such as `$product-discovery` or `$rag-architecture`. To update the installed kit later:
+
+```powershell
+git pull
+.\09_TOOLS\install-codex-layer.ps1 -Force
+```
+
+To install into a non-default Codex directory:
+
+```powershell
+.\09_TOOLS\install-codex-layer.ps1 -TargetCodexHome "D:\CodexData"
+```
+
+### Verify the source kit before installation
+
+```powershell
+.\09_TOOLS\validate-v0.5.0.ps1
+```
+
+The installer never claims that external MCP servers, connectors, credentials, or deployment environments are available. Configure those separately when a selected skill requires them.
+
 
 ## Claude Code
-Use `08_ADAPTERS/CLAUDE_CODE/` to expose canonical skills as project-level Claude Code skills without copying operational logic. Install the generated wrappers into a target project `.claude/skills/` directory, then invoke them with `/<skill-name>`. See `06_PLUGINS-TOOLS/CLAUDE-CODE-COMPATIBILITY.md` for verified vs manual-test items.
+Use `08_ADAPTERS/CLAUDE_CODE_V050/` for the current project installer or plugin package. The legacy `08_ADAPTERS/CLAUDE_CODE/` directory is retained as the frozen v0.4.2 baseline. See `06_PLUGINS-TOOLS/CLAUDE-CODE-COMPATIBILITY.md` for verified versus environment-dependent checks.
 
 
 ## v0.4 — Executable Skills

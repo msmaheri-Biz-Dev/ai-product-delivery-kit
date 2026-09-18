@@ -14,7 +14,7 @@ Reusable, Codex-oriented (Claude Code compatibility documented in `06_PLUGINS-TO
 - `PROJECTS`: project-specific context; do not copy product facts into skills.
 
 ## Execution contract
-1. Start with `00_CORE/ORCHESTRATOR.md`.
+1. Start with `$aipdk` in Codex or `/aipdk` in Claude Code. This public orchestrator loads `00_CORE/ORCHESTRATOR.md`, selects the workflow, and invokes internal skills automatically.
 2. Create/update task tracking before workflow/skill execution.
 3. Load project context, classify intent, select workflow and skills.
 4. Activate referenced personas and only the tools required by the skill.
@@ -41,7 +41,7 @@ cd "C:\Projects\MyApp"
 claude
 ```
 
-Inside Claude Code, run `/skills`, then try `/product-discovery`. To update an existing installation, run the installer again with `-Force`.
+Inside Claude Code, run `/aipdk پروژه را تا گیت بعدی جلو ببر`. The orchestrator selects and sequences all internal skills. To update an existing installation, run the installer again with `-Force`.
 
 ### Install for Claude Code — Linux, macOS, or WSL
 
@@ -66,7 +66,7 @@ cd ai-product-delivery-kit
 .\09_TOOLS\install-codex-layer.ps1
 ```
 
-Restart Codex after the first installation, open your software project, and invoke a skill such as `$product-discovery` or `$rag-architecture`. To update the installed kit later:
+Restart Codex after the first installation, open your software project, and invoke `$aipdk پروژه را شروع کن` or `$aipdk پروژه را تا گیت بعدی جلو ببر`. You do not need to load product, engineering, testing, or RAG skills one by one. To update the installed kit later:
 
 ```powershell
 git pull
@@ -118,4 +118,18 @@ All RAG artifacts conform to `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`, including s
 
 ## Claude Layer v0.5.0
 
-`08_ADAPTERS/CLAUDE_CODE_V050/` is the new distributable Claude Code layer. It installs all 41 canonical skills with Claude-compatible frontmatter, vendors runtime support under `.claude/aipdk/`, and makes all 19 RAG wrappers Cross-Skill-Contract-aware. The legacy `08_ADAPTERS/CLAUDE_CODE/` baseline remains byte-identical to v0.4.2 for rollback and comparison.
+`08_ADAPTERS/CLAUDE_CODE_V050/` is the distributable Claude Code layer. It installs 42 canonical skills with Claude-compatible frontmatter. `/aipdk` is the normal entry point: it manages project state, chooses the workflow, enforces gates, and routes the other 41 internal skills. The legacy `08_ADAPTERS/CLAUDE_CODE/` baseline remains byte-identical to v0.4.2 for rollback and comparison.
+
+## One-command project management
+
+For normal use, invoke only the kit orchestrator:
+
+```text
+# Codex
+$aipdk پروژه را بررسی کن و تا گیت بعدی جلو ببر
+
+# Claude Code
+/aipdk پروژه را بررسی کن و تا گیت بعدی جلو ببر
+```
+
+The orchestrator creates or resumes `.aipdk/` project state, selects the correct workflow and next valid step, invokes the required internal skills, persists artifacts and decisions, and stops only at a human gate, genuine blocker, authorization boundary, validation failure, or completed scope.

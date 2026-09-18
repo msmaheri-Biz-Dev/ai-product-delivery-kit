@@ -7,7 +7,14 @@ $ragOrder = @('document-ingestion','document-processing','chunking-strategy','me
 $allRag = @($ragOrder + 'rag-architecture')
 
 $skillFiles = @(Get-ChildItem -LiteralPath (Join-Path $KitRoot '02_SKILLS') -Filter 'SKILL.md' -File -Recurse)
-if ($skillFiles.Count -ne 41) { $errors.Add("Expected 41 canonical skills; found $($skillFiles.Count).") }
+if ($skillFiles.Count -ne 42) { $errors.Add("Expected 42 canonical skills; found $($skillFiles.Count).") }
+$orchestratorSkill = Join-Path $KitRoot '02_SKILLS/CORE/aipdk/SKILL.md'
+$orchestratorReference = Join-Path $KitRoot '02_SKILLS/CORE/aipdk/references/state-and-routing.md'
+if (-not (Test-Path -LiteralPath $orchestratorSkill) -or -not (Test-Path -LiteralPath $orchestratorReference)) { $errors.Add('AIPDK selector/state-manager skill or routing reference missing.') }
+else {
+  $orchestratorText = Get-Content -Raw -LiteralPath $orchestratorSkill
+  foreach ($token in @('single entry point','.aipdk/','Select the smallest valid workflow','Internal skill selection','Continue through subsequent ready steps','Fatal Gate','HANDOFF.md')) { if (-not $orchestratorText.Contains($token)) { $errors.Add("AIPDK orchestrator missing behavior: $token") } }
+}
 
 $mandatory = @('## 1. Purpose','## 4. Required Inputs','## 7. Roles / Persona','## 9. Step-by-Step Execution Protocol','## 10. Decision Rules','## 12. Output Contract','## 14. Quality / Fatal Gates','## 15. Failure & Escalation Rules','## 17. Next-Skill Routing','## 18. Minimal Execution Example')
 foreach ($skill in $allRag) {
@@ -39,7 +46,7 @@ $codexInstaller = Join-Path $KitRoot '09_TOOLS/install-codex-layer.ps1'
 if (-not (Test-Path -LiteralPath $codexInstaller)) { $errors.Add('Codex Layer installer missing.') }
 else {
   $installerText = Get-Content -Raw -LiteralPath $codexInstaller
-  foreach ($token in @('TargetCodexHome','CODEX_HOME','Expected 41 canonical skills','RAG-CROSS-SKILL-CONTRACT.md','-Force')) { if (-not $installerText.Contains($token)) { $errors.Add("Codex installer missing safety token: $token") } }
+  foreach ($token in @('TargetCodexHome','CODEX_HOME','Expected 42 canonical skills','entrypoint=','$aipdk','RAG-CROSS-SKILL-CONTRACT.md','-Force')) { if (-not $installerText.Contains($token)) { $errors.Add("Codex installer missing safety token: $token") } }
 }
 $releaseManifest = Get-Content -Raw -LiteralPath (Join-Path $KitRoot 'RELEASE-MANIFEST-v0.5.0.md')
 if (-not $releaseManifest.Contains('Direct parent / release baseline: `AI-Product-Delivery-Kit-v0.4.3.zip`')) { $errors.Add('Release manifest direct parent must be v0.4.3.') }
@@ -64,7 +71,7 @@ if (-not (Test-Path -LiteralPath $claudeLayerValidator)) { $errors.Add('Claude L
 else { & $claudeLayerValidator -LayerRoot (Join-Path $KitRoot '08_ADAPTERS/CLAUDE_CODE_V050') }
 
 if ($errors.Count) { foreach ($item in $errors) { Write-Error $item }; exit 1 }
-Write-Output "PASS: 41 skills present; 19 RAG skills validated; 18 deep-audit addenda complete."
+Write-Output "PASS: 42 skills present, including the AIPDK orchestrator; 19 RAG skills validated; 18 deep-audit addenda complete."
 Write-Output "PASS: Cross-Skill Contract and canonical route validated."
 Write-Output "PASS: Claude Code adapter frozen (45 files; tree SHA-256 $adapterTreeHash)."
 Write-Output 'PASS: Claude Layer v0.5.0 is present and validated beside the frozen baseline.'

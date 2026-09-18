@@ -11,7 +11,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($OutputZip)
 try {
   $entries = @($archive.Entries | Where-Object { -not [string]::IsNullOrEmpty($_.Name) })
-  if ($entries.Count -lt 125) { throw "Claude Layer ZIP incomplete: $($entries.Count) files." }
+  if ($entries.Count -lt 128) { throw "Claude Layer ZIP incomplete: $($entries.Count) files." }
   foreach ($entry in $entries) { $stream=$entry.Open(); try {$buffer=New-Object byte[] 8192; while($stream.Read($buffer,0,$buffer.Length)-gt 0){}} finally {$stream.Dispose()} }
   Write-Output "PASS: Claude Layer ZIP read/CRC integrity ($($entries.Count) files): $OutputZip"
 } finally { $archive.Dispose() }

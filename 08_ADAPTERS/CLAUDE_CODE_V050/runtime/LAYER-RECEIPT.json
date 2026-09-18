@@ -1,7 +1,8 @@
 {
   "layer": "aipdk-claude-layer",
   "version": "0.5.0",
-  "installed_at": "2026-09-15T17:44:14.5984357Z",
-  "skills": 41,
+  "installed_at": "2026-09-18T11:31:05.3338564Z",
+  "skills": 42,
+  "entrypoint": "/aipdk",
   "rag_contract": "05_RULES/RAG-CROSS-SKILL-CONTRACT.md"
 }

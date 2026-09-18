@@ -48,7 +48,7 @@ The findings are based on current Claude Code/Anthropic documentation reviewed o
 ## Claude Layer v0.5.0
 
 - Implemented under `08_ADAPTERS/CLAUDE_CODE_V050/`; the legacy frozen adapter remains available separately.
-- Installs all 41 canonical skills as self-contained snapshots with Claude-compatible frontmatter.
+- Installs all 42 canonical skills as self-contained snapshots with Claude-compatible frontmatter; `/aipdk` is the normal entry point and routes the other skills automatically.
 - Vendors core/persona/workflow/template/rule dependencies under `.claude/aipdk/` and writes an installation receipt.
 - Makes all 19 RAG wrappers explicitly require the v0.5.0 Cross-Skill Contract.
 - Performs collision checks by default; refresh requires explicit force.

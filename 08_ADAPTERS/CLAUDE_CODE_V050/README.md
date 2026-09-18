@@ -4,7 +4,7 @@ This is the runnable Claude Code distribution layer for AI Product Delivery Kit 
 
 ## Contents
 
-- 41 self-contained plugin skills under `skills/` and 41 traceability wrappers under `generated/`.
+- 42 self-contained plugin skills under `skills/` and 42 traceability wrappers under `generated/`, including the `/aipdk` selector and project manager.
 - Cross-platform installers that materialize all canonical skills under `.claude/skills/`.
 - Runtime context under `.claude/aipdk/`: core, personas, workflows, templates, rules, and release records.
 - RAG-aware instructions requiring the Cross-Skill Contract before any of the 19 RAG skills executes.
@@ -28,6 +28,6 @@ Use `-Force` or `--force` only to refresh an existing AIPDK installation. The de
 
 ## Runtime
 
-In project-install mode invoke `/<skill-name>`. In plugin mode, Claude namespaces commands as `/ai-product-delivery-kit:<skill-name>`. Installed/plugin skill bodies are snapshots of canonical v0.5.0 content with Claude-compatible frontmatter. For RAG work, Claude MUST read the bundled Cross-Skill Contract and preserve stable IDs, provenance, access/license controls, version tuples, gates, and routing.
+In project-install mode start with `/aipdk`; it selects and sequences the internal skills. In plugin mode start with `/ai-product-delivery-kit:aipdk`. Installed/plugin skill bodies are snapshots of canonical v0.5.0 content with Claude-compatible frontmatter. For RAG work, Claude MUST read the bundled Cross-Skill Contract and preserve stable IDs, provenance, access/license controls, version tuples, gates, and routing.
 
 Edit canonical skills first, validate this layer, and then reinstall explicitly. Capability labels such as GitHub, Drive, Notion, Linear, and Jira do not prove a corresponding MCP server, CLI, plugin, or credential exists.

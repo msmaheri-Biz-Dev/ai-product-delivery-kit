@@ -13,7 +13,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($OutputZip)
 try {
   $entries = @($archive.Entries | Where-Object { -not [string]::IsNullOrEmpty($_.Name) })
-  if ($entries.Count -lt 265) { throw "ZIP incomplete: expected at least 265 files, found $($entries.Count)." }
+  if ($entries.Count -lt 270) { throw "ZIP incomplete: expected at least 270 files, found $($entries.Count)." }
   $duplicates = @($entries | Group-Object FullName | Where-Object Count -gt 1)
   if ($duplicates.Count) { throw "ZIP contains duplicate paths: $($duplicates.Name -join ', ')" }
   foreach ($entry in $entries) {

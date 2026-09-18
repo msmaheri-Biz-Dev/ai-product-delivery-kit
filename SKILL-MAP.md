@@ -4,6 +4,7 @@
 
 | Family | Skill | Primary purpose |
 |---|---|---|
+| CORE | `$aipdk` | Select and execute the project workflow, persist state, enforce gates, and route internal skills automatically. |
 | PRODUCT | `$product-discovery` | Frame evidence-backed product opportunities. |
 | PRODUCT | `$problem-framing` | Convert a vague idea into a bounded problem statement. |
 | PRODUCT | `$requirement-analysis` | Derive functional/non-functional requirements and business rules. |

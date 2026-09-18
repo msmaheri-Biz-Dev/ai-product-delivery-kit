@@ -13,7 +13,7 @@
 
 ## Invariants
 
-1. All 41 canonical skill names are unique after family flattening.
+1. All 42 canonical skill names are unique after family flattening; `aipdk` is the public orchestrator entry point.
 2. Installed skills include Claude-compatible frontmatter plus the complete canonical body.
 3. Runtime support stays inside `.claude/aipdk/`, avoiding top-level project collisions.
 4. RAG execution loads the v0.5.0 Cross-Skill Contract before domain work.

@@ -11,7 +11,7 @@
 
 ## Scope
 
-- Retains the complete v0.4.3 release, whose original audited content baseline was v0.4.2: core, personas, all 41 canonical skills, workflows, templates, rules, plugins/tools, memory, adapter, project template, RAG deep-audit additions, and Claude Layer.
+- Retains the complete v0.4.3 release, whose original audited content baseline was v0.4.2, and adds the `aipdk` project orchestrator as the 42nd canonical skill.
 - Deep-audits all 18 RAG skills not previously promoted.
 - Consistency-checks `rag-architecture` without modifying it.
 - Adds the RAG Cross-Skill Contract, audit report, v0.5.0 maturity coverage, release tools, and this manifest.
@@ -26,11 +26,11 @@ Deterministic tree SHA-256 (SHA-256 of sorted `<file-sha256> <relative-path>` li
 
 ## Claude Layer addition
 
-`08_ADAPTERS/CLAUDE_CODE_V050/` is a new v0.5.0 layer built beside the frozen baseline. It includes 41 wrappers, 19 RAG contract bindings, plugin metadata, collision-safe installers, validation, and standalone packaging. Its presence does not alter the frozen tree hash above.
+`08_ADAPTERS/CLAUDE_CODE_V050/` includes 42 wrappers and self-contained skills, the `/aipdk` entry point, 19 RAG contract bindings, plugin metadata, collision-safe installers, validation, and standalone packaging.
 
 ## Codex installation addition
 
-`09_TOOLS/install-codex-layer.ps1` materializes all 41 canonical skills into the configured Codex home, stores shared runtime context under `aipdk/v0.5.0/`, rejects collisions by default, and requires explicit `-Force` for refresh.
+`09_TOOLS/install-codex-layer.ps1` materializes all 42 canonical skills into the configured Codex home, stores shared runtime context under `aipdk/v0.5.0/`, rejects collisions by default, and exposes `$aipdk` as the single project-management entry point.
 
 ## Truthfulness boundary
 

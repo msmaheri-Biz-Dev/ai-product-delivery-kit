@@ -1,7 +1,7 @@
 # Skill: project-bootstrap
 
 **Family:** DELIVERY  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/DELIVERY/project-bootstrap/SKILL.md`
 
 ## 1. Purpose
@@ -113,3 +113,50 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Product Manager (new product) or Solution Architect (adopting an existing codebase)
+- **Reviewer:** the human owner — bootstrap ends with their confirmation of context and workflow.
+
+### Mode Selection
+| Situation | Mode |
+|---|---|
+| No code, idea or brief only | **greenfield** — copy `PROJECTS/_template/`, run `aipdk init` |
+| Existing repository, with or without docs | **adoption** — map, don't copy (below) |
+
+### Adoption Loop (existing project)
+1. **Inventory what already plays each Kit role** before creating anything:
+   | Kit role | Look for | If found |
+   |---|---|---|
+   | CONTEXT | README, CLAUDE.md, AGENTS.md, architecture docs | reference it; create `CONTEXT.md` only for missing facts |
+   | DECISIONS | `docs/adr/`, `decisions/`, DECISIONS.md | keep it as the decision log; do not duplicate entries |
+   | HANDOFF | HANDOFF.md, STATUS, NOTES | keep it; Kit handoff lines go there |
+   | Backlog / plan | ROADMAP.md, issues, TODO | keep it; changes link to its items |
+   | Agent rules | CLAUDE.md, AGENTS.md, CONTRIBUTING | authoritative for git/deploy; Kit adds gates only |
+2. **Decide delivery roots:** one per independently owned/deployed unit (monorepo: per app), recorded in CONTEXT → `## Delivery Root`. Run `aipdk init` in each.
+3. **Do not baseline specs yet.** Specs are captured per capability when a change first touches it (`spec-baseline`).
+4. Write a **mapping note** (≤ 20 lines) into the existing agent rules file or CONTEXT: where Kit artifacts live, which existing files play which role, first command (`/deliver`).
+5. Record open unknowns that block safe work (production data locations, deploy ownership) and ask only for those.
+
+### Mandatory Output Schema
+```markdown
+# Bootstrap: <project> (<greenfield | adoption>)
+## 1. Role mapping        (Kit role → existing file or new file)
+## 2. Delivery roots       (path → owned app/unit)
+## 3. Agent rules that override Kit defaults
+## 4. First workflow and first change candidate
+## 5. Blocking unknowns / owner questions
+## 6. Owner confirmation   (who, date)
+```
+
+### Exit Criteria
+READY when every Kit role maps to exactly one file, delivery roots exist and `aipdk validate --all` passes, the mapping note is in place, and the owner confirmed. Creating a second file for a role that an existing file already fills is a defect.
+
+### Anti-patterns
+- Copying the whole template into a mature repo and leaving empty duplicates beside the real HANDOFF/ROADMAP.
+- Baselining every capability on day one.
+- Letting Kit defaults override the project's deploy/confirmation rules.
+
+### Worked Example
+Adopting a pnpm monorepo with five apps, `HANDOFF.md`, `ROADMAP.md`, `CLAUDE.md` (worktree + ship rules) and `docs/adr/`. Mapping: CONTEXT → CLAUDE.md + ADR-001 (no new file); DECISIONS → `docs/adr/`; HANDOFF → existing HANDOFF.md; plan → ROADMAP.md; agent rules → CLAUDE.md (authoritative for git/deploy). Delivery roots: `apps/trip/delivery/`, `apps/coach/delivery/`, … (each app is its own worker and branch prefix). Mapping note: 12 lines appended to CLAUDE.md. First change candidate: the next ROADMAP item for the trip app. No specs baselined yet.

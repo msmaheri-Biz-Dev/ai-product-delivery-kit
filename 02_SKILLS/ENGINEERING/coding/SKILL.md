@@ -157,3 +157,6 @@ DONE only when acceptance behavior is implemented, relevant automated checks act
 
 ### Worked Example
 For a bug allowing unauthorized status updates: first reproduce with a failing authorization test, enforce authorization at server/domain boundary, run regression tests, then report the exact commands/results. Do not fix only by hiding the UI button.
+
+## 20. Change-Unit Addendum (v0.6.0)
+Inside a change folder: read `context.md` and the deltas before editing; work task by task in `tasks.md` order; tick a task only when its code *and* tests exist and the relevant check passes; if a task reveals ambiguity or a wrong requirement, stop, add an `[open]` item to `clarifications.md`, move `STATUS.md` back to `proposed` with a log line, and route to `clarify` — never silently implement a different behavior than the delta states. Append commands actually run to `tasks.md` → `## Evidence`.

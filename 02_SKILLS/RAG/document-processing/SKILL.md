@@ -1,7 +1,7 @@
 # Skill: document-processing
 
 **Family:** RAG  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.5.0 (deep audit: RAG family)  
 **Source of truth:** `02_SKILLS/RAG/document-processing/SKILL.md`
 
 ## 1. Purpose

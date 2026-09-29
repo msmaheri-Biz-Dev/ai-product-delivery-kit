@@ -4,3 +4,6 @@
 
 ## Gate note
 A gate's classification is owned by the relevant ADR/GATES artifact. A QUALITY architecture gate must be reclassified in the owning ADR before proceeding if review discovers a fatal-risk category.
+
+## v0.6.0 rule
+After `implementation-planning`, each increment is executed as a change under `delivery/changes/` via `change-to-production` (from `change-proposal` onward). The PRD and ADRs stay the source of intent and decisions; `delivery/specs/` becomes the source of shipped behavior.

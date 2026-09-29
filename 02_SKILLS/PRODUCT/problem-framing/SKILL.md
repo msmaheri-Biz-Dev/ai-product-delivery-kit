@@ -1,7 +1,7 @@
 # Skill: problem-framing
 
 **Family:** PRODUCT  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/PRODUCT/problem-framing/SKILL.md`
 
 ## 1. Purpose
@@ -114,3 +114,54 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Product Manager
+- **Reviewer:** Business Analyst (testability of the frame); UX Designer when the problem is a user-experience failure; Security Reviewer when a constraint touches personal data or safety.
+
+### Framing Loop
+1. Draft the one-sentence problem. Reject it if it contains a solution noun ("we need a dashboard") — rewrite as actor + unmet need + consequence.
+2. Run **5-whys to a controllable cause**: stop when the next "why" leaves the team's control or evidence runs out; mark each level FACT / HYPOTHESIS.
+3. Write current vs desired state as *observable* statements (what a user/system does, how often, with what result).
+4. Stress-test with three probes; if any fails, iterate from step 1:
+   - **Solution-swap:** can at least two different solutions be judged against this frame?
+   - **Stranger test:** could someone outside the team say whether the problem is solved?
+   - **Non-goal test:** are the most tempting adjacent problems explicitly excluded?
+5. Rank assumptions by *invalidation power* (if false, is the frame wrong?) × *confidence*; the top items become validation work.
+6. If evidence supports materially different framings, present them side by side with what would distinguish them — do not merge.
+
+### Assumption Rubric
+| Invalidation power \ Confidence | High | Medium | Low |
+|---|---|---|---|
+| Frame collapses if false | note | validate before PRD | **BLOCKING** — validate first |
+| Scope changes if false | note | note | validate before PRD |
+| Minor | — | — | note |
+
+### Mandatory Output Schema
+```markdown
+# Problem Frame: <name>
+## 1. Problem statement            (one sentence, no solution)
+## 2. Actors and affected parties
+## 3. Current state → desired state (observable)
+## 4. Causes                        (FACT / HYPOTHESIS per level)
+## 5. Scope and non-goals
+## 6. Success and failure signals
+## 7. Constraints and invariants    (FATAL candidates marked)
+## 8. Assumption register           (rubric cell per item)
+## 9. Alternative framings          (if any)
+## 10. Readiness                    READY / NOT READY + reasons
+## 11. Next skill
+```
+
+### Exit Criteria
+**READY** only when: all three probes pass; no BLOCKING assumption is open; success and failure signals are observable; FATAL constraint candidates are listed. Otherwise **NOT READY** with the specific failing probe or assumption.
+
+### Anti-patterns
+- The frame is a feature request restated ("users need export").
+- Root cause asserted without evidence and not marked HYPOTHESIS.
+- Non-goals left empty "to keep options open".
+- Success defined as delivery ("feature shipped") instead of an outcome.
+
+### Worked Example
+Request: "Add reminders to the trip app." Draft 1 names a solution → rejected. Reframed: "Couples miss booking deadlines for planned trips (3 of 5 recent trips had a missed hotel-hold expiry), costing money and causing conflict." Whys: deadlines live in emails (FACT, owner report) → the app has no deadline field (FACT, schema) → nobody enters them (HYPOTHESIS). Probes: solution-swap passes (reminders, shared calendar, booking integration are all judgeable); non-goals: price tracking, booking itself. BLOCKING assumption: "couples would enter deadlines if a field existed" — low confidence → validate with 3 couples before the PRD. Verdict: NOT READY until that check is done.

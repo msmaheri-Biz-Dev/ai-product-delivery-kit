@@ -1,7 +1,7 @@
 # Skill: product-metrics
 
 **Family:** PRODUCT  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/PRODUCT/product-metrics/SKILL.md`
 
 ## 1. Purpose
@@ -114,3 +114,51 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Product Manager
+- **Reviewer:** Software Engineer or AI Engineer (instrumentation feasibility, data source); Security Reviewer when a metric needs personal data.
+
+### Metric Definition Loop
+1. Build the tree: goal → 1–2 **outcome** metrics → 2–4 **leading** indicators → **guardrails** (quality, safety, privacy, cost, reliability) → **operational** health.
+2. Define each metric with the card below. A metric without numerator, denominator and source is not defined — stop and fix.
+3. **Detectability check:** with the expected volume, can the metric move detectably within the decision window? If not (a small product may have a handful of users), switch to event counts or qualitative signals and say so explicitly.
+4. **Goodhart check:** for each outcome/leading metric, write how it could improve while users are worse off; if plausible, add a counter-metric guardrail.
+5. Write decision rules before collecting data: what is done if the metric rises, falls or stays flat.
+
+### Metric Card (mandatory per metric)
+```markdown
+### M-<n>: <name>  (outcome | leading | guardrail | operational)
+- Definition: numerator / denominator, unit, window
+- Source of truth and event/data needed:
+- Segments:
+- Baseline: <value | unknown — provisional target>
+- Target / threshold and rationale:
+- Owner and review cadence:
+- Decision rule: if ↑ … / if ↓ … / if flat …
+- Gaming risk and counter-metric:
+- Privacy: personal data used? (y/n; minimisation / lawful basis)
+```
+
+### Mandatory Output Schema
+```markdown
+# Metrics: <product / feature>
+## 1. Metric tree
+## 2. Metric cards
+## 3. Instrumentation requirements   (events, properties, where emitted — each becomes a change)
+## 4. Detectability note
+## 5. Review cadence and owners
+```
+
+### Exit Criteria
+READY when every metric has a complete card, every outcome metric has a guardrail, the detectability note is explicit, and instrumentation needs are listed as implementable items. Measurement that requires prohibited personal data → FATAL, stop.
+
+### Anti-patterns
+- Vanity counts (page views) used as outcomes.
+- Targets invented without a baseline and not marked provisional.
+- Aggregates only, hiding a harmed segment.
+- Statistical targets on populations too small to ever show a change.
+
+### Worked Example
+Goal: fewer missed booking deadlines. Outcome M-1: missed deadlines per planned trip (numerator: deadlines passed without "booked" status; denominator: trips with ≥1 deadline; window: trip lifetime; source: trips + deadlines tables). Volume: about 6 trips a year → not statistically detectable → report per trip plus a quarterly owner interview. Leading M-2: % of trips with ≥1 deadline entered. Guardrail M-3: reminders dismissed without action (spam risk). Decision rule: if M-2 < 50% after 2 trips, revisit the entry UX before adding more reminder types.

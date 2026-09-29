@@ -1,7 +1,7 @@
 # Skill: deployment
 
 **Family:** ENGINEERING  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/ENGINEERING/deployment/SKILL.md`
 
 ## 1. Purpose
@@ -114,3 +114,49 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Software Engineer (release owner for the run)
+- **Reviewer:** Security Reviewer when secrets, auth or exposure change; the human owner for every production-data step and any step project rules reserve for them.
+
+### Deployment Run Loop
+1. **Project rules first.** Read the project's agent rules (CLAUDE.md / AGENTS.md / runbooks): exact deploy command, which targets need redeploy, what requires owner confirmation, what is forbidden. They override Kit defaults; Kit gates still apply.
+2. **Pre-flight (all must pass, else stop):**
+   - candidate = the reviewed commit (hash recorded), working tree clean, checks green on that commit;
+   - release decision is GO (from `release-management`) or the change is low-risk with no FATAL gate;
+   - config/secrets present — checked by name only, values never printed;
+   - migrations: restore point taken and recorded if any FATAL data gate exists.
+3. **Declare thresholds before deploying:** smoke checks with expected results, error/latency limits, observation window, and the rollback trigger.
+4. **Deploy only the affected targets**, in dependency order (shared/package consumers after the package).
+5. **Verify immediately:** run each smoke check and record actual results (e.g. `GET / → 200`, protected API signed-out → 401).
+6. **Observe** for the declared window; on a threshold breach execute the pre-declared rollback — do not improvise.
+7. **Record** the deployment and report to the owner in their language, 2–4 lines.
+
+### Mandatory Output Schema
+```markdown
+## Deployment Record — <date> <target(s)>
+- Candidate commit:
+- Change ids / release:
+- Pre-flight: checks <cmd → result>; decision <GO | low-risk>; secrets present <names>; restore point <id | n/a>
+- Thresholds and rollback trigger (declared before deploy):
+- Commands actually run:
+- Smoke results: <check → expected → actual>
+- Observation window result:
+- Outcome: SUCCESS | ROLLED BACK | PARTIAL (what, why)
+- Follow-ups:
+```
+Stored in `tasks.md` → `## Evidence` when inside a change; otherwise in the release notes.
+
+### Exit Criteria
+SUCCESS only when every smoke check's *actual* result matches the expected one and the observation window passed. Anything else is ROLLED BACK or PARTIAL with explicit follow-up; the change does not move to `shipped`.
+
+### Anti-patterns
+- Deploying from a dirty tree or an unreviewed merge result.
+- Deploying every app "to be safe" — or forgetting consumers of a changed shared package.
+- Printing secrets to verify them.
+- Declaring success from "deploy command exited 0".
+- Smoke checks that could themselves damage real data if the change is wrong (destructive checks run only against throwaway records).
+
+### Worked Example
+Change `fix-trip-delete-path` in a monorepo. Project rules: deploy with `pnpm -C <app> run deploy` from the main checkout only; verify `/` → 200 and `/api/...` → 401 signed out. Pre-flight: commit `3f2a…` = merged main, `pnpm check` 212 passed, no migration, G2 FATAL `planned` → regression test evidence recorded → `resolved`. Thresholds: both smoke checks + `DELETE /api/trips/<t>/Foo` → 404, where `<t>` is a throwaway trip created for this check (never a real trip — if the fix were wrong, the check itself would delete data). Deploy trip app only. Actual: 200 / 401 / 404. Outcome SUCCESS; STATUS → `shipped`; owner report: "Fix is live on trip.<domain>; nothing for you to do."

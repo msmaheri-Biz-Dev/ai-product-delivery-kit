@@ -1,0 +1,201 @@
+// Run: node --test 09_TOOLS/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, main } from './aipdk.mjs';
+
+const BASE = `# Trips
+Code: TRIP
+
+## Purpose
+Trips shared by a couple.
+
+## Requirements
+
+### REQ-TRIP-001: List trips
+The system SHALL list the member's trips, newest first.
+Source: FACT — src/routes/trips.js:10
+
+#### Scenario: Member lists trips
+- WHEN a member requests GET /api/trips
+- THEN their trips are returned
+
+### REQ-TRIP-002: Delete trip
+The system SHALL delete a trip when its owner requests it.
+Source: FACT — src/routes/trips.js:88
+
+#### Scenario: Owner deletes
+- WHEN the owner sends DELETE /api/trips/1
+- THEN the trip is removed
+
+### REQ-TRIP-003: Legacy export
+The system SHALL export trips as CSV.
+Source: FACT — src/routes/export.js:4
+
+#### Scenario: Export
+- WHEN a member requests /api/export
+- THEN a CSV is returned
+
+## Coverage gaps
+- REQ-TRIP-003 has no test.
+`;
+
+const DELTA = `## ADDED Requirements
+
+### REQ-TRIP-004: Share trip
+The system SHALL let a member create a read-only share link.
+Source: DECISION — proposal add-sharing
+
+#### Scenario: Create link
+- WHEN a member requests a share link
+- THEN a link is returned
+
+## MODIFIED Requirements
+
+### REQ-TRIP-002: Delete trip
+The system SHALL delete a trip only for the exact path /api/trips/:id requested by its owner.
+Source: DECISION — D-12
+
+#### Scenario: Extra segment
+- WHEN the owner sends DELETE /api/trips/1/Foo
+- THEN the response is 404 and nothing is deleted
+
+## REMOVED Requirements
+
+### REQ-TRIP-003: Legacy export
+Reason: unused since 2026-08
+
+## RENAMED Requirements
+- REQ-TRIP-001: List my trips
+`;
+
+function setup() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-'));
+  const root = initRoot(path.join(dir, 'delivery'));
+  fs.mkdirSync(path.join(root, 'specs', 'trips'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'specs', 'trips', 'spec.md'), BASE);
+  return root;
+}
+const cdir = (root, id) => path.join(root, 'changes', id);
+const write = (root, id, name, text) => fs.writeFileSync(path.join(cdir(root, id), name), text);
+const setStage = (root, id, stage) => {
+  const p = path.join(cdir(root, id), 'STATUS.md');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/^- Stage:.*$/m, `- Stage: ${stage}`).replace(/^- Risk:.*$/m, '- Risk: medium'));
+};
+
+test('base spec validates', () => {
+  const root = setup();
+  const r = validateSpecs(root);
+  assert.deepEqual(r.errors, []);
+});
+
+test('fresh scaffold fails validation on placeholders, then passes when filled', () => {
+  const root = setup();
+  newChange(root, 'add-sharing', { capabilities: ['trips'], date: '2026-09-30' });
+  const first = validateChange(root, 'add-sharing');
+  assert.ok(first.errors.some((e) => /placeholder|delta has no requirements/.test(e)), first.errors.join('\n'));
+  fs.writeFileSync(path.join(cdir(root, 'add-sharing'), 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, 'add-sharing', 'proposal.md', '# Proposal\n\n## Why\nOwners want sharing.\n\n## Impact\n- Spec impact: deltas\n');
+  assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
+});
+
+test('stage rules: blocking clarification, open gate, tasks, evidence', () => {
+  const root = setup();
+  newChange(root, 'add-sharing', { capabilities: ['trips'] });
+  fs.writeFileSync(path.join(cdir(root, 'add-sharing'), 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'clarifications.md', '- [open] Q1 (BLOCKING): can viewers vote?\n');
+  setStage(root, 'add-sharing', 'clarified');
+  assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open BLOCKING Q1/.test(e)));
+  write(root, 'add-sharing', 'clarifications.md', '- [resolved] Q1 (BLOCKING): can viewers vote?\n  - Answer: no — owner, 2026-09-30\n');
+  assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
+
+  setStage(root, 'add-sharing', 'approved');
+  assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open gate G1/.test(e)));
+  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n- [planned] G2 FATAL: wrong path deletes prod trip — regression test before deploy\n');
+  assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
+
+  setStage(root, 'add-sharing', 'planned');
+  assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /requires tasks.md/.test(e)));
+  planFiles(root, 'add-sharing');
+  assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /placeholder/.test(e)));
+  write(root, 'add-sharing', 'tasks.md', '## 1. Build\n- [ ] 1.1 share endpoint (REQ-TRIP-004)\n- [ ] 1.2 path guard (REQ-TRIP-002)\n- [ ] 1.3 bogus (REQ-TRIP-999)\n\n## Evidence\n');
+  write(root, 'add-sharing', 'context.md', '# Context\n\n## Relevant code\n- src/routes/trips.js — routes\n');
+  assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /unknown requirement REQ-TRIP-999/.test(e)));
+  write(root, 'add-sharing', 'tasks.md', '## 1. Build\n- [x] 1.1 share endpoint (REQ-TRIP-004)\n- [x] 1.2 path guard (REQ-TRIP-002)\n- [x] 1.3 docs (non-functional)\n\n## Evidence\n');
+  assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
+
+  setStage(root, 'add-sharing', 'shipped');
+  const e = validateChange(root, 'add-sharing').errors;
+  assert.ok(e.some((x) => /Evidence/.test(x)) && e.some((x) => /G2 still planned/.test(x)), e.join('\n'));
+});
+
+test('delta references are checked against the base spec', () => {
+  const root = setup();
+  newChange(root, 'fix-x', { capabilities: ['trips'] });
+  fs.writeFileSync(path.join(cdir(root, 'fix-x'), 'specs', 'trips', 'spec.md'),
+    DELTA.replace('### REQ-TRIP-004: Share trip', '### REQ-TRIP-001: Share trip').replace('### REQ-TRIP-003: Legacy export\nReason: unused since 2026-08', '### REQ-TRIP-008: Nope'));
+  const e = validateChange(root, 'fix-x').errors;
+  assert.ok(e.some((x) => /REQ-TRIP-001: ADDED but already exists/.test(x)), e.join('\n'));
+  assert.ok(e.some((x) => /REQ-TRIP-008: REMOVED but not in base/.test(x)));
+  assert.ok(e.some((x) => /REQ-TRIP-008: REMOVED needs "Reason:"/.test(x)));
+});
+
+test('mergeDelta applies ADDED/MODIFIED/REMOVED/RENAMED and keeps trailing sections', () => {
+  const m = mergeDelta(BASE, parseDelta(DELTA), 'trips');
+  assert.deepEqual(m.plan, ['trips: MODIFIED REQ-TRIP-002', 'trips: REMOVED REQ-TRIP-003', 'trips: RENAMED REQ-TRIP-001 → List my trips', 'trips: ADDED REQ-TRIP-004']);
+  assert.match(m.text, /### REQ-TRIP-001: List my trips\nThe system SHALL list/);
+  assert.match(m.text, /exact path \/api\/trips\/:id/);
+  assert.doesNotMatch(m.text, /### REQ-TRIP-003/);
+  assert.ok(m.text.indexOf('### REQ-TRIP-004') < m.text.indexOf('## Coverage gaps'));
+  assert.ok(m.text.indexOf('### REQ-TRIP-002') < m.text.indexOf('### REQ-TRIP-004'));
+});
+
+test('archive: dry run, refuses unshipped, applies and moves; new capability is created', () => {
+  const root = setup();
+  newChange(root, 'add-sharing', { capabilities: ['trips', 'share-links'] });
+  const d = cdir(root, 'add-sharing');
+  fs.writeFileSync(path.join(d, 'specs', 'trips', 'spec.md'), DELTA);
+  fs.writeFileSync(path.join(d, 'specs', 'share-links', 'spec.md'), '# Share links\nCode: SHARE\n\n## Purpose\nRead-only links.\n\n## ADDED Requirements\n\n### REQ-SHARE-001: Expiry\nThe system SHALL expire links after 7 days.\nSource: DECISION — D-13\n\n#### Scenario: Old link\n- WHEN a link older than 7 days is opened\n- THEN 410 is returned\n');
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: ok\n');
+  write(root, 'add-sharing', 'tasks.md', '- [x] 1.1 all (REQ-TRIP-004, REQ-SHARE-001)\n\n## Evidence\n- pnpm check: 212 passed\n');
+  write(root, 'add-sharing', 'context.md', '## Goal\nShare trips.\n');
+  assert.throws(() => archiveChange(root, 'add-sharing'), /requires "shipped"/);
+  setStage(root, 'add-sharing', 'shipped');
+  assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
+  const dry = archiveChange(root, 'add-sharing', { date: '2026-09-30' });
+  assert.ok(dry.plan.includes('share-links: CREATE spec'));
+  assert.ok(fs.existsSync(d), 'dry run must not move');
+  archiveChange(root, 'add-sharing', { apply: true, date: '2026-09-30' });
+  assert.ok(!fs.existsSync(d));
+  const arch = path.join(root, 'changes', 'archive', '2026-09-30-add-sharing');
+  assert.match(fs.readFileSync(path.join(arch, 'STATUS.md'), 'utf8'), /- Stage: archived/);
+  assert.match(fs.readFileSync(path.join(root, 'specs', 'share-links', 'spec.md'), 'utf8'), /Code: SHARE[\s\S]*## Requirements[\s\S]*### REQ-SHARE-001/);
+  assert.deepEqual(validateSpecs(root).errors, []);
+});
+
+test('abandon moves without touching specs', () => {
+  const root = setup();
+  newChange(root, 'try-thing', { capabilities: ['trips'] });
+  archiveChange(root, 'try-thing', { apply: true, abandon: true, date: '2026-09-30' });
+  assert.equal(fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8'), BASE);
+  assert.match(fs.readFileSync(path.join(root, 'changes', 'archive', '2026-09-30-try-thing', 'STATUS.md'), 'utf8'), /abandoned/);
+});
+
+test('CRLF base specs keep CRLF after merge', () => {
+  const m = mergeDelta(BASE.replace(/\n/g, '\r\n'), parseDelta(DELTA), 'trips');
+  assert.ok(!/[^\r]\n/.test(m.text));
+});
+
+test('CLI: list and validate exit codes', () => {
+  const root = setup();
+  const out = [];
+  assert.equal(main(['new', 'fix-y', '--capability', 'trips', '--root', root], root, (s) => out.push(s)), 0);
+  assert.equal(main(['validate', '--root', root], root, (s) => out.push(s)), 1);
+  assert.equal(main(['list', '--root', root], root, (s) => out.push(s)), 0);
+  assert.ok(out.some((l) => /^fix-y\s+proposed/.test(l)), out.join('\n'));
+  assert.equal(main(['bogus', '--root', root], root, () => {}), 2);
+});

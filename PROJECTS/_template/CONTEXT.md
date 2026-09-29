@@ -35,3 +35,6 @@
 ## Open Questions
 
 ## Active Workflow / Current Gate
+
+## Delivery Root
+<!-- Path of the delivery/ folder that owns specs and changes for this project (monorepo: one per app). -->

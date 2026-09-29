@@ -1,7 +1,7 @@
 # Skill: database-design
 
 **Family:** ENGINEERING  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/ENGINEERING/database-design/SKILL.md`
 
 ## 1. Purpose
@@ -114,3 +114,55 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Solution Architect (new data model) or Software Engineer (schema change to an existing store)
+- **Reviewer:** Security Reviewer for classification, retention and access rules; the production-data owner for any migration on live data.
+
+### Data Design Loop
+1. **Ownership:** one owning service/app per table or collection. Cross-app reads go through an API, never a shared table.
+2. **Entities and invariants:** for each entity list identifier strategy, required fields, invariants ("a vote belongs to exactly one trip member") and lifecycle states.
+3. **Access patterns table** before indexes: query, frequency, latency need, filter/sort keys. Every index cites a pattern; every hot pattern has an index or a reason.
+4. **Classify fields:** public / internal / personal / sensitive / secret. Personal and sensitive fields get retention, deletion and export rules.
+5. **Migration plan** — classify with the risk rubric; for anything above *additive*, write the expand → migrate → contract sequence and its verification queries.
+6. **Recovery:** backup or point-in-time restore available and *tested* for this store; record the restore point to take before migrating.
+
+### Migration Risk Rubric
+| Class | Examples | Gate |
+|---|---|---|
+| additive | new nullable column, new table, new index (small table) | QUALITY |
+| backfill | populate a column from existing data | QUALITY + verification query before/after |
+| constraining | NOT NULL, unique, FK on existing data | QUALITY + pre-check query proving no violators |
+| destructive | drop/rename column or table, type narrowing, delete rows | **FATAL**: restore point recorded, owner confirmation naming the data, expand/contract used instead where possible |
+| long-running / locking | rewrite of a large table | **FATAL** if production availability is at risk |
+
+### Mandatory Output Schema
+```markdown
+# Data Design: <scope>
+## 1. Ownership map                 (table → owning app)
+## 2. Entities, identifiers, invariants, lifecycle
+## 3. Access patterns → indexes
+## 4. Field classification and retention
+## 5. Schema (DDL or ORM schema excerpt)
+## 6. Migration plan
+| Step | SQL / command | Class | Pre-check | Post-check | Reversible? |
+|---|---|---|---|---|---|
+## 7. Recovery: restore point to take, restore tested (date / evidence)
+## 8. Open questions
+```
+
+### Exit Criteria
+READY when every table has one owner, every index cites an access pattern, personal fields have retention rules, every migration step has a class, pre-check and post-check, and every FATAL step has a recorded restore point plan and owner confirmation requirement.
+
+### Change-Unit Integration
+Migration steps become ordered tasks in `tasks.md` *before* code that depends on them; each FATAL step becomes a gate in `gates.md` (`planned` until the restore point is taken and verified).
+
+### Anti-patterns
+- Two apps writing the same table.
+- Dropping a column in the same release that stops writing it.
+- Indexes added "just in case".
+- "Backup exists" asserted without a tested restore.
+
+### Worked Example
+Change: migrate trip queries to an ORM without behavior change. Ownership: `trips`, `votes`, `users` owned by the trip app. Schema generated from the existing SQL — class *none* (no DDL change). Adding migration `0011` (`external_user_id` nullable column): *additive*, QUALITY; pre-check `SELECT count(*) FROM users`, post-check column exists and count unchanged. Restore point: take a point-in-time bookmark before applying to production (FATAL gate stays `planned` until the bookmark id is recorded in `tasks.md` → Evidence).

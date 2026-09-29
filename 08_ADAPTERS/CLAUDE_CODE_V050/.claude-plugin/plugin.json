@@ -1,8 +1,0 @@
-{
-  "name": "ai-product-delivery-kit",
-  "version": "0.5.0",
-  "description": "Claude Code layer for the 41-skill AI Product Delivery Kit, including the deep-audited RAG family.",
-  "author": { "name": "AI Product Delivery Kit" },
-  "license": "UNLICENSED",
-  "keywords": ["product-delivery", "software-engineering", "rag", "agent-skills"]
-}

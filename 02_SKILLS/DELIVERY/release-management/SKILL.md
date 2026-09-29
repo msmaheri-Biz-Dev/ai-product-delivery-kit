@@ -1,7 +1,7 @@
 # Skill: release-management
 
 **Family:** DELIVERY  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/DELIVERY/release-management/SKILL.md`
 
 ## 1. Purpose
@@ -113,3 +113,45 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Product Manager (go/no-go owner) with Software Engineer (evidence)
+- **Reviewer:** Security Reviewer when any included change has a security gate; QA Engineer for evidence sufficiency.
+
+### Release Weight
+| Release | Criteria | Process |
+|---|---|---|
+| **Light** | single change, risk low, no migration, no FATAL gate, reversible by redeploy | readiness check inside the change's `tasks.md` Evidence; no separate release document |
+| **Full** | several changes, any medium/high risk, migration, FATAL gate, shared package/contract, or user-visible announcement | `RELEASE-NOTES.md` (`04_TEMPLATES/RELEASE-NOTES.md`) + decision below |
+
+### Readiness Loop
+1. **Freeze the candidate:** exact commit and the list of included change ids (from `aipdk list` — every included change must be at `verifying` with all tasks checked).
+2. **Collect evidence per change:** tests actually run (from Evidence), review done, gates state. A gate still `open` → NO-GO. A gate `planned` must name what resolves it *during* deployment (e.g. restore point), otherwise NO-GO.
+3. **Cross-change risks:** shared migrations ordering, package consumers needing redeploy, contracts changed for other apps.
+4. **Rollout and rollback plan:** order of targets, rollback per target, data-rollback limits stated honestly ("migration 0011 is additive; rollback = redeploy previous build, column stays").
+5. **Decide:** GO / NO-GO / CONDITIONAL (conditions measurable, owner named, deadline).
+
+### Mandatory Output Schema
+```markdown
+## Release Decision — <date / version>
+- Candidate commit:
+- Included changes: <id — stage — risk>
+- Evidence summary: <per change: checks run → result>
+- Gates: <id — state — resolution>
+- Cross-change risks:
+- Rollout order and rollback:
+- Decision: GO | NO-GO | CONDITIONAL (<conditions, owner, deadline>)
+- Decided by:
+```
+
+### Exit Criteria
+GO only when every included change has real evidence, no gate is `open`, every `planned` gate has its in-deployment resolution step, and rollback is stated per target. Otherwise NO-GO or CONDITIONAL with named conditions.
+
+### Anti-patterns
+- Release checklist ticked from memory rather than from recorded evidence.
+- Bundling an unverified change "because it's small".
+- Rollback plan that assumes data can be rolled back when it cannot.
+
+### Worked Example
+Candidate: `fix-trip-delete-path` (medium, G2 FATAL `planned`: throwaway-trip smoke check after deploy) + `add-sharing` (medium, G3 FATAL `resolved` by security review). Evidence: 212 tests passed on `3f2a…`; both reviewed. Cross-change: none share migrations. Rollback: redeploy previous build of the trip app; no data migration. Decision: GO, with G2 resolved by the post-deploy smoke check recorded in the deployment record.

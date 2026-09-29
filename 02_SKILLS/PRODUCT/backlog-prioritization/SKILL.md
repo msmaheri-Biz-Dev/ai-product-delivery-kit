@@ -1,7 +1,7 @@
 # Skill: backlog-prioritization
 
 **Family:** PRODUCT  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/PRODUCT/backlog-prioritization/SKILL.md`
 
 ## 1. Purpose
@@ -113,3 +113,52 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Product Manager
+- **Reviewer:** Solution Architect (dependencies, technical risk); Security Reviewer when security/compliance items are in the candidate set.
+
+### Method Selection
+| Evidence available | Method | Why |
+|---|---|---|
+| Reach and effort estimable; many comparable items | RICE (Reach × Impact × Confidence ÷ Effort) | comparable scores |
+| Cost of delay differs strongly between items | WSJF ((value + time criticality + risk reduction) ÷ size) | captures urgency |
+| Little quantitative evidence; ≤ 15 items | Value–risk matrix + owner ranking | honest about uncertainty |
+
+State the chosen method and its main limitation in the output.
+
+### Prioritization Loop
+1. **Pre-sort, unscored:** mandatory items (legal, security, data integrity, FATAL-gate work) and hard prerequisites go first, in dependency order. Scores never override these.
+2. Score discretionary items; every input carries a confidence (H/M/L). Low-confidence inputs use a range, not a point.
+3. **Sensitivity check:** recompute with each low-confidence input at both ends of its range; mark items whose rank moves by more than 3 places (or by more than a third of the list, for short lists) as *unstable*.
+4. Unstable, high-impact items → propose a cheap learning task (spike, prototype, data pull) ranked before the item itself.
+5. Cut a release by capacity and outcome coherence: the cut must deliver at least one complete outcome, not the top-N fragments.
+6. Record every human override with rationale; overrides are allowed, silent overrides are not.
+
+### Mandatory Output Schema
+```markdown
+# Prioritization: <scope / date>
+- Method and limitation:
+- Capacity assumption:
+## 1. Mandatory and prerequisite items (unscored, ordered)
+## 2. Scored items
+| Rank | Item | Inputs (with confidence) | Score | Stable? | Depends on |
+|---|---|---|---|---|---|
+## 3. Learning tasks inserted
+## 4. Release cut        (items + the outcome it delivers)
+## 5. Overrides          (item, from → to rank, reason, who)
+## 6. Deferred items and revisit trigger
+```
+
+### Exit Criteria
+READY when mandatory items are ordered first, every scored input has a confidence, the sensitivity check ran, the release cut maps to ≥1 complete outcome, and all overrides are recorded.
+
+### Anti-patterns
+- Precise scores from guesses (a RICE of 347.5 on invented reach).
+- Security or data-migration work competing on "value".
+- Release = top-N list with no coherent outcome.
+- An authority override without a recorded rationale.
+
+### Worked Example
+Candidates: ORM migration (prerequisite for 3 items), trip sharing, packing-list templates, delete-path fix (security bug). Pre-sort: delete-path fix (FATAL: a wrong path deletes data) → ORM migration (prerequisite). Scored with a value–risk matrix (few data points): sharing high value / medium confidence, templates medium / low. Sensitivity: templates move between rank 1 and 4 → unstable → insert "ask both users which lists they re-create" (30 min). Release cut: fix + migration + sharing ST-1..ST-2 → outcome "share a trip safely".

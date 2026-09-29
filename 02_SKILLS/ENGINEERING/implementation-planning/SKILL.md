@@ -153,3 +153,10 @@ READY for coding when the first slice is independently implementable/testable, r
 
 ### Worked Example
 Do not plan “backend → frontend → tests.” Prefer “Slice 1: authorized user can submit request end-to-end behind feature flag,” including API, minimal UI, persistence, authorization, tests and telemetry needed to verify that slice.
+
+## 20. Change-Unit Addendum (v0.6.0)
+When the work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`), this skill's plan is persisted as two files instead of a free-form plan:
+- `tasks.md` — ordered, grouped checklist; every task cites the requirement IDs it satisfies or `(non-functional)`; include test tasks next to the behavior they verify, migration/backup tasks before the code that needs them, and a final verification group.
+- `context.md` — the implementer's context pack (template `04_TEMPLATES/change/context.md`): goal, requirements in scope, relevant code paths with why, contracts that must not break (including other apps/packages), decisions/constraints, exact check/test commands, open gates, known pitfalls. Paths and commands must be verified by reading the repository, not guessed.
+
+Exit: `aipdk validate <id>` passes and `STATUS.md` moves to `planned`.

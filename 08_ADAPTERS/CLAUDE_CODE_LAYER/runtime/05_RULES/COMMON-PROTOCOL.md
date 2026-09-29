@@ -1,0 +1,95 @@
+# Common Protocol — v0.8.0
+
+Every skill applies this protocol. Read it **once per session, before the first skill runs**; skills then state only what is specific to them. A skill section that says "Common protocol §N applies" inherits the section below in full; text that follows it in the skill adds to it and never weakens it.
+
+## §1 Missing inputs
+Before execution, classify missing information as:
+- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
+- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
+- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
+
+Never silently convert missing information into fact.
+
+## §2 Preconditions
+- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md` (or the files the project maps to these roles).
+- Create/update task tracking before executing the skill; inside a change, `STATUS.md` is the tracking.
+- Read upstream artifacts referenced by the skill.
+- Check for unresolved Fatal Gates relevant to the work.
+- Preserve existing approved decisions unless new evidence requires an explicit decision change.
+
+## §3 Personas
+A skill's primary and reviewer personas are named in its §7 (or its §19 "Primary / Reviewer Personas"). Only formal personas (`01_PERSONAS/`) and defined human roles (`01_PERSONAS/human-roles.md`) may be named. Persona controls perspective; the skill controls method.
+
+## §4 Tools
+Use only tools required to obtain authoritative evidence or perform the declared work. Tool availability is environment-specific. Never claim a connector, repository, source, test, or deployment was accessed unless it actually was. For finding code, follow §12.
+
+## §5 Decision rules (all skills)
+- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
+- Prefer authoritative, current evidence over recollection or convention.
+- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
+- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
+
+## §6 Evidence and assumptions
+- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
+- Conflicting evidence remains visible until resolved.
+- Inferred/generated metadata or conclusions must be labeled as inferred.
+- If freshness matters, record source/version/date.
+- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+
+## §7 Output fields
+Every output also includes, when applicable: status/version; inputs/evidence used; assumptions and unresolved questions; decisions/gate status; risks; recommended next skill.
+
+## §8 Quality checks (all skills)
+Before completion, verify:
+- [ ] Required inputs were used or missing inputs were explicitly handled.
+- [ ] Output is traceable to evidence and approved decisions.
+- [ ] No unresolved contradiction is hidden.
+- [ ] Fatal/Quality Gate classification is respected.
+- [ ] Token budgets (§13) are respected.
+- [ ] Next action is unambiguous.
+
+## §9 Gates
+**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.
+**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
+
+A gate's severity cannot be downgraded without updating the owning ADR first. Silence or a generic "ok" never satisfies a FATAL gate.
+
+## §10 Failure and escalation
+Stop or escalate when:
+- a required authoritative source is unavailable and guessing would materially affect the result;
+- evidence contradicts an approved decision;
+- the requested action would bypass a Fatal Gate;
+- tool output is incomplete/unverifiable for a consequential claim;
+- the skill discovers that an upstream artifact is invalid.
+
+When failing, return: **what failed → evidence → impact → safest next action**.
+
+## §11 Dependencies and routing
+Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded. Do not invoke optional complexity automatically; route to the smallest next skill that resolves the demonstrated need. A skill's `references/` files are loaded only when the skill routes to that step.
+
+## §12 Code discovery (read less, find first)
+Reading whole files and directories is the largest token cost in agent work. Find before you read:
+1. **Knowledge graph first.** If `graphify-out/graph.json` exists in the project (or the app's folder in a monorepo), ask the graph before opening files:
+   - `graphify query "<question>" --budget 1500` — where does X happen, what touches Y;
+   - `graphify path "<A>" "<B>"` — how two parts connect (blast radius, callers);
+   - `graphify explain "<node>"` — what a module is for.
+   Then open only the files the answer names, and only the relevant ranges.
+2. **No graph:** use targeted search (file-name glob, then content search for identifiers, routes, table names) and read excerpts around the hits, not whole files.
+3. **Never** read an entire directory, generated/vendor code or lockfiles to "get context".
+4. **Graph freshness:** the graph describes the code at its build time. If files changed since (see `git log`), prefer search for those files. After a release, `graphify <path> --update` refreshes changed code incrementally (code extraction needs no LLM; documents do).
+5. **Building a graph is the owner's choice** (first build of documents costs tokens). `project-bootstrap` recommends it for codebases where agents will work repeatedly; it is never built silently.
+
+## §13 Token budgets
+Artifacts that are written once but read many times carry a size budget. Approximate tokens = characters ÷ 4. Exceeding a budget is fixed by **linking instead of copying, splitting the change, or moving detail to a file read only on demand** — never by silently dropping information.
+
+| Artifact | Read | Budget | Checked by |
+|---|---|---|---|
+| change `context.md` | before every task | ≤ 1,500 tokens | `aipdk validate` |
+| change `proposal.md` | at every stage | ≤ 1,200 tokens | `aipdk validate` |
+| `STATUS.md` log | at every step | ≤ 12 log lines (older lines move to `STATUS-HISTORY.md`) | `aipdk validate` |
+| spec per capability | on every change to it | ≤ 25 requirements | `aipdk validate` |
+| handoff entry | at every session start | ≤ 300 tokens; prune resolved entries | `deliver` handoff step |
+| clarify round | per round | ≤ 5 questions | `change-proposal` clarify step |
+| code discovery answer | per question | `graphify … --budget 1500` or ≤ 5 excerpts | §12 |
+
+A project may override the checked budgets in `delivery/aipdk.json` (`{"budgets": {"contextTokens": 2000}}`); overrides are recorded as a QUALITY decision.

@@ -4,7 +4,7 @@ description: "AIPDK RAG skill. Return the right authorized evidence for each que
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: rag-retrieval
 
@@ -27,24 +27,23 @@ Return the right authorized evidence for each query: dense retrieval as the base
 Index from `rag-indexing`; query set with relevance judgments; access context (user, tenant); latency and cost budgets.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
-
-Never silently convert missing information into fact.
+Common protocol §1 applies.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
+Common protocol §2 applies, plus:
+
 - Read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` and the approved `rag-architecture` output.
 - Reject any incoming envelope that fails the contract (schema, lineage, access, gates).
 
 ## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
 - **Primary:** AI Engineer (specialization per stage, as written in each stage reference)
 - **Reviewer:** QA Engineer (relevance judgments); AI Engineer (independent of the author; information retrieval); Business Analyst (query intent preservation); Domain Expert (domain relevance and routing boundaries); Security Reviewer (AI safety, access filters).
 
 ## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
 Use only tools required by the stage. Never claim a model, index, dataset or metric run that did not happen.
 
 ## 9. Step-by-Step Execution Protocol
@@ -67,42 +66,30 @@ For each stage that applies:
 5. Optional stages run only when the evaluated baseline shows the failure they address; record the before/after comparison.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 - Measured improvement over the baseline decides; popularity and novelty do not.
 - The strictest access classification and permitted-use intersection always propagate.
 - Any change that the contract lists as a rebuild trigger invalidates downstream artifacts.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
-- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+Common protocol §6 applies.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 Retrieval configuration and results envelopes with original and final ranks, scores, provenance and access metadata preserved — plus the baseline comparison that justified each optional stage.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
-Before completion, verify:
+Common protocol §8 applies, plus:
+
 - [ ] Every emitted artifact is a valid contract envelope with lineage and version tuple.
 - [ ] Every applicable stage gate is evaluated with evidence.
 - [ ] Optional stages are justified by a measured baseline failure.
-- [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 Stage gates (F = FATAL, Q = QUALITY), from the stage references:
 - `semantic-retrieval`: `F-SEM-01` ACL filter absent/fails; `F-SEM-02` lineage/version missing; `Q-SEM-01` recall baseline; `Q-SEM-02` latency SLO.
 - `hybrid-retrieval`: `F-HYB-01` corpus/version/filter mismatch; `F-HYB-02` provenance lost; `Q-HYB-01` nDCG non-regression; `Q-HYB-02` latency budget.
@@ -111,28 +98,18 @@ Stage gates (F = FATAL, Q = QUALITY), from the stage references:
 - `reranking`: `F-RERANK-01` mixed/unauthorized candidates; `F-RERANK-02` lineage lost; `Q-RERANK-01` nDCG non-regression; `Q-RERANK-02` latency/cost budget.
 - `agentic-rag`: `F-AGENT-01` unauthorized tool/action; `F-AGENT-02` ungrounded claim/result; `F-AGENT-03` budget/approval bypass; `Q-AGENT-01` replay; `Q-AGENT-02` safety suite.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
+Common protocol §11 applies, plus:
+
 Contract: `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`. Architecture: `rag-architecture`. Stage references: `references/semantic-retrieval.md`, `references/hybrid-retrieval.md`, `references/query-rewriting.md`, `references/query-routing.md`, `references/reranking.md`, `references/agentic-rag.md`.
 
 ## 17. Next-Skill Routing
-`rag-generation`. A stage failure routes to the remediation named in its reference.
+Common protocol §11 applies, plus:
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+`rag-generation`. A stage failure routes to the remediation named in its reference.
 
 ## 18. Minimal Execution Example
 Baseline dense retrieval: Recall@10 0.82 but keyword-heavy policy codes fail (e.g. "HR-17b"). Hybrid (BM25 + dense, RRF) lifts those queries to 0.93 without regression elsewhere → adopted. Rewriting tested and rejected (no gain). Reranker adopted for top-20 → top-6 (nDCG@6 +0.09, p95 +120 ms within budget). Agentic retrieval not added: no multi-hop failures measured.

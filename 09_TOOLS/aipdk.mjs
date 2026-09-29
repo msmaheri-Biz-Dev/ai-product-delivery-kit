@@ -21,6 +21,17 @@ const today = () => new Date().toISOString().slice(0, 10);
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
 const hasContent = (s) => stripComments(s).split('\n').some((l) => l.trim() && !/^#/.test(l.trim()));
 
+// ---------- token budgets (05_RULES/COMMON-PROTOCOL.md §13) ----------
+export const DEFAULT_BUDGETS = { contextTokens: 1500, proposalTokens: 1200, statusLogLines: 12, specRequirements: 25 };
+export const approxTokens = (s) => Math.ceil(stripComments(s ?? '').trim().length / 4);
+export function loadBudgets(root) {
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(root, 'aipdk.json'), 'utf8'));
+    return { ...DEFAULT_BUDGETS, ...(cfg.budgets ?? {}) };
+  } catch { return { ...DEFAULT_BUDGETS }; }
+}
+const statusLogLines = (status) => (/## Log\s*\n([\s\S]*)$/.exec(stripComments(status ?? ''))?.[1] ?? '').split('\n').filter((l) => /^\s*- /.test(l)).length;
+
 // ---------- spec parsing ----------
 /** Split a spec (or delta section) into ordered segments: text runs and requirement blocks. */
 export function parseSpec(text) {
@@ -128,6 +139,7 @@ export function loadBaseSpecs(root) {
 export function validateSpecs(root) {
   const errors = [], warnings = [];
   const specs = loadBaseSpecs(root);
+  const budgets = loadBudgets(root);
   const codes = {};
   for (const [cap, s] of Object.entries(specs)) {
     const w = `specs/${cap}`;
@@ -145,6 +157,7 @@ export function validateSpecs(root) {
       if (!/^Source:\s*(FACT|DECISION|INFERRED|ASSUMPTION)\b/m.test(r.lines.join('\n'))) warnings.push(`${w} ${r.id}: no "Source: FACT|DECISION|INFERRED|ASSUMPTION" line`);
     }
     if (!s.reqs.length) warnings.push(`${w}: no requirements`);
+    if (s.reqs.length > budgets.specRequirements) warnings.push(`${w}: ${s.reqs.length} requirements exceed the budget of ${budgets.specRequirements} — split the capability (COMMON-PROTOCOL §13)`);
   }
   return { errors, warnings };
 }
@@ -241,6 +254,13 @@ export function validateChange(root, id) {
       if (!hasContent(ev)) E('shipped+ requires content under tasks.md "## Evidence"');
     }
   }
+  // token budgets (COMMON-PROTOCOL §13): warnings; --strict turns them into errors
+  const budgets = loadBudgets(root);
+  const fix = 'link instead of copying, split the change, or move detail to a file read on demand';
+  if (c.context != null && approxTokens(c.context) > budgets.contextTokens) W(`context.md ~${approxTokens(c.context)} tokens exceeds the budget of ${budgets.contextTokens} — ${fix}`);
+  if (c.proposal != null && approxTokens(c.proposal) > budgets.proposalTokens) W(`proposal.md ~${approxTokens(c.proposal)} tokens exceeds the budget of ${budgets.proposalTokens} — ${fix}`);
+  const logLines = statusLogLines(c.status);
+  if (logLines > budgets.statusLogLines) W(`STATUS.md log has ${logLines} lines (budget ${budgets.statusLogLines}) — move older lines to STATUS-HISTORY.md`);
   return { errors, warnings, change: c, status: st };
 }
 

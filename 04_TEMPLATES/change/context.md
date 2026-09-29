@@ -8,7 +8,8 @@
 <!-- IDs + one-line summary each; full text lives in specs/ deltas. -->
 
 ## Relevant code
-<!-- path — why it matters (entry points, callers, tests to extend) -->
+<!-- path[:lines] — why it matters (entry points, callers, tests to extend). Found via graph query or targeted search
+     (COMMON-PROTOCOL §12); list only files the implementer must open. Budget: whole file ≤ 1,500 tokens (§13). -->
 
 ## Contracts that must not break
 <!-- APIs, schemas, events, shared packages, other apps' expectations -->

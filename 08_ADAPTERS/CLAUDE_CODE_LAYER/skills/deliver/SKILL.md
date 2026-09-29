@@ -4,7 +4,7 @@ description: "AIPDK INITIATE skill. Be the single entrypoint to the Kit: take a 
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: deliver
 
@@ -27,22 +27,24 @@ Be the single entrypoint to the Kit: take a request (or "continue"), find or cre
 The request text (or "continue"); the project's CONTEXT/DECISIONS/HANDOFF; `aipdk list` output for the owning delivery root.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
+Common protocol §1 applies, plus:
 
-Never silently convert missing information into fact. No project context at all → route to `project-bootstrap` first.
+No project context at all → route to `project-bootstrap` first.
 
 ## 6. Preconditions
+Common protocol §2 applies, plus:
+
 - Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`, and project agent rules (`CLAUDE.md`/`AGENTS.md`), which take precedence on git/deploy mechanics.
-- Create/update task tracking before executing the skill.
-- Read `00_CORE/ORCHESTRATOR.md` and `05_RULES/SPEC-CHANGE-CONTRACT.md`.
+- Read `05_RULES/COMMON-PROTOCOL.md` (once per session), `00_CORE/ORCHESTRATOR.md` and `05_RULES/SPEC-CHANGE-CONTRACT.md`.
 
 ## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
 Orchestrator perspective (no domain persona of its own); each routed skill activates its own personas.
 
 ## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
 `node <kit>/09_TOOLS/aipdk.mjs list|show|validate`; whatever the routed skill requires.
 
 ## 9. Step-by-Step Execution Protocol
@@ -76,67 +78,47 @@ Orchestrator perspective (no domain persona of its own); each routed skill activ
 7. **Session end — handoff:** derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 - Advance at most to the next human gate per turn unless the owner asked to run through (and never through a FATAL gate).
 - Project agent rules (CLAUDE.md/AGENTS.md) override Kit defaults for git, branches, deploy commands and confirmations; Kit gates still apply on top.
 - If a routed skill finds an upstream artifact invalid, move the change backward one stage, log why, and route accordingly.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
+Common protocol §6 applies, plus:
+
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution. `STATUS.md` must never claim a stage whose exit condition was not met.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 Updated change folder and `STATUS.md`; artifacts of the routed skill(s); a short owner-facing status; at session end, a handoff entry in the project's handoff file (schema in `references/handoff.md`).
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
-Before completion, verify:
+Common protocol §8 applies, plus:
+
 - [ ] The change and workflow were identified explicitly.
 - [ ] STATUS.md reflects reality and `aipdk validate` passes.
 - [ ] No gate was crossed without the recorded decision.
 - [ ] The owner knows exactly what (if anything) is waiting on them.
-- [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 Inherits every gate of the routed skills and the change's `gates.md`. Stage transitions without their exit condition are FATAL contract violations.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
+Common protocol §11 applies, plus:
+
 `00_CORE/ORCHESTRATOR.md`, `03_WORKFLOWS/*`, `05_RULES/SPEC-CHANGE-CONTRACT.md`, `09_TOOLS/aipdk.mjs`, and every skill in the selected workflow. Reference: `references/handoff.md` (former `handoff` skill, v0.6.0 audit: loop, schema, cold-start test, anti-patterns).
 
 ## 17. Next-Skill Routing
-Per the stage map in §9. At session end: the handoff step (§9.7).
+Common protocol §11 applies, plus:
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+Per the stage map in §9. At session end: the handoff step (§9.7).
 
 ## 18. Minimal Execution Example
 **Input:** owner: "continue". `aipdk list` → `fix-trip-delete-path  clarified  0/0 tasks`.

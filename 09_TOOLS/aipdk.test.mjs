@@ -199,3 +199,28 @@ test('CLI: list and validate exit codes', () => {
   assert.ok(out.some((l) => /^fix-y\s+proposed/.test(l)), out.join('\n'));
   assert.equal(main(['bogus', '--root', root], root, () => {}), 2);
 });
+
+test('token budgets: context, proposal, STATUS log, spec size; override and --strict', () => {
+  const root = setup();
+  newChange(root, 'big-change', { capabilities: ['trips'] });
+  fs.writeFileSync(path.join(cdir(root, 'big-change'), 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, 'big-change', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'big-change', 'context.md', '## Relevant code\n' + 'src/file.js — why it matters\n'.repeat(260));
+  const log = Array.from({ length: 14 }, (_, i) => `- 2026-09-${String(i + 1).padStart(2, '0')} proposed — step ${i}`).join('\n');
+  const sp = path.join(cdir(root, 'big-change'), 'STATUS.md');
+  fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/## Log[\s\S]*$/, `## Log\n${log}\n`));
+  let w = validateChange(root, 'big-change').warnings.join('\n');
+  assert.match(w, /context\.md ~\d+ tokens exceeds the budget of 1500/);
+  assert.match(w, /STATUS\.md log has 14 lines \(budget 12\)/);
+  const out = [];
+  assert.equal(main(['validate', 'big-change', '--strict', '--root', root], root, (l) => out.push(l)), 1, 'strict turns budget warnings into errors');
+  fs.writeFileSync(path.join(root, 'aipdk.json'), JSON.stringify({ budgets: { contextTokens: 5000, statusLogLines: 20 } }));
+  w = validateChange(root, 'big-change').warnings.join('\n');
+  assert.doesNotMatch(w, /context\.md .* exceeds/);
+  assert.doesNotMatch(w, /STATUS\.md log/);
+  // spec size
+  const many = Array.from({ length: 26 }, (_, i) => `### REQ-TRIP-${String(i + 1).padStart(3, '0')}: R${i}\nThe system SHALL do ${i}.\nSource: FACT — x\n\n#### Scenario: s\n- WHEN a\n- THEN b\n`).join('\n');
+  fs.writeFileSync(path.join(root, 'specs', 'trips', 'spec.md'), `# Trips\nCode: TRIP\n\n## Requirements\n\n${many}`);
+  fs.rmSync(path.join(root, 'aipdk.json'));
+  assert.match(validateSpecs(root).warnings.join('\n'), /26 requirements exceed the budget of 25/);
+});

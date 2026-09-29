@@ -17,25 +17,16 @@ Do not fabricate missing project facts just to complete the template.
 Project idea/charter, owner, goals, known constraints, repositories/docs, current stage.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
-
-Never silently convert missing information into fact.
+Common protocol §1 applies.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
-- Read upstream artifacts referenced by this skill.
-- Check for unresolved Fatal Gates relevant to the work.
-- Preserve existing approved decisions unless new evidence requires an explicit decision change.
+Common protocol §2 applies.
 
 ## 7. Roles / Persona
-Primary persona is selected from `01_PERSONAS` according to the family and task. Add specialist personas only when they materially change the analysis. Persona controls perspective; this Skill controls method.
+Common protocol §3 applies.
 
 ## 8. Tools / Capabilities
-Use only tools required to obtain authoritative evidence or perform the declared work. Tool availability is environment-specific. Never claim a connector, repository, source, test, or deployment was accessed unless it actually was.
+Common protocol §4 applies.
 
 ## 9. Step-by-Step Execution Protocol
 1. Create project folder from PROJECTS/_template and assign stable project name/identifier.
@@ -47,74 +38,43 @@ Use only tools required to obtain authoritative evidence or perform the declared
 7. Record unknowns that block safe execution and ask only necessary questions.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 Context is authoritative only for explicitly recorded facts/decisions; stale or conflicting sources must be surfaced.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
-- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+Common protocol §6 applies.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 Initialized project context, decisions, handoff, workflow selection, task plan.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
+Common protocol §8 applies, plus:
+
 Owner/current stage clear; sources identified; constraints/data sensitivity captured; no fabricated facts.
 
-Before completion, verify:
-- [ ] Required inputs were used or missing inputs were explicitly handled.
-- [ ] Output is traceable to evidence and approved decisions.
-- [ ] No unresolved contradiction is hidden.
-- [ ] Fatal/Quality Gate classification is respected.
-- [ ] Next action is unambiguous.
-
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 FATAL when fast-track eligibility or data/legal/safety boundary requires explicit confirmation; QUALITY for normal workflow choice.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
-Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
+Common protocol §11 applies.
 
 ## 17. Next-Skill Routing
+Common protocol §11 applies, plus:
+
 discovery/discovery/rag-architecture according to selected workflow.
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
-
 ## 18. Minimal Execution Example
-**Input:** a valid project request plus its authoritative upstream artifacts.  
-**Execution:** follow Sections 5–15 in order; do not skip gates.  
-**Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
-## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+See §19 Worked Example.
 
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
 ### Primary / Reviewer Personas
 - **Primary:** Product Manager (new product) or Solution Architect (adopting an existing codebase)
 - **Reviewer:** Owner — bootstrap ends with their confirmation of context and workflow.
@@ -135,19 +95,29 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
    | Backlog / plan | ROADMAP.md, issues, TODO | keep it; changes link to its items |
    | Agent rules | CLAUDE.md, AGENTS.md, CONTRIBUTING | authoritative for git/deploy; Kit adds gates only |
 2. **Decide delivery roots:** one per independently owned/deployed unit (monorepo: per app), recorded in CONTEXT → `## Delivery Root`. Run `aipdk init` in each.
-3. **Do not baseline specs yet.** Specs are captured per capability when a change first touches it (`spec-baseline`).
-4. Write a **mapping note** (≤ 20 lines) into the existing agent rules file or CONTEXT: where Kit artifacts live, which existing files play which role, first command (`/deliver`).
-5. Record open unknowns that block safe work (production data locations, deploy ownership) and ask only for those.
+3. **Recommend a knowledge graph** (common protocol §12) when agents will work repeatedly in this codebase: `graphify <path>` per delivery root (or `--watch` to keep code in sync without LLM cost). State the one-time cost for document-heavy repositories and build only with the owner's agreement; record the decision.
+4. **Do not baseline specs yet.** Specs are captured per capability when a change first touches it (`spec-baseline`).
+5. Write a **mapping note** (≤ 20 lines) into the existing agent rules file or CONTEXT: where Kit artifacts live, which existing files play which role, first command (`/deliver`).
+6. Record open unknowns that block safe work (production data locations, deploy ownership) and ask only for those.
 
 ### Mandatory Output Schema
 ```markdown
 # Bootstrap: <project> (<greenfield | adoption>)
+
 ## 1. Role mapping        (Kit role → existing file or new file)
+
 ## 2. Delivery roots       (path → owned app/unit)
+
 ## 3. Agent rules that override Kit defaults
+
 ## 4. First workflow and first change candidate
+
 ## 5. Blocking unknowns / owner questions
+Common protocol §1 applies.
+
 ## 6. Owner confirmation   (who, date)
+Common protocol §2 applies, plus:
+
 ```
 
 ### Exit Criteria

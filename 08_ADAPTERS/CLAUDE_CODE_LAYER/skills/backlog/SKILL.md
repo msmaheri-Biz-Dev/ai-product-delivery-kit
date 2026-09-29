@@ -4,7 +4,7 @@ description: "AIPDK DEFINE skill. Slice approved requirements into thin, testabl
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: backlog
 
@@ -27,23 +27,22 @@ Slice approved requirements into thin, testable stories and order them transpare
 Approved requirements (ids and acceptance); capacity assumption; dependencies; value/urgency/risk evidence; mandatory items (security, legal, data integrity, FATAL-gate work).
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
-
-Never silently convert missing information into fact.
+Common protocol §1 applies.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
+Common protocol §2 applies, plus:
+
 - Requirements are approved; check for unresolved Fatal Gates.
 
 ## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
 - **Primary:** Business Analyst (slicing) and Product Manager (ordering and release cut)
 - **Reviewer:** QA Engineer (acceptance criteria are testable); Software Engineer (slices are buildable independently); Solution Architect (dependencies and technical risk); UX Designer for UI-heavy flows; Security Reviewer when security or compliance items are in the set.
 
 ## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
 Use only tools required to obtain authoritative evidence. Scores built on guesses are labelled with low confidence, never presented as precise.
 
 ## 9. Step-by-Step Execution Protocol
@@ -56,67 +55,45 @@ Use only tools required to obtain authoritative evidence. Scores built on guesse
 7. **Release cut** by capacity and outcome coherence; record every override with its reason.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 - Mandatory security, legal and data work is never out-ranked by a value score.
 - Never split by technical layer; never split only to hit a size target.
 - A release cut must deliver at least one complete outcome.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
-- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+Common protocol §6 applies.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 Story table and story blocks (schema in `references/user-story-generation.md`) plus the prioritization record (schema in `references/backlog-prioritization.md`): mandatory items, scored items with confidence and stability, learning tasks, release cut, overrides.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
-Before completion, verify:
+Common protocol §8 applies, plus:
+
 - [ ] Every MUST requirement is covered by ≥1 story.
 - [ ] Every story scores READY; no dependency cycle.
 - [ ] Mandatory items are first and unscored.
 - [ ] Sensitivity check ran; overrides are recorded.
-- [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 QUALITY: owner acceptance of the backlog and release cut. FATAL: any ordering that would defer a FATAL constraint.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
+Common protocol §11 applies, plus:
+
 Upstream: `requirements`. References: `references/user-story-generation.md`, `references/backlog-prioritization.md`.
 
 ## 17. Next-Skill Routing
-Each READY story in the release cut → `change-proposal` (one change per story); stories needing UI design → `ux-design` first.
+Common protocol §11 applies, plus:
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+Each READY story in the release cut → `change-proposal` (one change per story); stories needing UI design → `ux-design` first.
 
 ## 18. Minimal Execution Example
 Requirement "share a trip read-only with an expiring link": ST-1 create + open link (skeleton), ST-2 expiry, ST-3 revoke (owner only), ST-4 signed-out RTL page. Pre-sort puts a delete-path security fix and the ORM migration prerequisite first. ST-1..ST-2 form the release cut "share a trip safely"; ST-4 deferred with trigger "first external share".

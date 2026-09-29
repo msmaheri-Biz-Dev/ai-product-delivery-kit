@@ -25,6 +25,26 @@ for (const s of skills) {
 }
 pass.push(`${skills.length} canonical skills with all 18 mandatory sections`);
 
+// 1a. Common protocol: shared rules live once; skills point to them and never restate them.
+{
+  const proto = lf(read('05_RULES/COMMON-PROTOCOL.md'));
+  const protoLines = proto.split('\n').map((l) => l.trim()).filter((l) => l.length > 25 && !l.startsWith('#') && !l.startsWith('|'));
+  const MAP = { 5: 1, 6: 2, 7: 3, 8: 4, 10: 5, 11: 6, 12: 7, 13: 8, 14: 9, 15: 10, 16: 11, 17: 11 };
+  for (let i = 1; i <= 13; i++) if (!proto.includes(`## §${i} `)) E(`COMMON-PROTOCOL.md missing §${i}`);
+  for (const sk of skills) {
+    const lines = new Set(sk.body.split('\n').map((l) => l.trim()));
+    const copied = protoLines.filter((l) => lines.has(l));
+    if (copied.length) E(`${sk.name}: restates common-protocol text (${copied.length} line(s), e.g. "${copied[0].slice(0, 60)}")`);
+    for (const [n, p] of Object.entries(MAP)) {
+      const sec = new RegExp(`^## ${n}\\. [^\\n]*\\n([^\\n]*)`, 'm').exec(sk.body)?.[1] ?? '';
+      if (!sec.startsWith(`Common protocol §${p} applies`)) E(`${sk.name}: section ${n} must start with "Common protocol §${p} applies"`);
+    }
+  }
+  const layerSkill = lf(fs.readFileSync(path.join(LAYER, 'skills', 'deliver', 'SKILL.md'), 'utf8'));
+  if (!layerSkill.includes('COMMON-PROTOCOL.md')) E('runtime prelude does not tell the agent to read COMMON-PROTOCOL.md');
+  pass.push(`common protocol: 13 sections defined once; ${skills.length} skills point to it and restate none of it`);
+}
+
 // 1b. Maturity and consolidation: status labels, audit addenda, references.
 const CONSOLIDATED = {
   discovery: ['product-discovery', 'problem-framing'], requirements: ['requirement-analysis', 'prd-generation', 'product-metrics'],

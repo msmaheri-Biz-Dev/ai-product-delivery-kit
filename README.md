@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.7.0
+# AI Product Delivery Kit v0.8.0
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -10,7 +10,7 @@ Reusable operating kit for building software and AI/RAG products with coding age
 - `02_SKILLS`: executable protocols — the single source of truth — in lifecycle families. Consolidated skills keep the detailed methods of their former parts in `references/`, loaded only when needed.
 - `03_WORKFLOWS`: dependency-aware end-to-end flows.
 - `04_TEMPLATES`: reusable artifacts, including `change/` (work-unit files), `SPEC.md` and `UX-SPEC.md`.
-- `05_RULES`: cross-cutting rules and contracts (`SPEC-CHANGE-CONTRACT.md`, `RAG-CROSS-SKILL-CONTRACT.md`).
+- `05_RULES`: `COMMON-PROTOCOL.md` (rules every skill applies, code discovery, token budgets — read once per session) and contracts (`SPEC-CHANGE-CONTRACT.md`, `RAG-CROSS-SKILL-CONTRACT.md`).
 - `06_PLUGINS-TOOLS`: adapters and usage boundaries.
 - `07_MEMORY-KNOWLEDGE`: reusable decisions, patterns and lessons.
 - `08_ADAPTERS`: runtime layers. `CLAUDE_CODE_LAYER/` is **generated** by `09_TOOLS/build.mjs`; `CLAUDE_CODE/` is the frozen v0.4.2 baseline.
@@ -114,6 +114,11 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.8.0 — Token efficiency
+- `05_RULES/COMMON-PROTOCOL.md`: rules shared by all skills stated once; skills keep only their specific text (skill bodies −31%). Read once per session.
+- Code discovery via the graphify knowledge graph first (common protocol §12), wired into the skills that search code.
+- Token budgets for artifacts read at every step, checked by `aipdk validate` (common protocol §13); per-project overrides in `delivery/aipdk.json`.
 
 ## v0.7.0 — Lifecycle consolidation
 - 47 → 25 skills, grouped by lifecycle station; similar skills merged, every former method preserved verbatim in `references/` (see `RELEASE-MANIFEST-v0.7.0.md`).

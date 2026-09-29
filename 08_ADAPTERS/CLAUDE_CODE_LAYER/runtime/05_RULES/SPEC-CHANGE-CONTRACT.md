@@ -109,3 +109,6 @@ Stage transitions are forward-only except `→ abandoned`, or a documented backw
 
 ## 9. Conformance
 `node 09_TOOLS/aipdk.mjs validate` is the mechanical check of this contract. Passing it proves structure and traceability only; it does not prove that the behavior is correct.
+
+## 10. Token budgets
+Change artifacts that are read at every step carry size budgets defined in `05_RULES/COMMON-PROTOCOL.md` §13 (`context.md` ≤ 1,500 tokens, `proposal.md` ≤ 1,200, `STATUS.md` log ≤ 12 lines, spec ≤ 25 requirements per capability). `aipdk validate` warns when one is exceeded and fails under `--strict`. A project may override them in `<delivery-root>/aipdk.json` as `{"budgets": {"contextTokens": 2000, "proposalTokens": 1500, "statusLogLines": 20, "specRequirements": 30}}`; record the override as a QUALITY decision.

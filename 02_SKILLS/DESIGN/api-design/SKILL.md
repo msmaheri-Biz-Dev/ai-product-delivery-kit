@@ -17,25 +17,16 @@ Do not expose internal persistence models directly as an API by default.
 Use cases, domain model, consumers, security model, NFRs, versioning constraints.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
-
-Never silently convert missing information into fact.
+Common protocol §1 applies.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
-- Read upstream artifacts referenced by this skill.
-- Check for unresolved Fatal Gates relevant to the work.
-- Preserve existing approved decisions unless new evidence requires an explicit decision change.
+Common protocol §2 applies.
 
 ## 7. Roles / Persona
-Primary persona is selected from `01_PERSONAS` according to the family and task. Add specialist personas only when they materially change the analysis. Persona controls perspective; this Skill controls method.
+Common protocol §3 applies.
 
 ## 8. Tools / Capabilities
-Use only tools required to obtain authoritative evidence or perform the declared work. Tool availability is environment-specific. Never claim a connector, repository, source, test, or deployment was accessed unless it actually was.
+Common protocol §4 applies.
 
 ## 9. Step-by-Step Execution Protocol
 1. Identify consumer jobs and resources/commands/events; define ownership boundary.
@@ -48,74 +39,43 @@ Use only tools required to obtain authoritative evidence or perform the declared
 8. Produce examples and contract tests for happy, invalid, unauthorized, conflict, and dependency-failure cases.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 Semantic compatibility matters more than endpoint aesthetics. Breaking changes require migration/deprecation plan.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
-- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+Common protocol §6 applies.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 API-SPEC.md/OpenAPI/event schema + security/error/versioning notes.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
+Common protocol §8 applies, plus:
+
 Contract complete; authorization explicit; failure/idempotency defined; compatibility strategy present; examples testable.
 
-Before completion, verify:
-- [ ] Required inputs were used or missing inputs were explicitly handled.
-- [ ] Output is traceable to evidence and approved decisions.
-- [ ] No unresolved contradiction is hidden.
-- [ ] Fatal/Quality Gate classification is respected.
-- [ ] Next action is unambiguous.
-
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 FATAL for auth/privacy/security boundary violations; QUALITY for interface style/versioning choices.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
-Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
+Common protocol §11 applies.
 
 ## 17. Next-Skill Routing
+Common protocol §11 applies, plus:
+
 implementation-planning; coding; testing.
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
-
 ## 18. Minimal Execution Example
-**Input:** a valid project request plus its authoritative upstream artifacts.  
-**Execution:** follow Sections 5–15 in order; do not skip gates.  
-**Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
-## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+See §19 Worked Example.
 
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
 ### Primary / Reviewer Personas
 - **Primary:** Solution Architect (new contracts) or Software Engineer (changes to an existing contract)
 - **Reviewer:** Security Reviewer for every authn/authz, tenant or sensitive-field decision; QA Engineer for contract-test coverage; Consumer Owner of each affected consumer for breaking changes.

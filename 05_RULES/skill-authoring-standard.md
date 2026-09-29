@@ -1,4 +1,4 @@
-# Skill Authoring Standard — v0.4
+# Skill Authoring Standard — v0.8
 
 A Skill is not complete because it has a name, purpose, or generic checklist. It is complete only when an independent agent can execute the domain method without guessing the missing methodology.
 
@@ -21,6 +21,9 @@ A Skill is not complete because it has a name, purpose, or generic checklist. It
 16. Dependencies
 17. Next-Skill Routing
 18. Minimal Execution Example
+
+## Common protocol (v0.8.0)
+Rules that apply to every skill live once in `05_RULES/COMMON-PROTOCOL.md`. Sections 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16 and 17 start with `Common protocol §N applies.` (or `…applies, plus:` followed by skill-specific text). A skill never restates protocol text; it may only add to or tighten it. Section 18 may point to the §19 worked example. Long, step-specific methods go to `references/<step>.md` and are named in the skill so they load only when needed. `validate.mjs` rejects restated protocol text.
 
 ## Acceptance rule
 A Skill fails review if its execution protocol could be reused unchanged for an unrelated skill. Domain-specific method is mandatory.

@@ -18,7 +18,8 @@ Route a request through the minimum sufficient personas, skills, tools, artifact
    - Never reclassify a gate's severity without updating the owning ADR first.
 10. Record decisions, unresolved risks, evidence and next steps in core artifacts.
 
-## Entry point and state (v0.6.0)
+## Entry point and state (v0.6.0; common protocol v0.8.0)
+- Rules shared by every skill (missing inputs, evidence, gates, failure, code discovery, token budgets) live once in `05_RULES/COMMON-PROTOCOL.md`; read it once per session before the first skill.
 - `deliver` is the executable form of this protocol: invoke it (`/deliver` in Claude Code, `$deliver` in Codex) for any delivery request or "continue".
 - Work that changes code runs inside one change folder (`delivery/changes/<id>/`, `05_RULES/SPEC-CHANGE-CONTRACT.md`). Its `STATUS.md` is the workflow state; step 1's task tracking is persisted there, not only in the chat.
 - `delivery/specs/` is the source of *shipped behavior*; PRD/ADR/DECISIONS remain the source of intent and decisions. When they disagree, surface the conflict — never silently pick one.

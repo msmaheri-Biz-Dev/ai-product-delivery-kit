@@ -21,24 +21,25 @@ Turn approved requirements or stories into user flows, a screen/state inventory,
 Requirements or stories with acceptance criteria; target users and their context (device, language, reading direction, accessibility needs); the existing design system or UI conventions (tokens, components); existing screens if changing a flow.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
+Common protocol §1 applies, plus:
 
-Never silently convert missing information into fact. Specific to this skill: unknown primary device or language/direction is MATERIAL; an unknown design system is NON-BLOCKING when existing screens can be inspected.
+Specific to this skill: unknown primary device or language/direction is MATERIAL; an unknown design system is NON-BLOCKING when existing screens can be inspected.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
+Common protocol §2 applies, plus:
+
 - Read upstream artifacts (requirements, stories, change proposal and deltas).
 - Inspect the existing UI and design system in the repository before proposing new components.
 - Check for unresolved Fatal Gates relevant to the work (e.g. exposing personal data on screen).
 
 ## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
 Primary: UX Designer. Reviewers: Business Analyst (every requirement is reachable in a flow), QA Engineer (every state is testable), Security Reviewer when screens show personal/sensitive data or change who can see what.
 
 ## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
 Repository read (existing components, tokens, routes); a running app or screenshots when available; text-based wireframes (ASCII or Mermaid) as the default output. Never claim usability evidence that was not gathered.
 
 ## 9. Step-by-Step Execution Protocol
@@ -53,75 +54,54 @@ Repository read (existing components, tokens, routes); a running app or screensh
 9. **Traceability.** Each flow step and state maps to a requirement id; each state becomes a WHEN/THEN scenario for the change delta.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 - Reuse before invention: a new component needs a reason the existing ones cannot serve.
 - Destructive or irreversible actions always get confirmation or undo; choose undo when the action is frequent.
 - Error messages say what happened and what the user can do next; never expose internal codes or other users' data.
 - When two designs are equally valid, prefer the one with fewer states and fewer steps.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
+Common protocol §6 applies, plus:
+
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution. Usability claims without a test are ASSUMPTION.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 `UX-SPEC.md` following `04_TEMPLATES/UX-SPEC.md`: tasks, flows, screen/state inventory, IA, interaction and content rules, accessibility criteria, component mapping, validation plan, traceability table. Inside a change, the states become scenarios in the delta and the spec is linked from `context.md`.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
-Before completion, verify:
+Common protocol §8 applies, plus:
+
 - [ ] Every requirement in scope is reachable in a flow.
 - [ ] Every screen lists all seven states or says why a state cannot occur.
 - [ ] Every error and empty state has final microcopy.
 - [ ] Accessibility criteria are written as testable checks.
 - [ ] Every element maps to an existing component or a justified new one.
-- [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 QUALITY: owner approval of flows and state inventory before implementation planning. FATAL: a screen that exposes personal/sensitive data to a new audience, or removes a confirmation from an irreversible action — Security Reviewer and Owner must resolve before approval.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
+Common protocol §11 applies, plus:
+
 Upstream: `requirements`, `backlog` or `requirements`; in a change, `change-proposal` / `change-proposal`. Template: `04_TEMPLATES/UX-SPEC.md`.
 
 ## 17. Next-Skill Routing
-`implementation-planning` (UI tasks and state tests); `change-proposal` when a flow exposes an undecided rule; `testing` for accessibility and state coverage.
+Common protocol §11 applies, plus:
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+`implementation-planning` (UI tasks and state tests); `change-proposal` when a flow exposes an undecided rule; `testing` for accessibility and state coverage.
 
 ## 18. Minimal Execution Example
 See §19 Worked Example.
 
 ## 19. Agent Execution Addendum — v0.6.0
-
 ### Primary / Reviewer Personas
 - **Primary:** UX Designer
 - **Reviewer:** Business Analyst (requirement coverage); QA Engineer (state testability); Security Reviewer when on-screen data exposure changes.

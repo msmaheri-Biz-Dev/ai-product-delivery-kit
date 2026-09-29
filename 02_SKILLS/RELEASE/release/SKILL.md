@@ -18,24 +18,25 @@ When one or more changes are at `verifying` with all tasks checked and evidence 
 Included change ids and their `tasks.md` Evidence and `gates.md`; the candidate commit; project agent rules (deploy commands, confirmations, targets); rollback options; restore points for data changes.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
+Common protocol §1 applies, plus:
 
-Never silently convert missing information into fact. Missing verification evidence or an unknown rollback path is BLOCKING.
+Missing verification evidence or an unknown rollback path is BLOCKING.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
+Common protocol §2 applies, plus:
+
 - Read the project's agent rules (CLAUDE.md / AGENTS.md / runbooks); they govern git, merge and deploy mechanics.
 - `aipdk validate <id>` passes for every included change.
 
 ## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
 - **Primary:** Product Manager (GO / NO-GO) with Software Engineer (evidence, deployment run, archive)
 - **Reviewer:** QA Engineer for evidence sufficiency; Security Reviewer when an included change has a security gate or changes secrets/exposure; Owner for every production-data step and any step project rules reserve for them.
 
 ## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
 Git, the project's deploy command, HTTP checks, `node <kit>/09_TOOLS/aipdk.mjs archive`. Secrets are checked by name only, never printed.
 
 ## 9. Step-by-Step Execution Protocol
@@ -46,71 +47,50 @@ Git, the project's deploy command, HTTP checks, `node <kit>/09_TOOLS/aipdk.mjs a
 5. **Deploy** only affected targets in dependency order, following project rules exactly.
 6. **Verify:** run each smoke check (signed-out *and* signed-in paths; destructive checks only on throwaway records), observe the window, roll back on a declared trigger. Record the deployment. Move changes to `shipped` only on SUCCESS.
 7. **Archive each change:** reconcile deltas with what shipped, `aipdk archive <id>` dry run, then `--apply`, then `aipdk validate --specs`. (details: `references/change-archive.md`)
+   If the project keeps a knowledge graph, refresh it after archiving: `graphify <path> --update` (incremental; code needs no LLM).
 8. **Report** to the owner in their language, 2–4 lines: what shipped, where to check, anything they must do.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 - No GO while any gate is `open` or evidence is missing.
 - Success means every smoke check's actual result matched the expected one — not "deploy exited 0".
 - Specs describe shipped behavior only: archive after SUCCESS, never before.
 - Project agent rules override Kit defaults on mechanics; Kit gates still apply.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
-- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+Common protocol §6 applies.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 Release decision (schema in `references/release-management.md`); deployment record (schema in `references/deployment.md`) in `tasks.md` → Evidence; archived change folders with updated `delivery/specs/`; `RELEASE-NOTES.md` for full releases; the owner report.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
-Before completion, verify:
+Common protocol §8 applies, plus:
+
 - [ ] Decision rests on recorded evidence, not memory.
 - [ ] Thresholds and rollback were declared before deploying.
 - [ ] Every smoke check has an actual result.
 - [ ] Changes archived only after SUCCESS; `validate --specs` passes.
-- [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 FATAL: any production-data step, irreversible action, or unresolved security issue — Owner confirmation naming the risk, restore point recorded first. QUALITY: rollout strategy trade-offs and conditional GO.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
+Common protocol §11 applies, plus:
+
 Upstream: `testing` (and `security-review` when required). Contract: `05_RULES/SPEC-CHANGE-CONTRACT.md`. References: `references/release-management.md`, `references/deployment.md`, `references/change-archive.md`. Template: `RELEASE-NOTES.md`.
 
 ## 17. Next-Skill Routing
-`deliver` (session-end handoff); `knowledge` when the release surfaced a lesson; ROLLED BACK or PARTIAL → back to `coding` or `testing` with the recorded failure.
+Common protocol §11 applies, plus:
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+`deliver` (session-end handoff); `knowledge` when the release surfaced a lesson; ROLLED BACK or PARTIAL → back to `coding` or `testing` with the recorded failure.
 
 ## 18. Minimal Execution Example
 `fix-trip-delete-path`, medium risk, G2 FATAL `planned` ("wrong path deletes production trip — proven by a throwaway-trip smoke check"). Light release is not allowed (FATAL gate) → full decision: 212 tests passed on `3f2a…`, reviewed, rollback = redeploy previous build → GO. Deploy the trip app only per project rules; smoke: `/` 200, `/api/...` 401 signed out, signed-in page 200, `DELETE /api/trips/<throwaway>/Foo` 404 → SUCCESS; G2 → `resolved`; archive merges MODIFIED REQ-TRIP-004. Owner report: "The fix is live; nothing for you to do."

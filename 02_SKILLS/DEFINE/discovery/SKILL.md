@@ -20,23 +20,20 @@ Establish, with evidence, whether a problem is worth solving and frame it precis
 The idea or request; any evidence (user feedback, data, incidents, interviews); known constraints; stakeholder goals.
 
 ## 5. Missing-Input Protocol
-Before execution, classify missing information as:
-- **BLOCKING:** execution would be unsafe, invalid, or would cross a Fatal Gate. Stop and ask the human owner.
-- **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
-- **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
-
-Never silently convert missing information into fact.
+Common protocol §1 applies.
 
 ## 6. Preconditions
-- Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
-- Create/update task tracking before executing the skill.
-- Check for unresolved Fatal Gates relevant to the work.
+Common protocol §2 applies.
 
 ## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
 - **Primary:** Product Manager
 - **Reviewer:** Business Analyst (testability of the frame); UX Designer when the problem is a user-experience failure; Security Reviewer or Domain Expert only when evidence touches privacy, safety or domain rules.
 
 ## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
 Use only tools required to obtain authoritative evidence. Never claim research, interviews or data that were not actually gathered.
 
 ## 9. Step-by-Step Execution Protocol
@@ -57,67 +54,45 @@ Choose the depth first:
 8. **Assumption register** ranked by invalidation power × confidence; BLOCKING assumptions become validation work before `requirements`.
 
 ## 10. Decision Rules
+Common protocol §5 applies, plus:
+
 - A frame is ready only when someone outside the team could judge whether a solution solves it.
 - Present materially different framings side by side; do not force consensus.
 - Low-confidence, high-impact assumptions are validated before PRD work, not after.
 
-Cross-cutting rules:
-- Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
-- Prefer authoritative, current evidence over recollection or convention.
-- Do not optimize a local metric by violating an approved constraint or Fatal Gate.
-- When alternatives are materially different, make the trade-off explicit rather than hiding it in implementation.
-
 ## 11. Evidence & Assumption Rules
-- Every consequential claim must be traceable to project evidence, source material, measurement, or an explicit assumption.
-- Conflicting evidence remains visible until resolved.
-- Inferred/generated metadata or conclusions must be labeled as inferred.
-- If freshness matters, record source/version/date.
-- Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+Common protocol §6 applies.
 
 ## 12. Output Contract
+Common protocol §7 applies, plus:
+
 `DISCOVERY.md` (full mode, schema in `references/product-discovery.md`) and/or a Problem Frame (schema in `references/problem-framing.md`), ending with READY / NOT READY and the next skill. `04_TEMPLATES/PRODUCT-BRIEF.md` for a stakeholder-facing summary.
 
-Every output must also include, when applicable:
-- status/version;
-- inputs/evidence used;
-- assumptions and unresolved questions;
-- decisions/gate status;
-- risks;
-- recommended next skill.
-
 ## 13. Quality Checklist
-Before completion, verify:
+Common protocol §8 applies, plus:
+
 - [ ] Problem statement contains no solution.
 - [ ] All three probes pass.
 - [ ] Every claim has an evidence label.
 - [ ] No BLOCKING assumption is open (or the verdict is NOT READY).
-- [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
 QUALITY: owner approval of the problem frame and scope. FATAL: a constraint exposing legal, privacy, safety or data boundaries.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
-**QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
-
-A gate's severity cannot be downgraded without updating the owning ADR first.
-
 ## 15. Failure & Escalation Rules
-Stop or escalate when:
-- a required authoritative source is unavailable and guessing would materially affect the result;
-- evidence contradicts an approved decision;
-- the requested action would bypass a Fatal Gate;
-- tool output is incomplete/unverifiable for a consequential claim;
-- the skill discovers that an upstream artifact is invalid.
-
-When failing, return: **what failed → evidence → impact → safest next action**.
+Common protocol §10 applies.
 
 ## 16. Dependencies
+Common protocol §11 applies, plus:
+
 Upstream: `project-bootstrap`. References: `references/product-discovery.md` (discovery loop, evidence-confidence rubric, DISCOVERY.md schema), `references/problem-framing.md` (framing loop, probes, assumption rubric, schema).
 
 ## 17. Next-Skill Routing
-READY → `requirements`. NOT READY → the validation work named in the assumption register, then back to step 8.
+Common protocol §11 applies, plus:
 
-Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
+READY → `requirements`. NOT READY → the validation work named in the assumption register, then back to step 8.
 
 ## 18. Minimal Execution Example
 Request: "Add reminders to the trip app." Mode: frame. Statement rewritten without the solution: couples miss booking deadlines (3 of 5 recent trips), costing money. Causes: deadlines live in emails (FACT), no deadline field (FACT), nobody would enter them (HYPOTHESIS, BLOCKING). Probes pass. Verdict: NOT READY — validate with 3 couples before `requirements`.

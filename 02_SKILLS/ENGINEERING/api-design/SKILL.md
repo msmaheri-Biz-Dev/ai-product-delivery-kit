@@ -1,7 +1,7 @@
 # Skill: api-design
 
 **Family:** ENGINEERING  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/ENGINEERING/api-design/SKILL.md`
 
 ## 1. Purpose
@@ -114,3 +114,47 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Solution Architect (new contracts) or Software Engineer (changes to an existing contract)
+- **Reviewer:** Security Reviewer for every authn/authz, tenant or sensitive-field decision; QA Engineer for contract-test coverage; each named consumer owner for breaking changes.
+
+### Contract Design Loop
+1. **Consumers first.** List every consumer (app, package, job, external client) and the jobs it performs. An operation without a consumer job is not added.
+2. **Baseline (existing API).** Read the current routes/handlers and tests; record current behavior per operation — status codes, error bodies, auth checks — before changing anything. Existing behavior is the compatibility contract even if undocumented.
+3. **Per operation**, fill the operation block of `04_TEMPLATES/API-SPEC.md`: request/response schema with limits, auth rule, idempotency/concurrency, errors, examples.
+4. **Classify each change** with the compatibility rubric below.
+5. **Error model once, reused:** one envelope, machine-readable codes, correlation id, retryable flag; messages never contain secrets, tokens or other users' data.
+6. **Derive contract tests** — for every operation: happy, invalid input, unauthenticated, unauthorized (other owner/tenant), conflict/idempotent retry, dependency failure.
+7. Close with the exit criteria; unresolved auth or ownership questions go to `clarify`.
+
+### Compatibility Rubric
+| Change | Class | Required |
+|---|---|---|
+| Add optional request field / new response field / new operation | additive | contract test |
+| Tighten validation, change default, change status code or error code | **breaking-behavioral** | consumer list + migration note + QUALITY gate per consumer owner |
+| Remove/rename field or operation, change type or auth rule | **breaking** | new version or deprecation window + consumer migration plan + QUALITY gate |
+| Widen access (more callers can read/write) | **security-relevant** | FATAL gate until Security Reviewer resolves |
+
+### Mandatory Output Schema
+`API-SPEC.md` following `04_TEMPLATES/API-SPEC.md` (all 10 sections; "n/a — reason" allowed, silence is not), plus a change table:
+```markdown
+| Operation | Change | Class | Consumers affected | Migration |
+|---|---|---|---|---|
+```
+
+### Exit Criteria
+READY when every operation has auth, errors and examples; every change is classified; breaking changes carry a migration plan and consumer sign-off gate; every access-widening change has a FATAL gate; the contract-test list covers all six cases per operation.
+
+### Change-Unit Integration
+Each operation's behavior is expressed as requirements in the change delta (one requirement per rule, scenarios = contract tests). Compatibility classes become gates in `gates.md`.
+
+### Anti-patterns
+- Exposing the database row as the response ("just return the trip object").
+- Authorization checked only in the UI.
+- Changing an error code as a "harmless cleanup".
+- Relying on path-pattern accidents (extra segments silently matching an operation).
+
+### Worked Example
+Change: add `POST /api/trips/:id/share`. Consumers: trip SPA only. Baseline: `/api/trips/:id` routes require session + membership. Operation: body `{ expiresInDays?: 1..30 = 7 }`; 201 `{ url, expiresAt }`; errors 401 unauthenticated, 403 not a member, 404 unknown trip, 422 out-of-range days. Class: new operation = additive, **but** it widens read access to signed-out holders of the link → FATAL gate "share link exposes trip data to anyone holding the URL" until Security Reviewer confirms scope (read-only, no member names, revocable). Contract tests: 6 cases listed, including "member of another couple → 403".

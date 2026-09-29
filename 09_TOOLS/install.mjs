@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// Install the Kit into a Claude Code project or a Codex home, straight from canonical sources.
+//   node 09_TOOLS/install.mjs claude <project-dir> [--force]
+//   node 09_TOOLS/install.mjs codex [--home <codex-home>] [--force]
+// Collision-safe: refuses to overwrite without --force; stages first, then moves into place.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { discoverSkills, renderSkill, runtimeFiles, version } from './build.mjs';
+
+function readReceipt(p) {
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
+}
+
+export function install({ target, skillsDir, runtimeDir, runtime, force = false }) {
+  const v = version();
+  const skills = discoverSkills();
+  const names = skills.map((s) => s.name);
+  const receiptPath = path.join(runtimeDir, 'LAYER-RECEIPT.json');
+  const previous = readReceipt(receiptPath);
+
+  if (!force) {
+    const collisions = names.filter((n) => fs.existsSync(path.join(skillsDir, n)));
+    if (collisions.length || fs.existsSync(runtimeDir)) {
+      throw new Error(`existing AIPDK content in ${target} (${collisions.length} skill collision(s)${fs.existsSync(runtimeDir) ? ', runtime present' : ''}); re-run with --force to refresh`);
+    }
+  }
+
+  fs.mkdirSync(path.dirname(runtimeDir), { recursive: true });
+  fs.mkdirSync(skillsDir, { recursive: true });
+  const stage = fs.mkdtempSync(path.join(path.dirname(runtimeDir), '.aipdk-stage-'));
+  try {
+    for (const s of skills) {
+      fs.mkdirSync(path.join(stage, 'skills', s.name), { recursive: true });
+      fs.writeFileSync(path.join(stage, 'skills', s.name, 'SKILL.md'), renderSkill(s, runtime, v));
+    }
+    for (const [rel, content] of Object.entries(runtimeFiles(undefined, v))) {
+      const p = path.join(stage, 'runtime', rel);
+      fs.mkdirSync(path.dirname(p), { recursive: true });
+      fs.writeFileSync(p, content);
+    }
+    const receipt = { layer: `aipdk-${runtime}-layer`, version: v, installed_at: new Date().toISOString(), skills: names.length, skill_names: names, contracts: ['05_RULES/RAG-CROSS-SKILL-CONTRACT.md', '05_RULES/SPEC-CHANGE-CONTRACT.md'] };
+    fs.writeFileSync(path.join(stage, 'runtime', 'LAYER-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n');
+
+    if (force) {
+      // Remove this version's names and any names a previous install recorded (skills renamed/removed since).
+      const old = new Set([...names, ...(previous?.skill_names ?? [])]);
+      for (const n of old) fs.rmSync(path.join(skillsDir, n), { recursive: true, force: true });
+      fs.rmSync(runtimeDir, { recursive: true, force: true });
+    }
+    for (const n of names) fs.renameSync(path.join(stage, 'skills', n), path.join(skillsDir, n));
+    fs.renameSync(path.join(stage, 'runtime'), runtimeDir);
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true });
+  }
+  return { version: v, count: names.length, skillsDir, runtimeDir };
+}
+
+export function main(argv = process.argv.slice(2)) {
+  const [mode, ...rest] = argv;
+  const force = rest.includes('--force');
+  const positional = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--home');
+  if (mode === 'claude') {
+    const project = positional[0];
+    if (!project) throw new Error('usage: install.mjs claude <project-dir> [--force]');
+    const target = path.resolve(project);
+    if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) throw new Error(`target project does not exist: ${target}`);
+    const r = install({ target, skillsDir: path.join(target, '.claude', 'skills'), runtimeDir: path.join(target, '.claude', 'aipdk'), runtime: 'claude', force });
+    console.log(`Installed AIPDK Claude layer v${r.version}: ${r.count} skills -> ${r.skillsDir}`);
+    console.log('Open the project in Claude Code and run /deliver (or /skills to list them).');
+    return 0;
+  }
+  if (mode === 'codex') {
+    const i = rest.indexOf('--home');
+    const home = path.resolve(i >= 0 ? rest[i + 1] : process.env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+    const v = version();
+    const r = install({ target: home, skillsDir: path.join(home, 'skills'), runtimeDir: path.join(home, 'aipdk', `v${v}`), runtime: 'codex', force });
+    console.log(`Installed AIPDK Codex layer v${r.version}: ${r.count} skills -> ${r.skillsDir}`);
+    console.log('Restart Codex, open a project, then invoke $deliver.');
+    return 0;
+  }
+  throw new Error('usage: install.mjs claude <project-dir> [--force] | install.mjs codex [--home <dir>] [--force]');
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try { process.exitCode = main(); } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
+}

@@ -1,7 +1,7 @@
 # Skill: user-story-generation
 
 **Family:** PRODUCT  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/PRODUCT/user-story-generation/SKILL.md`
 
 ## 1. Purpose
@@ -114,3 +114,54 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Business Analyst
+- **Reviewer:** QA Engineer (acceptance criteria are testable); Software Engineer (slices are buildable independently); UX Designer for UI-heavy flows.
+
+### Slicing Loop
+1. Map requirements onto the user workflow (steps left→right, variants top→bottom). The first slice is the thinnest end-to-end path through all steps (walking skeleton).
+2. For each candidate story, try split dimensions in this order until each story fits one change: **workflow step → business rule → data variant → role/permission → happy vs error path → interface (API before UI)**. Never split by technical layer — a "backend story" and a "frontend story" deliver nothing alone.
+3. Write acceptance criteria as GIVEN/WHEN/THEN; each criterion becomes one `#### Scenario` in the change delta, so write them in that shape from the start.
+4. Score each story on the readiness rubric; split or send back anything below threshold.
+
+### Readiness Rubric (per story, 0–2 each; READY ≥ 9 of 12 and no zero)
+| Criterion | 0 | 1 | 2 |
+|---|---|---|---|
+| Value | none observable | indirect | user/business-visible |
+| Independent | blocked by an unbuilt story | soft dependency | none |
+| Testable | vague criteria | some criteria | every criterion is WHEN/THEN with data |
+| Small | > 1 change | ≈ 1 large change | ≤ 1 small change |
+| Traceable | no requirement id | partial | every criterion → requirement id |
+| Negative paths | none | some | permission + invalid input + failure covered |
+
+### Mandatory Output Schema
+```markdown
+# Stories: <scope>
+| ID | Story (actor · capability · outcome) | Requirement ids | Depends on | Score | Status |
+|---|---|---|---|---|---|
+
+## ST-<n>: <title>
+- Intent: As <actor>, I can <capability>, so that <outcome>.
+- Requirement ids:
+- Acceptance criteria:
+  - Scenario: <name> — GIVEN … WHEN … THEN …
+- Enablers / spikes / migrations:
+- Split notes:
+```
+
+### Exit Criteria
+Stories are **backlog-ready** when every MUST requirement is covered by ≥1 story, every story scores READY, and dependencies form no cycle. Spikes carry a time-box and the question they answer.
+
+### Change-Unit Integration
+Each READY story becomes one change (`change-proposal`, verb-first id from the story title); its acceptance criteria become delta scenarios; its requirement ids become `REQ-<CODE>-<NNN>` ids.
+
+### Anti-patterns
+- Layer slicing ("API for X", "UI for X").
+- Criteria that restate the story ("user can share a trip").
+- Hidden work: migrations or permission changes buried inside a UI story.
+- Splitting purely to hit a size target, producing untestable fragments.
+
+### Worked Example
+Requirement: "Members can share a trip read-only with a link that expires." Walking skeleton ST-1: create link + open it signed-out (happy path). ST-2: expiry after 7 days (business-rule split). ST-3: revoke link (role split: owner only). ST-4: signed-out RTL rendering (interface split). ST-1 scores Value 2, Independent 2, Testable 2, Small 2, Traceable 2, Negative 0 → a zero → add "WHEN the link id is unknown THEN 404" → Negative 1 → READY (11/12).

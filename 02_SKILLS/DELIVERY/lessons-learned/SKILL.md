@@ -1,7 +1,7 @@
 # Skill: lessons-learned
 
 **Family:** DELIVERY  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/DELIVERY/lessons-learned/SKILL.md`
 
 ## 1. Purpose
@@ -113,3 +113,48 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** the persona closest to the observed friction (Software Engineer, QA Engineer, Product Manager)
+- **Reviewer:** the human owner for project-local lessons; the Kit maintainer for proposed Kit changes.
+
+### Lesson Loop
+1. **Collect from records, not memory:** archived changes (`STATUS.md` logs — especially backward stage moves), clarifications that arrived late, failed or rolled-back deployments, gates that were missed, time spent vs expected.
+2. For each observation write *expected vs actual*, evidence link, and impact.
+3. Find contributing factors in the system (missing check, unclear template, wrong default), never "person X forgot".
+4. **Classify scope** with the promotion rule below.
+5. Propose one concrete change (rule / skill section / template field / CLI check / project agent rule) with its expected effect and how to tell whether it worked.
+6. Review older lessons: retire those disproved or made obsolete by a later change.
+
+### Promotion Rule
+| Evidence | Destination |
+|---|---|
+| Seen once, one project | project-local lesson (project knowledge file) |
+| Recurring in one project | project agent rules (CLAUDE.md / AGENTS.md) or project template |
+| Seen in ≥ 2 projects, or a Kit mechanism clearly caused it | proposed Kit change (`07_MEMORY-KNOWLEDGE` entry + issue/PR to the Kit) |
+| Exposes an unresolved safety/privacy/security risk | FATAL — stop and route to `decision-management` now |
+
+### Mandatory Output Schema
+```markdown
+### L-<NNN> <date> — <title>
+- Observation (expected vs actual):
+- Evidence: <change id / STATUS log line / deployment record>
+- Contributing factor:
+- Scope: project-local | project rule | Kit change | FATAL
+- Proposed change and expected effect:
+- How we will know it worked:
+- Status: proposed | applied | validated | retired
+```
+
+### Exit Criteria
+Done when every lesson has evidence and a scope, Kit-change proposals meet the promotion rule, and applied lessons have a validation signal.
+
+### Anti-patterns
+- Generic lessons ("communicate better").
+- Promoting a one-off into Kit-wide policy.
+- Blame-oriented factors.
+- Lessons that are never checked for effect.
+
+### Worked Example
+Observation: in 2 of 3 archived changes, `STATUS.md` shows a move back from `implementing` to `proposed` because the API error code for "not a member" was undecided. Evidence: logs of `add-sharing`, `link-trip-accounts`. Factor: each change invented its own error codes because the project has no shared error catalog. Scope: recurring in one project → project rule. Proposal: add `docs/api-errors.md` as the single home for error codes and a line in the project's agent rules: "`api-design` reuses codes from docs/api-errors.md; new codes are added there first". Validation: no backward stage move for undecided error codes in the next 3 API changes. Not promoted to the Kit: seen in one project only.

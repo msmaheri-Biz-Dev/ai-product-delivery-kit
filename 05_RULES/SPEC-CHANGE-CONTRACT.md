@@ -1,0 +1,111 @@
+# Spec & Change Contract — v0.6.0
+
+This contract defines the on-disk work unit shared by the SPEC skills (`spec-baseline`, `clarify`, `change-proposal`, `change-archive`), the `deliver` entrypoint, and the `aipdk` CLI (`09_TOOLS/aipdk.mjs`). Skills and the CLI MUST agree with this file; when they disagree, this file wins and the other artifact is a defect.
+
+## 1. Why this exists
+PRDs and ADRs record intent and decisions. They do not record what the system does *now*, and they do not give one feature a place on disk. This contract adds both:
+- **Specs** — the living, verified description of current behavior, per capability.
+- **Changes** — one folder per unit of work, holding its proposal, spec deltas, clarifications, gates, tasks, context pack and state.
+
+## 2. Layout
+```text
+<delivery-root>/                 # default: <project>/delivery/
+├── specs/
+│   └── <capability>/spec.md     # current behavior (source of truth after archive)
+└── changes/
+    ├── <change-id>/
+    │   ├── STATUS.md            # required: workflow state
+    │   ├── proposal.md          # required: why / what / non-goals / impact
+    │   ├── specs/<capability>/spec.md   # required unless proposal declares `Spec impact: none`
+    │   ├── clarifications.md    # required: questions and resolutions (may be empty list)
+    │   ├── gates.md             # required: FATAL/QUALITY gates for this change
+    │   ├── tasks.md             # required once STATUS ≥ planned
+    │   ├── context.md           # required once STATUS ≥ planned: implementer context pack
+    │   └── design.md            # optional: technical design; links ADRs
+    └── archive/YYYY-MM-DD-<change-id>/
+```
+- In a monorepo, each independently owned app MAY have its own delivery root (`apps/x/delivery/`). The nearest delivery root above the edited code owns the change. Never put one app's change in another app's root.
+- `<capability>` and `<change-id>` are kebab-case (`[a-z0-9]+(-[a-z0-9]+)*`). A change id starts with a verb: `add-2fa`, `fix-trip-delete`, `migrate-trips-orm`.
+
+## 3. Requirement syntax (specs and deltas)
+```markdown
+### REQ-TRIP-004: Delete trip
+The system SHALL delete a trip only when the requester owns it or is an admin.
+Source: FACT — src/routes/trips.js:88; test/trips.test.js "delete requires owner"
+
+#### Scenario: Owner deletes own trip
+- WHEN the owner sends DELETE /api/trips/12
+- THEN the trip and its votes are removed
+- AND the response is 204
+```
+- Heading: `### REQ-<CAP>-<NNN>: <title>`. `<CAP>` is an upper-case capability code declared once in the spec's header (`Code: TRIP`). IDs are never reused, even after removal.
+- The first paragraph MUST contain `SHALL` or `MUST` (normative). `SHOULD` is allowed only with a stated reason.
+- At least one `#### Scenario:` with `WHEN` and `THEN` lines.
+- `Source:` classifies evidence as `FACT` (observed in code/tests/production), `DECISION` (DECISIONS.md/ADR id), `INFERRED` (reasoned, unverified) or `ASSUMPTION`. Specs produced by `spec-baseline` MUST NOT present INFERRED behavior as FACT.
+
+## 4. Delta syntax (inside a change)
+A delta file mirrors `specs/<capability>/spec.md` and contains only these sections, in this order, each optional:
+```markdown
+## ADDED Requirements
+### REQ-TRIP-009: ...        # full block; ID must not exist in the base spec
+## MODIFIED Requirements
+### REQ-TRIP-004: ...        # full replacement block; ID must exist in the base spec
+## REMOVED Requirements
+### REQ-TRIP-002: Old title
+Reason: ...                  # ID must exist; reason required
+## RENAMED Requirements
+- REQ-TRIP-005: New title    # ID must exist; body unchanged
+```
+A delta for a capability with no base spec may contain only `ADDED` and MUST include a header block (`# <Capability>`, `Code:`, `## Purpose`) so archive can create the spec.
+
+## 5. STATUS.md
+```markdown
+# STATUS: <change-id>
+- Workflow: change-to-production | feature-to-production | bug-to-fix | idea-to-product | idea-to-product-fast
+- Stage: proposed | clarified | approved | planned | implementing | verifying | shipped | archived | abandoned
+- Risk: low | medium | high
+- Owner: <human owner>
+- Branch: <git branch or n/a>
+- Next: <exact next action and skill>
+
+## Log
+- YYYY-MM-DD <stage> — <what happened> (<skill>)
+```
+Stage transitions are forward-only except `→ abandoned`, or a documented backward move when an upstream artifact is found invalid (log the reason). Required conditions:
+
+| Enter stage | Requires |
+|---|---|
+| clarified | no `BLOCKING` clarification is `open` |
+| approved | human approval of proposal + deltas recorded (QUALITY gate); no gate in `gates.md` is `open` (each is `planned`, `resolved` or `accepted`) |
+| planned | `tasks.md` and `context.md` exist; every task cites ≥1 requirement ID or `(non-functional)` |
+| verifying | all tasks checked |
+| shipped | verification evidence recorded in `tasks.md` → `## Evidence`; no gate is `open` or `planned`; release/deploy done or `n/a` |
+| archived | deltas merged into `specs/` by `aipdk archive` |
+
+## 6. clarifications.md
+```markdown
+- [open|resolved] Q1 (BLOCKING|MATERIAL|NON-BLOCKING): <question>
+  - Answer: <answer> — <who>, <date>          # or
+  - Assumption: <explicit assumption>         # only for NON-BLOCKING
+```
+
+## 7. gates.md
+```markdown
+- [open|planned|resolved|accepted] G1 FATAL: <specific risk> — <mitigation / evidence / who accepted, date>
+- [open|planned|resolved|accepted] G2 QUALITY: <trade-off> — <decision>
+```
+- `open`: no agreed handling yet. `planned`: the owner agreed how it will be resolved (e.g. "regression test proves 404 before deploy"); it must become `resolved` before `shipped`. `resolved`: evidence exists. `accepted`: risk knowingly taken.
+- `accepted` on a FATAL gate requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in DECISIONS.md.
+
+## 8. tasks.md
+```markdown
+## 1. <group>
+- [ ] 1.1 <task> (REQ-TRIP-009)
+- [x] 1.2 <task> (REQ-TRIP-004, REQ-TRIP-009)
+
+## Evidence
+- Commands actually run and results; not-run items with reason.
+```
+
+## 9. Conformance
+`node 09_TOOLS/aipdk.mjs validate` is the mechanical check of this contract. Passing it proves structure and traceability only; it does not prove that the behavior is correct.

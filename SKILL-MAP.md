@@ -1,5 +1,7 @@
 # Skill Map
 
+> **SPEC v0.6.0:** Code-changing work runs inside a change folder per `05_RULES/SPEC-CHANGE-CONTRACT.md`; start with `$deliver`.
+
 > **RAG v0.5.0:** All canonical RAG skills MUST exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`; see `RAG-FAMILY-DEEP-AUDIT-v0.5.0.md` and `SKILL-COVERAGE-v0.5.0.md`.
 
 | Family | Skill | Primary purpose |
@@ -39,9 +41,14 @@
 | RAG | `$rag-evaluation` | Evaluate retrieval and generation separately with representative test sets. |
 | RAG | `$rag-observability` | Instrument retrieval/generation quality, latency, cost and failures. |
 | RAG | `$agentic-rag` | Add planning/tool-use/multi-hop retrieval only where baseline RAG is insufficient. |
+| DELIVERY | `$deliver` | Single entrypoint: find/create the change, pick the workflow, advance stage by stage, stop at gates. |
 | DELIVERY | `$project-bootstrap` | Initialize a new product with context, repo conventions and workflow state. |
 | DELIVERY | `$decision-management` | Capture material decisions and consequences. |
 | DELIVERY | `$documentation` | Keep product/engineering documentation consistent with current decisions. |
 | DELIVERY | `$release-management` | Assemble release evidence and coordinate approval. |
 | DELIVERY | `$handoff` | Create a continuation-safe project handoff. |
 | DELIVERY | `$lessons-learned` | Convert project experience into reusable patterns without leaking project-specific facts into skills. |
+| SPEC | `$spec-baseline` | Capture current observed behavior of one capability as a verified spec (brownfield). |
+| SPEC | `$clarify` | Resolve ambiguities in a change with the fewest high-value owner questions. |
+| SPEC | `$change-proposal` | Create the on-disk change unit: why, spec deltas, risk, gates, state. |
+| SPEC | `$change-archive` | Merge shipped deltas into specs and archive the change. |

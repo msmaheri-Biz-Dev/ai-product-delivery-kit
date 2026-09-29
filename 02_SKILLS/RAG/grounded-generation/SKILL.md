@@ -1,7 +1,7 @@
 # Skill: grounded-generation
 
 **Family:** RAG  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.5.0 (deep audit: RAG family)  
 **Source of truth:** `02_SKILLS/RAG/grounded-generation/SKILL.md`
 
 ## 1. Purpose

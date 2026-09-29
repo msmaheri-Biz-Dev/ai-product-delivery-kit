@@ -1,0 +1,445 @@
+#!/usr/bin/env node
+// aipdk — mechanical checks and operations for 05_RULES/SPEC-CHANGE-CONTRACT.md.
+// Zero dependencies; Node >= 18.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const STAGES = ['proposed', 'clarified', 'approved', 'planned', 'implementing', 'verifying', 'shipped', 'archived', 'abandoned'];
+export const WORKFLOWS = ['change-to-production', 'feature-to-production', 'bug-to-fix', 'idea-to-product', 'idea-to-product-fast', 'knowledge-base-to-rag'];
+const RISKS = ['low', 'medium', 'high'];
+const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const REQ_HEAD = /^### (REQ-([A-Z0-9]+)-(\d{3,})): (.+?)\s*$/;
+const DELTA_HEAD = /^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements\s*$/;
+const TEMPLATES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '04_TEMPLATES');
+
+// ---------- text helpers ----------
+const stripComments = (s) => s.replace(/<!--[\s\S]*?-->/g, '');
+const lines = (s) => s.replace(/\r\n/g, '\n').split('\n');
+const eolOf = (s) => (s.includes('\r\n') ? '\r\n' : '\n');
+const today = () => new Date().toISOString().slice(0, 10);
+const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null);
+const hasContent = (s) => stripComments(s).split('\n').some((l) => l.trim() && !/^#/.test(l.trim()));
+
+// ---------- spec parsing ----------
+/** Split a spec (or delta section) into ordered segments: text runs and requirement blocks. */
+export function parseSpec(text) {
+  const segs = [];
+  let cur = null;
+  for (const line of lines(text)) {
+    const m = REQ_HEAD.exec(line);
+    if (m) {
+      cur = { type: 'req', id: m[1], code: m[2], title: m[4], lines: [line] };
+      segs.push(cur);
+    } else if (/^#{1,3} /.test(line) || !cur) {
+      if (!cur || cur.type !== 'text' || /^#{1,3} /.test(line)) {
+        cur = { type: 'text', lines: [line] };
+        segs.push(cur);
+      } else cur.lines.push(line);
+    } else cur.lines.push(line);
+  }
+  const header = stripComments(text);
+  const code = /^Code:\s*([A-Z0-9]+)\s*$/m.exec(header)?.[1] ?? null;
+  const title = /^# (.+)$/m.exec(header)?.[1]?.trim() ?? null;
+  return { segs, code, title, reqs: segs.filter((s) => s.type === 'req') };
+}
+
+export function checkReq(req, where) {
+  const errs = [];
+  const body = stripComments(req.lines.slice(1).join('\n'));
+  const firstPara = body.trim().split(/\n\s*\n|\n(?=####)/)[0] ?? '';
+  if (!/\b(SHALL|MUST)\b/.test(firstPara)) errs.push(`${where} ${req.id}: first paragraph must contain SHALL or MUST`);
+  const scen = body.split(/^#### Scenario:/m).slice(1);
+  if (!scen.length) errs.push(`${where} ${req.id}: needs at least one "#### Scenario:"`);
+  scen.forEach((s, i) => {
+    if (!/\bWHEN\b/.test(s) || !/\bTHEN\b/.test(s)) errs.push(`${where} ${req.id}: scenario ${i + 1} needs WHEN and THEN`);
+  });
+  if (/<title>|<observable|<condition>|<result>|\{\{/.test(req.lines.join('\n'))) errs.push(`${where} ${req.id}: template placeholder left in requirement`);
+  return errs;
+}
+
+export function parseDelta(text) {
+  const clean = stripComments(text);
+  const out = { header: '', ADDED: [], MODIFIED: [], REMOVED: [], RENAMED: [], errors: [] };
+  const parts = [];
+  let cur = { kind: 'header', body: [] };
+  for (const line of lines(clean)) {
+    const m = DELTA_HEAD.exec(line);
+    if (m) { parts.push(cur); cur = { kind: m[1], body: [] }; } else cur.body.push(line);
+  }
+  parts.push(cur);
+  for (const p of parts) {
+    const body = p.body.join('\n');
+    if (p.kind === 'header') { out.header = body; if (/^### REQ-/m.test(body)) out.errors.push('requirement outside an ADDED/MODIFIED/REMOVED/RENAMED section'); continue; }
+    if (p.kind === 'RENAMED') {
+      for (const l of p.body) {
+        if (!l.trim()) continue;
+        const m = /^- (REQ-[A-Z0-9]+-\d{3,}): (.+?)\s*$/.exec(l);
+        if (m) out.RENAMED.push({ id: m[1], title: m[2] }); else out.errors.push(`RENAMED: unparseable line "${l.trim()}"`);
+      }
+      continue;
+    }
+    const reqs = parseSpec(body).reqs;
+    if (/^### (?!REQ-[A-Z0-9]+-\d{3,}: )/m.test(body)) out.errors.push(`${p.kind}: heading is not "### REQ-<CODE>-<NNN>: <title>" (placeholder id?)`);
+    out[p.kind].push(...reqs);
+  }
+  return out;
+}
+
+// ---------- change parsing ----------
+export function parseStatus(text) {
+  const c = stripComments(text ?? '');
+  const f = (k) => new RegExp(`^- ${k}:\\s*(.+?)\\s*$`, 'm').exec(c)?.[1] ?? null;
+  return { workflow: f('Workflow'), stage: f('Stage'), risk: f('Risk'), owner: f('Owner'), branch: f('Branch'), next: f('Next') };
+}
+export const parseItems = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
+export const parseTasks = (text) => parseItems(text, /^\s*- \[( |x|X)\] (\S+) (.*)$/).map((m) => ({ done: m[1] !== ' ', num: m[2], text: m[3] }));
+export const parseGates = (text) => parseItems(text, /^- \[(\w+)\] (G\d+) (FATAL|QUALITY):/).map((m) => ({ state: m[1], id: m[2], sev: m[3] }));
+export const parseClarifications = (text) => parseItems(text, /^- \[(\w+)\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):/).map((m) => ({ state: m[1], id: m[2], cls: m[3] }));
+
+// ---------- root discovery ----------
+export function findRoot(start, explicit) {
+  if (explicit) return path.resolve(explicit);
+  let dir = path.resolve(start);
+  for (;;) {
+    if (path.basename(dir) === 'delivery' && (fs.existsSync(path.join(dir, 'changes')) || fs.existsSync(path.join(dir, 'specs')))) return dir;
+    const cand = path.join(dir, 'delivery');
+    if (fs.existsSync(path.join(cand, 'changes')) || fs.existsSync(path.join(cand, 'specs'))) return cand;
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+const listDirs = (p) => (fs.existsSync(p) ? fs.readdirSync(p, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : []);
+export const activeChanges = (root) => listDirs(path.join(root, 'changes')).filter((n) => n !== 'archive');
+const baseSpecPath = (root, cap) => path.join(root, 'specs', cap, 'spec.md');
+
+export function loadBaseSpecs(root) {
+  const specs = {};
+  for (const cap of listDirs(path.join(root, 'specs'))) {
+    const t = read(baseSpecPath(root, cap));
+    if (t != null) specs[cap] = { text: t, ...parseSpec(t) };
+  }
+  return specs;
+}
+
+// ---------- validation ----------
+export function validateSpecs(root) {
+  const errors = [], warnings = [];
+  const specs = loadBaseSpecs(root);
+  const codes = {};
+  for (const [cap, s] of Object.entries(specs)) {
+    const w = `specs/${cap}`;
+    if (!KEBAB.test(cap)) errors.push(`${w}: capability folder must be kebab-case`);
+    if (!s.title) errors.push(`${w}: missing "# <title>"`);
+    if (!s.code) { errors.push(`${w}: missing "Code: <CODE>" line`); continue; }
+    if (codes[s.code]) errors.push(`${w}: Code ${s.code} already used by specs/${codes[s.code]}`);
+    codes[s.code] = cap;
+    const seen = new Set();
+    for (const r of s.reqs) {
+      if (r.code !== s.code) errors.push(`${w} ${r.id}: prefix does not match Code ${s.code}`);
+      if (seen.has(r.id)) errors.push(`${w} ${r.id}: duplicate id`);
+      seen.add(r.id);
+      errors.push(...checkReq(r, w));
+      if (!/^Source:\s*(FACT|DECISION|INFERRED|ASSUMPTION)\b/m.test(r.lines.join('\n'))) warnings.push(`${w} ${r.id}: no "Source: FACT|DECISION|INFERRED|ASSUMPTION" line`);
+    }
+    if (!s.reqs.length) warnings.push(`${w}: no requirements`);
+  }
+  return { errors, warnings };
+}
+
+function loadChange(root, id, dir = path.join(root, 'changes', id)) {
+  const f = (n) => read(path.join(dir, n));
+  const deltas = {};
+  for (const cap of listDirs(path.join(dir, 'specs'))) {
+    const t = read(path.join(dir, 'specs', cap, 'spec.md'));
+    if (t != null) deltas[cap] = { text: t, ...parseDelta(t) };
+  }
+  return { id, dir, status: f('STATUS.md'), proposal: f('proposal.md'), clar: f('clarifications.md'), gates: f('gates.md'), tasks: f('tasks.md'), context: f('context.md'), deltas };
+}
+
+export function validateChange(root, id) {
+  const errors = [], warnings = [];
+  const E = (m) => errors.push(`${id}: ${m}`), W = (m) => warnings.push(`${id}: ${m}`);
+  if (!KEBAB.test(id)) E('change id must be kebab-case');
+  const c = loadChange(root, id);
+  for (const [k, n] of [['status', 'STATUS.md'], ['proposal', 'proposal.md'], ['clar', 'clarifications.md'], ['gates', 'gates.md']]) if (c[k] == null) E(`missing ${n}`);
+  if (c.status == null) return { errors, warnings, change: c };
+
+  const st = parseStatus(c.status);
+  const si = STAGES.indexOf(st.stage);
+  if (si < 0) E(`STATUS Stage "${st.stage}" is not one of ${STAGES.join('|')}`);
+  if (!WORKFLOWS.includes(st.workflow)) E(`STATUS Workflow "${st.workflow}" is not one of ${WORKFLOWS.join('|')}`);
+  const at = (s) => si >= STAGES.indexOf(s) && st.stage !== 'abandoned';
+  if (!RISKS.includes(st.risk)) (at('clarified') ? E : W)(`STATUS Risk must be low|medium|high (is "${st.risk}")`);
+  if (!st.next || /^<|^$/.test(st.next)) W('STATUS Next is empty');
+
+  // proposal & deltas
+  const specs = loadBaseSpecs(root);
+  const prop = stripComments(c.proposal ?? '');
+  const impact = /^- Spec impact:\s*(.*)$/m.exec(prop)?.[1]?.trim() ?? '';
+  const noSpecImpact = /^none\b/i.test(impact);
+  if (!impact) W('proposal: "- Spec impact:" is empty (write "deltas" or "none — <reason>")');
+  const why = /^## Why[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(prop)?.[1] ?? '';
+  if (!why.trim()) (at('clarified') ? E : W)('proposal: "## Why" is empty');
+  const caps = Object.keys(c.deltas);
+  if (!noSpecImpact && !caps.length) E('no spec deltas under specs/<capability>/spec.md and proposal does not declare "Spec impact: none"');
+  if (noSpecImpact && caps.length) W('proposal says "Spec impact: none" but deltas exist');
+
+  const changeIds = new Set();
+  for (const cap of caps) {
+    const d = c.deltas[cap], base = specs[cap], w = `delta ${cap}`;
+    d.errors.forEach((m) => E(`${w}: ${m}`));
+    const header = parseSpec(d.header);
+    const code = base?.code ?? header.code;
+    if (!base && (d.MODIFIED.length || d.REMOVED.length || d.RENAMED.length)) E(`${w}: no base spec — only ADDED is allowed (run spec-baseline first)`);
+    if (!base && !header.code) E(`${w}: new capability needs a header with "# <title>" and "Code: <CODE>"`);
+    const baseIds = new Set(base?.reqs.map((r) => r.id) ?? []);
+    const total = d.ADDED.length + d.MODIFIED.length + d.REMOVED.length + d.RENAMED.length;
+    if (!total) E(`${w}: delta has no requirements`);
+    for (const r of [...d.ADDED, ...d.MODIFIED, ...d.REMOVED]) if (code && r.code !== code) E(`${w} ${r.id}: prefix does not match Code ${code}`);
+    for (const r of d.ADDED) { if (baseIds.has(r.id)) E(`${w} ${r.id}: ADDED but already exists in base spec`); errors.push(...checkReq(r, `${id}: ${w}`)); }
+    for (const r of d.MODIFIED) { if (!baseIds.has(r.id)) E(`${w} ${r.id}: MODIFIED but not in base spec`); errors.push(...checkReq(r, `${id}: ${w}`)); }
+    for (const r of d.REMOVED) { if (!baseIds.has(r.id)) E(`${w} ${r.id}: REMOVED but not in base spec`); if (!/^Reason:\s*\S/m.test(r.lines.join('\n'))) E(`${w} ${r.id}: REMOVED needs "Reason:"`); }
+    for (const r of d.RENAMED) if (!baseIds.has(r.id)) E(`${w} ${r.id}: RENAMED but not in base spec`);
+    for (const r of [...d.ADDED, ...d.MODIFIED, ...d.REMOVED, ...d.RENAMED]) {
+      if (changeIds.has(r.id)) E(`${w} ${r.id}: appears more than once in this change`);
+      changeIds.add(r.id);
+    }
+  }
+
+  // clarifications & gates
+  const clar = parseClarifications(c.clar);
+  if (at('clarified')) clar.filter((q) => q.cls === 'BLOCKING' && q.state === 'open').forEach((q) => E(`clarified+ with open BLOCKING ${q.id}`));
+  clar.filter((q) => !['open', 'resolved'].includes(q.state)).forEach((q) => E(`${q.id}: state must be open|resolved`));
+  const gates = parseGates(c.gates);
+  gates.filter((g) => !['open', 'planned', 'resolved', 'accepted'].includes(g.state)).forEach((g) => E(`${g.id}: state must be open|planned|resolved|accepted`));
+  if (c.gates != null && !gates.length && !/none identified/i.test(c.gates)) W('gates.md lists no gates (write "- none identified — <reason>" if intentional)');
+  if (at('approved')) gates.filter((g) => g.state === 'open').forEach((g) => E(`approved+ with open gate ${g.id} (${g.sev})`));
+  if (at('shipped')) gates.filter((g) => g.state === 'planned').forEach((g) => E(`shipped+ with gate ${g.id} still planned — resolve it first`));
+
+  // tasks & context
+  const known = new Set([...changeIds, ...Object.values(specs).flatMap((s) => s.reqs.map((r) => r.id))]);
+  if (at('planned')) {
+    if (c.tasks == null) E('planned+ requires tasks.md');
+    if (c.context == null) E('planned+ requires context.md');
+    else if (!hasContent(c.context.replace(/^## .*$/gm, ''))) E('context.md has no content');
+  }
+  if (c.tasks != null) {
+    const tasks = parseTasks(c.tasks);
+    if (at('planned') && !tasks.length) E('tasks.md has no tasks');
+    for (const t of tasks) {
+      const ids = t.text.match(/REQ-[A-Z0-9]+-\d{3,}/g) ?? [];
+      if (/REQ-XXX-NNN|<task>/.test(t.text)) E(`task ${t.num}: template placeholder`);
+      else if (!ids.length && !/\(non-functional\)/.test(t.text)) (at('planned') ? E : W)(`task ${t.num}: cite a requirement id or "(non-functional)"`);
+      ids.filter((x) => !known.has(x)).forEach((x) => E(`task ${t.num}: unknown requirement ${x}`));
+    }
+    if (at('verifying')) tasks.filter((t) => !t.done).forEach((t) => E(`verifying+ with unchecked task ${t.num}`));
+    if (at('shipped')) {
+      const ev = /## Evidence\s*\n([\s\S]*)$/.exec(c.tasks)?.[1] ?? '';
+      if (!hasContent(ev)) E('shipped+ requires content under tasks.md "## Evidence"');
+    }
+  }
+  return { errors, warnings, change: c, status: st };
+}
+
+// ---------- archive (merge deltas) ----------
+export function mergeDelta(baseText, delta, capability) {
+  const eol = baseText ? eolOf(baseText) : '\n';
+  let spec = baseText ? parseSpec(baseText) : parseSpec(stripComments(delta.header).trim() + '\n\n## Requirements\n');
+  const plan = [];
+  const segs = spec.segs;
+  const idx = (id) => segs.findIndex((s) => s.type === 'req' && s.id === id);
+  const trimBlock = (r) => { const l = [...r.lines]; while (l.length && !l[l.length - 1].trim()) l.pop(); return [...l, '']; };
+  for (const r of delta.MODIFIED) { segs[idx(r.id)] = { ...r, lines: trimBlock(r) }; plan.push(`MODIFIED ${r.id}`); }
+  for (const r of delta.REMOVED) { segs.splice(idx(r.id), 1); plan.push(`REMOVED ${r.id}`); }
+  for (const r of delta.RENAMED) {
+    const s = segs[idx(r.id)];
+    s.lines = [`### ${r.id}: ${r.title}`, ...s.lines.slice(1)]; s.title = r.title; plan.push(`RENAMED ${r.id} → ${r.title}`);
+  }
+  if (delta.ADDED.length) {
+    let at = segs.map((s) => s.type).lastIndexOf('req');
+    if (at < 0) {
+      at = segs.findIndex((s) => s.type === 'text' && /^## Requirements\s*$/.test(s.lines[0]));
+      if (at < 0) { segs.push({ type: 'text', lines: ['', '## Requirements', ''] }); at = segs.length - 1; }
+    }
+    const prev = segs[at];
+    if (prev.lines[prev.lines.length - 1]?.trim()) prev.lines.push('');
+    segs.splice(at + 1, 0, ...delta.ADDED.map((r) => ({ ...r, lines: trimBlock(r) })));
+    delta.ADDED.forEach((r) => plan.push(`ADDED ${r.id}`));
+  }
+  let out = segs.flatMap((s) => s.lines).join('\n').replace(/\n{3,}/g, '\n\n');
+  if (!out.endsWith('\n')) out += '\n';
+  return { text: out.replace(/\n/g, eol), plan: plan.map((p) => `${capability}: ${p}`), created: !baseText };
+}
+
+export function archiveChange(root, id, { apply = false, abandon = false, date = today() } = {}) {
+  const dir = path.join(root, 'changes', id);
+  if (!fs.existsSync(dir)) throw new Error(`no active change "${id}"`);
+  const v = validateChange(root, id);
+  const plan = [];
+  const writes = [];
+  if (!abandon) {
+    if (v.status?.stage !== 'shipped') throw new Error(`stage is "${v.status?.stage}"; archive requires "shipped" (or use --abandon)`);
+    if (v.errors.length) throw new Error(`change does not validate:\n  ${v.errors.join('\n  ')}`);
+    for (const [cap, d] of Object.entries(v.change.deltas)) {
+      const p = baseSpecPath(root, cap);
+      const m = mergeDelta(read(p), d, cap);
+      plan.push(...(m.created ? [`${cap}: CREATE spec`] : []), ...m.plan);
+      writes.push([p, m.text]);
+    }
+  }
+  const dest = path.join(root, 'changes', 'archive', `${date}-${id}`);
+  plan.push(`MOVE changes/${id} → changes/archive/${date}-${id}`);
+  if (apply) {
+    if (fs.existsSync(dest)) throw new Error(`archive destination exists: ${dest}`);
+    for (const [p, t] of writes) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); }
+    const sp = path.join(dir, 'STATUS.md');
+    let s = fs.readFileSync(sp, 'utf8');
+    const eol = eolOf(s), stage = abandon ? 'abandoned' : 'archived';
+    s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`).replace(/^- Next:.*$/m, '- Next: none');
+    s = s.replace(/\s*$/, '') + `${eol}- ${date} ${stage} — ${abandon ? 'abandoned' : 'deltas merged into specs'} (aipdk archive)${eol}`;
+    fs.writeFileSync(sp, s);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.renameSync(dir, dest);
+  }
+  return { plan, applied: apply, dest };
+}
+
+// ---------- scaffolding ----------
+const fill = (t, vars) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? `{{${k}}}`);
+const tpl = (n) => fs.readFileSync(path.join(TEMPLATES, n), 'utf8');
+const codeFor = (cap) => cap.split('-')[0].replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 8) || 'CAP';
+
+export function initRoot(root) {
+  for (const d of ['specs', 'changes', path.join('changes', 'archive')]) fs.mkdirSync(path.join(root, d), { recursive: true });
+  const readme = path.join(root, 'README.md');
+  if (!fs.existsSync(readme)) fs.writeFileSync(readme, '# Delivery\n\nSpecs (current behavior) and changes (work units) per `05_RULES/SPEC-CHANGE-CONTRACT.md` of the AI Product Delivery Kit.\n\n- `node <kit>/09_TOOLS/aipdk.mjs list` — active changes\n- `node <kit>/09_TOOLS/aipdk.mjs validate --all` — check everything\n');
+  return root;
+}
+
+export function newChange(root, id, { workflow = 'change-to-production', capabilities = [], date = today() } = {}) {
+  if (!KEBAB.test(id)) throw new Error(`change id "${id}" must be kebab-case`);
+  if (!WORKFLOWS.includes(workflow)) throw new Error(`unknown workflow "${workflow}"`);
+  const dir = path.join(root, 'changes', id);
+  if (fs.existsSync(dir)) throw new Error(`change "${id}" already exists`);
+  const vars = { id, date, workflow };
+  fs.mkdirSync(dir, { recursive: true });
+  for (const n of ['STATUS.md', 'proposal.md', 'clarifications.md', 'gates.md']) fs.writeFileSync(path.join(dir, n), fill(tpl(`change/${n}`), vars));
+  const specs = loadBaseSpecs(root);
+  for (const cap of capabilities) {
+    if (!KEBAB.test(cap)) throw new Error(`capability "${cap}" must be kebab-case`);
+    const code = specs[cap]?.code ?? codeFor(cap);
+    let body = fill(tpl('change/spec-delta.md'), { ...vars, capability: cap, code });
+    if (!specs[cap]) body = `# ${cap.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())}\nCode: ${code}\n\n## Purpose\n<!-- new capability: describe it; archive creates specs/${cap}/spec.md from this header -->\n\n` + body;
+    fs.mkdirSync(path.join(dir, 'specs', cap), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'specs', cap, 'spec.md'), body);
+  }
+  return dir;
+}
+
+export function planFiles(root, id, date = today()) {
+  const dir = path.join(root, 'changes', id);
+  if (!fs.existsSync(dir)) throw new Error(`no active change "${id}"`);
+  const made = [];
+  for (const n of ['tasks.md', 'context.md', 'design.md']) {
+    const p = path.join(dir, n);
+    if (n === 'design.md' || fs.existsSync(p)) continue;
+    fs.writeFileSync(p, fill(tpl(`change/${n}`), { id, date })); made.push(n);
+  }
+  return made;
+}
+
+// ---------- CLI ----------
+function parseArgs(argv) {
+  const a = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const x = argv[i];
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+  }
+  return a;
+}
+
+const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
+
+Usage: node aipdk.mjs <command> [options]
+  init                              create delivery/{specs,changes/archive}
+  new <id> [--workflow W] [--capability a,b]
+                                    scaffold a change (default workflow: change-to-production)
+  plan <id>                         add tasks.md and context.md templates to a change
+  list [--json]                     active changes with stage and task progress
+  show <id>                         print a change's status, gates and tasks
+  validate [<id>] [--all] [--specs] [--strict] [--json]
+                                    check contract conformance (default: --all)
+  archive <id> [--apply] [--abandon]
+                                    merge deltas into specs and move to archive (dry run without --apply)
+Options: --root <delivery-dir>  (default: nearest ./delivery upward from cwd)`;
+
+export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = console.log) {
+  const a = parseArgs(argv);
+  const cmd = a._[0];
+  if (!cmd || a.help || cmd === 'help') { out(HELP); return 0; }
+  if (cmd === 'init') { const r = initRoot(path.resolve(cwd, a.root ?? 'delivery')); out(`initialised ${r}`); return 0; }
+  const root = findRoot(cwd, a.root && path.resolve(cwd, a.root));
+  if (!root) { out('no delivery root found (run "aipdk init" or pass --root)'); return 2; }
+  switch (cmd) {
+    case 'new': {
+      const id = a._[1]; if (!id) { out('usage: new <id>'); return 2; }
+      const caps = typeof a.capability === 'string' ? a.capability.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      const dir = newChange(root, id, { workflow: typeof a.workflow === 'string' ? a.workflow : undefined, capabilities: caps, date: a.date });
+      out(`created ${path.relative(cwd, dir) || dir}`); return 0;
+    }
+    case 'plan': { const made = planFiles(root, a._[1], a.date); out(made.length ? `added ${made.join(', ')}` : 'tasks.md and context.md already exist'); return 0; }
+    case 'list': {
+      const rows = activeChanges(root).map((id) => {
+        const c = loadChange(root, id); const st = parseStatus(c.status); const t = parseTasks(c.tasks);
+        return { id, stage: st.stage, workflow: st.workflow, tasks: `${t.filter((x) => x.done).length}/${t.length}`, next: st.next };
+      });
+      if (a.json) { out(JSON.stringify(rows, null, 2)); return 0; }
+      if (!rows.length) { out('no active changes'); return 0; }
+      const w = Math.max(...rows.map((r) => r.id.length), 6);
+      rows.forEach((r) => out(`${r.id.padEnd(w)}  ${String(r.stage).padEnd(12)}  ${r.tasks.padStart(5)}  ${r.next ?? ''}`));
+      return 0;
+    }
+    case 'show': {
+      const id = a._[1]; const c = loadChange(root, id);
+      if (c.status == null) { out(`no active change "${id}"`); return 2; }
+      const st = parseStatus(c.status);
+      out(`${id}\n  stage: ${st.stage}   workflow: ${st.workflow}   risk: ${st.risk}\n  next: ${st.next}`);
+      out(`  deltas: ${Object.entries(c.deltas).map(([k, d]) => `${k} (+${d.ADDED.length} ~${d.MODIFIED.length} -${d.REMOVED.length} r${d.RENAMED.length})`).join(', ') || 'none'}`);
+      out(`  gates: ${parseGates(c.gates).map((g) => `${g.id} ${g.sev} ${g.state}`).join(', ') || 'none'}`);
+      out(`  clarifications: ${parseClarifications(c.clar).map((q) => `${q.id} ${q.cls} ${q.state}`).join(', ') || 'none'}`);
+      const t = parseTasks(c.tasks); out(`  tasks: ${t.filter((x) => x.done).length}/${t.length}`);
+      return 0;
+    }
+    case 'validate': {
+      const res = { errors: [], warnings: [] };
+      const add = (r) => { res.errors.push(...r.errors); res.warnings.push(...r.warnings); };
+      const one = a._[1];
+      if (one) add(validateChange(root, one));
+      else {
+        if (!a.specs || a.all) activeChanges(root).forEach((id) => add(validateChange(root, id)));
+        add(validateSpecs(root));
+      }
+      if (a.strict) { res.errors.push(...res.warnings); res.warnings = []; }
+      if (a.json) out(JSON.stringify(res, null, 2));
+      else {
+        res.errors.forEach((e) => out(`ERROR ${e}`)); res.warnings.forEach((w) => out(`WARN  ${w}`));
+        out(res.errors.length ? `FAIL: ${res.errors.length} error(s), ${res.warnings.length} warning(s)` : `PASS (${res.warnings.length} warning(s))`);
+      }
+      return res.errors.length ? 1 : 0;
+    }
+    case 'archive': {
+      const r = archiveChange(root, a._[1], { apply: !!a.apply, abandon: !!a.abandon, date: a.date });
+      r.plan.forEach((p) => out(`  ${p}`));
+      out(r.applied ? 'applied' : 'dry run — re-run with --apply to write');
+      return 0;
+    }
+    default: out(`unknown command "${cmd}"\n\n${HELP}`); return 2;
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try { process.exitCode = main(); } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
+}

@@ -1,7 +1,7 @@
 # Skill: decision-management
 
 **Family:** DELIVERY  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/DELIVERY/decision-management/SKILL.md`
 
 ## 1. Purpose
@@ -113,3 +113,40 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** Solution Architect (technical/architectural) or Product Manager (scope/product)
+- **Reviewer:** Security Reviewer for any risk acceptance touching security, privacy or production data; the human owner is always the decision-maker for FATAL items.
+
+### Weight Classification
+| Weight | Criteria (any one) | Record |
+|---|---|---|
+| **ADR** | hard to reverse; affects >1 app/package or a public contract; chooses technology, data store, auth model; accepts a FATAL risk | full ADR (`04_TEMPLATES/ADR.md`) + one-line DECISIONS entry linking it |
+| **Log line** | reversible within one change; local to one app; QUALITY trade-off | one DECISIONS entry (format below) |
+| **None** | implementation detail fully determined by existing decisions | nothing — do not inflate the log |
+
+### Decision Loop
+1. State the question and the forcing reason ("needed now because…"). No forcing reason → defer and record the trigger.
+2. Search existing decisions first; if one applies, cite it instead of deciding again. If new evidence contradicts it, this is a *supersede* decision — say so.
+3. Options (≥ 2 unless only one is viable, including "defer / no change"), compared against explicit criteria.
+4. Classify weight and gate (FATAL / QUALITY). For FATAL: name the specific risk and obtain the explicit second confirmation naming it — a generic "ok" is not consent.
+5. Record, link affected artifacts (changes, specs, ADRs), and update any artifact whose assumption changed.
+
+### Mandatory Output Schema
+Log line:
+```markdown
+- D-<NNN> <YYYY-MM-DD> [QUALITY|FATAL] <decision> — because <reason>; rejected <alternatives>; revisit if <trigger>; by <who>; links <change/ADR>
+```
+FATAL acceptance adds: `Accepted risk: <named risk> — confirmed by <who> "<their confirmation wording>"`.
+
+### Exit Criteria
+Done when the entry exists in the project's decision log (the file mapped by `project-bootstrap`), weight and gate are stated, superseded decisions are marked superseded, and linked artifacts are updated.
+
+### Anti-patterns
+- Logging every trivial choice until the log is unreadable.
+- Re-deciding a settled question without citing or superseding the old decision.
+- Recording a FATAL acceptance from silence or a generic "go ahead".
+
+### Worked Example
+Question: "Should the trip app keep its own login during migration?" Forcing reason: users exist in the old table. Existing decision found: ADR-001 "login only in the portal". Options: (a) keep old login until every user is linked, (b) cut over immediately. Weight: log line (reversible, local), QUALITY. Entry: `- D-014 2026-09-30 [QUALITY] Keep the trip app's own login until all accounts are linked to the portal — because unlinked users would be locked out; rejected immediate cut-over; revisit when every user has an external_user_id; by owner; links ADR-001, change link-trip-accounts`.

@@ -13,3 +13,6 @@ Even in fast-track mode, a minimal `GATES.md` must be produced from `04_TEMPLATE
 - Key decisions with a one-line rationale each
 
 This file is mandatory even when the full ADR/PRD is skipped.
+
+## v0.6.0 rule
+Coding still happens inside a change folder (`aipdk new <id> --workflow idea-to-product-fast`); `GATES.md` fatal gates are copied into the change's `gates.md`.

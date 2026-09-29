@@ -1,7 +1,7 @@
 # Skill: documentation
 
 **Family:** DELIVERY  
-**Status:** Executable v0.4  
+**Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
 **Source of truth:** `02_SKILLS/DELIVERY/documentation/SKILL.md`
 
 ## 1. Purpose
@@ -113,3 +113,44 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 **Input:** a valid project request plus its authoritative upstream artifacts.  
 **Execution:** follow Sections 5–15 in order; do not skip gates.  
 **Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)
+
+### Primary / Reviewer Personas
+- **Primary:** the persona owning the subject (Business Analyst for behavior, Solution Architect for architecture, Software Engineer for runbooks/READMEs)
+- **Reviewer:** one reader from the target audience (or the owner acting as them).
+
+### Source-of-Truth Map (decide where a fact lives before writing it)
+| Fact type | Single home | Everything else… |
+|---|---|---|
+| Shipped behavior | `delivery/specs/**` | links to it |
+| Intent / requirements | PRD, change proposal | links |
+| Decisions and rationale | ADRs / decision log | links |
+| How to run, deploy, operate | README / runbook / agent rules | links |
+| Current state and next steps | HANDOFF | links |
+| API contract | API spec (or code-generated schema) | links |
+
+### Documentation Loop
+1. Name audience, purpose and the decision or task the document enables.
+2. For every fact you are about to write, look up its home in the map; if it already lives elsewhere, **link** instead of copying.
+3. Separate normative text (SHALL/MUST) from explanation; normative behavior belongs in specs.
+4. Verify every command, path and code reference by running or opening it; mark anything unverified.
+5. Add status/date/owner header; mark superseded docs with a pointer to their replacement (do not leave two live versions).
+6. Drift check on existing docs you touched: any statement contradicted by code/specs is fixed or flagged.
+
+### Mandatory Output Schema
+Header on every Kit-produced document:
+```markdown
+> Status: draft | current | superseded by <link> · Owner: <who> · Updated: <date> · Audience: <who>
+```
+plus a completion note: `Links instead of copies: <n>; verified commands/paths: <n>; unverified: <list>`.
+
+### Exit Criteria
+Done when the reader can perform the task or make the decision without asking, every command/path was verified or marked, no fact duplicates its home, and superseded documents point forward.
+
+### Anti-patterns
+- Copying behavior descriptions into README so they drift from specs.
+- "Documentation churn": rewriting stable docs for style during a behavior change.
+- Documenting intended behavior as if it were shipped.
+
+### Worked Example
+After shipping trip sharing: behavior is already in `delivery/specs/trips` (archived delta). README gets one line under Features linking to the spec — not a copy. The runbook gains "Revoking a share link" with the exact admin command, which was executed on staging before being written (verified). Completion note: links 2, verified commands 1, unverified 0.

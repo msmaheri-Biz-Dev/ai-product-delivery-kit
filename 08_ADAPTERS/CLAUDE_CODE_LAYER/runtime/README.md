@@ -24,6 +24,23 @@ Reusable operating kit for building software and AI/RAG products with coding age
 
 Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` still runs discovery → PRD → architecture, and each increment then runs as a change.
 
+## Personas
+Each skill runs with one **primary** persona and, when triggered, **reviewer** personas. The persona sets the perspective; the skill sets the method. Definitions: `01_PERSONAS/`.
+
+| Persona | Mission | Primary in | Reviewer in |
+|---|---|---|---|
+| Product Manager | problem, value and scope decisions | product-discovery, problem-framing, prd-generation, backlog-prioritization, product-metrics, change-proposal, release-management (go/no-go), project-bootstrap (new product), decision-management (scope) | requirement-analysis |
+| Business Analyst | precise requirements, rules, exceptions, acceptance criteria | requirement-analysis, user-story-generation, clarify, spec-baseline, documentation (behavior) | problem-framing, change-proposal, change-archive |
+| Solution Architect | boundaries, integrations, NFRs, architectural decisions | architecture-design, api-design (new contract), database-design (new model), decision-management (technical), project-bootstrap (existing codebase), documentation (architecture) | requirement-analysis, backlog-prioritization, change-proposal |
+| Software Engineer | maintainable implementation from approved design | coding, code-review (independent), implementation-planning, deployment, change-archive, api-design (existing contract), database-design (schema change), documentation (runbooks), release-management (evidence) | architecture-design, user-story-generation, product-metrics, spec-baseline |
+| QA Engineer | risk-based verification and release evidence | testing | user-story-generation, api-design, release-management, clarify, spec-baseline |
+| Security Reviewer | threats, data exposure, access, secrets, controls | security-review | whenever security, personal or production data is involved: coding, architecture-design, api-design, database-design, deployment, decision-management, requirement-analysis, problem-framing, product-metrics, backlog-prioritization, release-management, change-proposal, clarify |
+| UX Designer | usable flows, states and interaction patterns | — | problem-framing (UX problems), user-story-generation (UI-heavy flows) |
+| AI Engineer | retrieval/LLM pipelines, evaluation, observability | rag-architecture and the RAG family (19 skills, with specialised role titles per step) | architecture-design (AI/RAG parts), product-metrics |
+| Owner (human) | final decision-maker | approves every change proposal, every FATAL gate, every production-data step | project-bootstrap, deployment, lessons-learned |
+
+`deliver` has no persona of its own; each skill it routes to activates its own.
+
 ## Execution contract
 1. Start with `00_CORE/ORCHESTRATOR.md` (or simply `deliver`).
 2. Persist work state in the change's `STATUS.md`; validate with `aipdk validate`.

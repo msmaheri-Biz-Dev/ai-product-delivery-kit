@@ -27,6 +27,28 @@
 - **QUALITY:** یک مصالحه یا تأیید معمولی. یک «تأیید» یا «رد» ساده کافی است.
 - **FATAL:** ریسک جدی، مثل نوشتن روی دادهٔ تولید، مرز امنیتی، یا داده‌های شخصی. کیت ریسک را **با نام** می‌گوید و تأییدی می‌خواهد که **همان ریسک را نام ببرد**. «باشه» یا «ادامه بده» کافی نیست. تصمیم هم در لاگ تصمیم‌ها ثبت می‌شود.
 
+### پرسوناها (نقش‌ها)
+
+هر skill با یک **پرسونای اصلی** اجرا می‌شود و در صورت لزوم یک یا چند **بازبین** دارد. پرسونا «از چه زاویه‌ای نگاه کنیم» را تعیین می‌کند و skill «چه روشی را اجرا کنیم». تعریف هر پرسونا در `01_PERSONAS/` است.
+
+| پرسونا | مأموریت | نقش **اصلی** در skillهای | **بازبین** در skillهای |
+|---|---|---|---|
+| **مدیر محصول**<br>`product-manager` | تصمیم دربارهٔ مسئله، ارزش و دامنه؛ به چالش کشیدن فرض‌های ضعیف | `product-discovery`، `problem-framing`، `prd-generation`، `backlog-prioritization`، `product-metrics`، `change-proposal`، `release-management` (تصمیم GO/NO-GO)، `project-bootstrap` (محصول جدید)، `decision-management` (تصمیم‌های دامنه و محصول) | `requirement-analysis` |
+| **تحلیل‌گر کسب‌وکار**<br>`business-analyst` | تبدیل نیاز به requirement، قاعده، استثنا و معیار پذیرش دقیق | `requirement-analysis`، `user-story-generation`، `clarify`، `spec-baseline`، `documentation` (مستند رفتار) | `problem-framing`، `change-proposal`، `change-archive` |
+| **معمار راه‌حل**<br>`solution-architect` | مرزهای سیستم، یکپارچه‌سازی، نیازمندی‌های غیرکارکردی و تصمیم‌های معماری | `architecture-design`، `api-design` (قرارداد جدید)، `database-design` (مدل دادهٔ جدید)، `decision-management` (تصمیم فنی)، `project-bootstrap` (پذیرش پروژهٔ موجود)، `documentation` (مستند معماری) | `requirement-analysis`، `backlog-prioritization`، `change-proposal` |
+| **مهندس نرم‌افزار**<br>`software-engineer` | پیاده‌سازی قابل‌نگهداری از طراحی تأییدشده؛ اعلام ابهام به‌جای ساختن requirement | `coding`، `code-review` (بازبین مستقل)، `implementation-planning`، `deployment`، `change-archive`، `api-design` (تغییر قرارداد موجود)، `database-design` (تغییر schema)، `documentation` (راهنمای اجرا)، `release-management` (ارائهٔ شواهد) | `architecture-design`، `user-story-generation`، `product-metrics`، `spec-baseline` |
+| **مهندس تضمین کیفیت**<br>`qa-engineer` | تست مبتنی بر ریسک، پوشش تست و شواهد انتشار | `testing` | `user-story-generation`، `api-design`، `release-management`، `clarify`، `spec-baseline` |
+| **بازبین امنیت**<br>`security-reviewer` | سطح تهدید، افشای داده، دسترسی، secretها و کنترل‌های امنیتی | `security-review` | هر جا امنیت، داده‌های شخصی یا دادهٔ تولید درگیر باشد: `coding`، `architecture-design`، `api-design`، `database-design`، `deployment`، `decision-management`، `requirement-analysis`، `problem-framing`، `product-metrics`، `backlog-prioritization`، `release-management`، `change-proposal`، `clarify` |
+| **طراح تجربهٔ کاربری**<br>`ux-designer` | تبدیل هدف کاربر به جریان، حالت‌ها و الگوهای تعامل قابل‌استفاده | — | `problem-framing` (وقتی مسئله تجربهٔ کاربری است)، `user-story-generation` (جریان‌های پر از UI) |
+| **مهندس هوش مصنوعی**<br>`ai-engineer` | طراحی pipelineهای بازیابی و LLM، آزمایش، ارزیابی و مشاهده‌پذیری | `rag-architecture` و کل خانوادهٔ RAG (۱۹ skill) | `architecture-design` (اجزای AI و RAG)، `product-metrics` |
+| **مالک (انسان)** | تصمیم‌گیرندهٔ نهایی | تأیید proposal هر change، همهٔ gateهای FATAL، هر قدم روی دادهٔ تولید | `project-bootstrap`، `deployment`، `lessons-learned` |
+
+**نکته‌ها:**
+- **skillهای RAG** برای هر مرحله عنوان تخصصی‌تری دارند، مثلاً «مهندس بازیابی»، «دانشمند ارزیابی RAG» یا «مهندس ارتباط نتایج». همهٔ این‌ها زیرمجموعهٔ دیدگاه **مهندس هوش مصنوعی** هستند. بازبین‌های تخصصی‌شان (ویراستار دامنه، مالک حقوق داده، متخصص حریم خصوصی و…) در متن هر skill آمده است.
+- **`deliver`** پرسونای خودش را ندارد. هر skill که `deliver` فراخوانی می‌کند، پرسونای خودش را فعال می‌کند.
+- **`handoff`** را همان ایجنتی اجرا می‌کند که جلسه را تمام می‌کند. بازبینش یک «خوانندهٔ تازه‌وارد» فرضی است: آیا بدون هیچ سؤالی می‌تواند کار را ادامه دهد؟
+- **بازبین امنیت** فقط وقتی فعال می‌شود که شرطش برقرار باشد، نه در هر اجرا. کیت عمداً بازبینی اضافه نمی‌سازد.
+
 ## ۳. استفادهٔ روزمره
 
 </div>

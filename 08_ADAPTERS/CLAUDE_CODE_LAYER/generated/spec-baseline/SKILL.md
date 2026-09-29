@@ -1,13 +1,13 @@
 ---
 name: spec-baseline
-description: "AIPDK SPEC skill. Capture the *current, observed* behavior of one capability of an existing system as a spec under `delivery/specs/<capability>/spec.md`, so later changes can be expressed as deltas against verified behavior instead of against memory. Use when: A change will touch a capability that has no spec yet (brownfield adoption)."
+description: "AIPDK SPECIFY skill. Capture the *current, observed* behavior of one capability of an existing system as a spec under `delivery/specs/<capability>/spec.md`, so later changes can be expressed as deltas against verified behavior instead of against memory. Use when: A change will touch a capability that has no spec yet (brownfield adoption)."
 ---
 
 # spec-baseline
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/SPEC/spec-baseline/SKILL.md`
+`02_SKILLS/SPECIFY/spec-baseline/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

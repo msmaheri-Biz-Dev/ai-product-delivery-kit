@@ -1,16 +1,16 @@
 ---
 name: architecture-design
-description: "AIPDK ENGINEERING skill. Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints. Use when: Before substantial implementation or material architectural change."
+description: "AIPDK DESIGN skill. Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints. Use when: Before substantial implementation or material architectural change."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: architecture-design
 
-**Family:** ENGINEERING  
+**Family:** DESIGN  
 **Status:** Agent-Executable v0.4.1  
-**Source of truth:** `02_SKILLS/ENGINEERING/architecture-design/SKILL.md`
+**Source of truth:** `02_SKILLS/DESIGN/architecture-design/SKILL.md`
 
 ## 1. Purpose
 Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints.

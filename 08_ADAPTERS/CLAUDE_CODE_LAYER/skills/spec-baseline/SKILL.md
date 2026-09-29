@@ -1,16 +1,16 @@
 ---
 name: spec-baseline
-description: "AIPDK SPEC skill. Capture the *current, observed* behavior of one capability of an existing system as a spec under `delivery/specs/<capability>/spec.md`, so later changes can be expressed as deltas against verified behavior instead of against memory. Use when: A change will touch a capability that has no spec yet (brownfield adoption)."
+description: "AIPDK SPECIFY skill. Capture the *current, observed* behavior of one capability of an existing system as a spec under `delivery/specs/<capability>/spec.md`, so later changes can be expressed as deltas against verified behavior instead of against memory. Use when: A change will touch a capability that has no spec yet (brownfield adoption)."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: spec-baseline
 
-**Family:** SPEC  
+**Family:** SPECIFY  
 **Status:** Agent-Executable v0.6.0 (new; pending field audit)  
-**Source of truth:** `02_SKILLS/SPEC/spec-baseline/SKILL.md`
+**Source of truth:** `02_SKILLS/SPECIFY/spec-baseline/SKILL.md`
 
 ## 1. Purpose
 Capture the *current, observed* behavior of one capability of an existing system as a spec under `delivery/specs/<capability>/spec.md`, so later changes can be expressed as deltas against verified behavior instead of against memory.

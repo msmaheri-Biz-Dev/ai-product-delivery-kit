@@ -1,13 +1,13 @@
 ---
 name: architecture-design
-description: "AIPDK ENGINEERING skill. Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints. Use when: Before substantial implementation or material architectural change."
+description: "AIPDK DESIGN skill. Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints. Use when: Before substantial implementation or material architectural change."
 ---
 
 # architecture-design
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/architecture-design/SKILL.md`
+`02_SKILLS/DESIGN/architecture-design/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

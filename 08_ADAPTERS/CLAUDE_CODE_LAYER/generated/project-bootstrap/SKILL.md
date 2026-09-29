@@ -1,13 +1,13 @@
 ---
 name: project-bootstrap
-description: "AIPDK DELIVERY skill. Initialize a project so subsequent skills operate from one explicit context, decision log, ownership model, and workflow. Use when: At the start of a project or when adopting the Kit into an existing project."
+description: "AIPDK INITIATE skill. Initialize a project so subsequent skills operate from one explicit context, decision log, ownership model, and workflow. Use when: At the start of a project or when adopting the Kit into an existing project."
 ---
 
 # project-bootstrap
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/DELIVERY/project-bootstrap/SKILL.md`
+`02_SKILLS/INITIATE/project-bootstrap/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

@@ -27,7 +27,9 @@ export function discoverSkills(kit = KIT) {
       const file = path.join(fdir, name, 'SKILL.md');
       if (!fs.existsSync(file)) continue;
       const body = lf(fs.readFileSync(file, 'utf8'));
-      skills.push({ name, family, file, rel: `02_SKILLS/${family}/${name}/SKILL.md`, body, description: describe(family, body) });
+      const refDir = path.join(fdir, name, 'references');
+      const references = fs.existsSync(refDir) ? fs.readdirSync(refDir).filter((f) => f.endsWith('.md')).sort() : [];
+      skills.push({ name, family, file, dir: path.join(fdir, name), rel: `02_SKILLS/${family}/${name}/SKILL.md`, body, references, description: describe(family, body) });
     }
   }
   const dup = skills.map((s) => s.name).filter((n, i, a) => a.indexOf(n) !== i);
@@ -83,6 +85,7 @@ export function expectedLayer(kit = KIT) {
   for (const s of skills) {
     out[`generated/${s.name}/SKILL.md`] = renderWrapper(s);
     out[`skills/${s.name}/SKILL.md`] = renderSkill(s, 'claude', v);
+    for (const r of s.references) out[`skills/${s.name}/references/${r}`] = fs.readFileSync(path.join(s.dir, 'references', r));
   }
   for (const [r, c] of Object.entries(runtimeFiles(kit, v))) out[`runtime/${r}`] = c;
   const manifest = JSON.parse(fs.readFileSync(path.join(LAYER, '.claude-plugin', 'plugin.json'), 'utf8'));

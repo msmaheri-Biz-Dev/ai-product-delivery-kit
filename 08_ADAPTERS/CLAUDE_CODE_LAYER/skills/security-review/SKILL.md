@@ -1,16 +1,16 @@
 ---
 name: security-review
-description: "AIPDK ENGINEERING skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: For material releases, sensitive data, new trust boundaries, auth changes, external integrations."
+description: "AIPDK VERIFY skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: For material releases, sensitive data, new trust boundaries, auth changes, external integrations."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: security-review
 
-**Family:** ENGINEERING  
+**Family:** VERIFY  
 **Status:** Agent-Executable v0.4.2  
-**Source of truth:** `02_SKILLS/ENGINEERING/security-review/SKILL.md`
+**Source of truth:** `02_SKILLS/VERIFY/security-review/SKILL.md`
 
 ## 1. Purpose
 Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations.
@@ -114,7 +114,7 @@ When failing, return: **what failed → evidence → impact → safest next acti
 Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
 
 ## 17. Next-Skill Routing
-release-management; coding/testing for remediation.
+release; coding/testing for remediation.
 
 Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
 
@@ -126,7 +126,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 
 ### Primary / Reviewer Personas
 - **Primary:** Security Reviewer
-- **Reviewers:** Solution Architect and Software Engineer; privacy/domain owner when required.
+- **Reviewers:** Solution Architect and Software Engineer; Data Steward or Domain Expert when data ownership or domain rules are involved.
 
 ### Threat Review Loop
 1. Identify assets, sensitive data and security objectives.

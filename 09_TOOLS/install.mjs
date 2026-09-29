@@ -34,6 +34,10 @@ export function install({ target, skillsDir, runtimeDir, runtime, force = false 
     for (const s of skills) {
       fs.mkdirSync(path.join(stage, 'skills', s.name), { recursive: true });
       fs.writeFileSync(path.join(stage, 'skills', s.name, 'SKILL.md'), renderSkill(s, runtime, v));
+      if (s.references.length) {
+        fs.mkdirSync(path.join(stage, 'skills', s.name, 'references'), { recursive: true });
+        for (const r of s.references) fs.copyFileSync(path.join(s.dir, 'references', r), path.join(stage, 'skills', s.name, 'references', r));
+      }
     }
     for (const [rel, content] of Object.entries(runtimeFiles(undefined, v))) {
       const p = path.join(stage, 'runtime', rel);

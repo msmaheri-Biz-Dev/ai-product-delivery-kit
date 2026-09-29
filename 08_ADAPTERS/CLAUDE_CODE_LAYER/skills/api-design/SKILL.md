@@ -1,16 +1,16 @@
 ---
 name: api-design
-description: "AIPDK ENGINEERING skill. Define stable, secure, evolvable service/interface contracts with explicit semantics and failure behavior. Use when: For internal/external APIs, events, commands, or integration contracts."
+description: "AIPDK DESIGN skill. Define stable, secure, evolvable service/interface contracts with explicit semantics and failure behavior. Use when: For internal/external APIs, events, commands, or integration contracts."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: api-design
 
-**Family:** ENGINEERING  
+**Family:** DESIGN  
 **Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
-**Source of truth:** `02_SKILLS/ENGINEERING/api-design/SKILL.md`
+**Source of truth:** `02_SKILLS/DESIGN/api-design/SKILL.md`
 
 ## 1. Purpose
 Define stable, secure, evolvable service/interface contracts with explicit semantics and failure behavior.
@@ -126,7 +126,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 
 ### Primary / Reviewer Personas
 - **Primary:** Solution Architect (new contracts) or Software Engineer (changes to an existing contract)
-- **Reviewer:** Security Reviewer for every authn/authz, tenant or sensitive-field decision; QA Engineer for contract-test coverage; each named consumer owner for breaking changes.
+- **Reviewer:** Security Reviewer for every authn/authz, tenant or sensitive-field decision; QA Engineer for contract-test coverage; Consumer Owner of each affected consumer for breaking changes.
 
 ### Contract Design Loop
 1. **Consumers first.** List every consumer (app, package, job, external client) and the jobs it performs. An operation without a consumer job is not added.
@@ -135,7 +135,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 4. **Classify each change** with the compatibility rubric below.
 5. **Error model once, reused:** one envelope, machine-readable codes, correlation id, retryable flag; messages never contain secrets, tokens or other users' data.
 6. **Derive contract tests** — for every operation: happy, invalid input, unauthenticated, unauthorized (other owner/tenant), conflict/idempotent retry, dependency failure.
-7. Close with the exit criteria; unresolved auth or ownership questions go to `clarify`.
+7. Close with the exit criteria; unresolved auth or ownership questions go to `change-proposal`.
 
 ### Compatibility Rubric
 | Change | Class | Required |

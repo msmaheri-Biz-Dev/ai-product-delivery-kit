@@ -1,20 +1,22 @@
 # Skill: rag-evaluation
 
-**Family:** RAG  
-**Status:** Agent-Executable v0.5.0 (deep audit: RAG family)  
+**Family:** RAG
+**Status:** Agent-Executable v0.7.0 (consolidated from audited skills)
 **Source of truth:** `02_SKILLS/RAG/rag-evaluation/SKILL.md`
 
 ## 1. Purpose
-Measure retrieval, grounding, citation, answer quality, safety, latency, and cost with a reproducible regression suite.
+Prove, with versioned datasets and per-slice thresholds, whether the RAG system is good enough to release — evaluating retrieval, context and generation separately — and keep it observable in production so regressions are detected and traced to their stage.
 
 ## 2. When to Use
-Before production and after changes to corpus, chunking, embeddings, retrieval, prompts, or models.
+- Before any RAG release, and after any change to corpus, index, config, model or prompt.
+- Production signals (quality, latency, cost, failures) need instrumentation or investigation.
 
 ## 3. When NOT to Use
-Do not use only LLM-as-judge or only end-answer accuracy.
+- Unversioned system tuple or dataset — nothing can be compared.
+- Evaluating on data that leaked into prompts or training.
 
 ## 4. Required Inputs
-RAG pipeline, representative query set, source corpus, expected relevant evidence/answers where feasible, thresholds.
+Cited answer traces; `eval_<slug>_<semver>` dataset; thresholds declared before running; exact corpus/index/config/model/prompt tuple; production telemetry for observability.
 
 ## 5. Missing-Input Protocol
 Before execution, classify missing information as:
@@ -27,29 +29,34 @@ Never silently convert missing information into fact.
 ## 6. Preconditions
 - Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
 - Create/update task tracking before executing the skill.
-- Read upstream artifacts referenced by this skill.
-- Check for unresolved Fatal Gates relevant to the work.
-- Preserve existing approved decisions unless new evidence requires an explicit decision change.
+- Read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` and the approved `rag-architecture` output.
+- Reject any incoming envelope that fails the contract (schema, lineage, access, gates).
 
 ## 7. Roles / Persona
-Primary persona is selected from `01_PERSONAS` according to the family and task. Add specialist personas only when they materially change the analysis. Persona controls perspective; this Skill controls method.
+- **Primary:** AI Engineer (specialization per stage, as written in each stage reference)
+- **Reviewer:** QA Engineer (independent adjudication); Domain Expert (gold answers); Security Reviewer (privacy-safe observability).
 
 ## 8. Tools / Capabilities
-Use only tools required to obtain authoritative evidence or perform the declared work. Tool availability is environment-specific. Never claim a connector, repository, source, test, or deployment was accessed unless it actually was.
+Use only tools required by the stage. Never claim a model, index, dataset or metric run that did not happen.
 
 ## 9. Step-by-Step Execution Protocol
-1. Build versioned evaluation set spanning common, hard, ambiguous, no-answer, conflicting-source, exact-term, multilingual, permission, and adversarial/prompt-injection cases.
-2. For retrieval, label relevant source/chunk sets and compute Recall@k, Precision@k, MRR/nDCG as appropriate; include failure taxonomy.
-3. For context, measure context precision/recall or equivalent evidence density/coverage and unauthorized-context rate.
-4. For generation, evaluate faithfulness/groundedness, answer relevance/correctness, completeness, uncertainty/no-answer behavior.
-5. For citations, measure citation correctness, citation completeness/coverage, and locator resolution.
-6. Use human gold labels for a representative core; use LLM-as-judge only with rubric, calibration against human labels, and disagreement review.
-7. Measure latency (p50/p95), token usage/cost, retrieval/generation errors, and rate-limit/fallback behavior.
-8. Set explicit pass/regression thresholds by risk class. Compare candidate vs baseline and report statistically/operationally meaningful changes.
-9. Block release on critical regression or access/safety failure; preserve evaluation artifacts and versions for CI/regression.
+Stages, in contract order:
+
+| # | Stage | Method reference |
+|---|---|---|
+| 1 | `rag-evaluation` | `references/rag-evaluation.md` |
+| 2 | `rag-observability` | `references/rag-observability.md` |
+
+For each stage that applies:
+1. Load its reference; confirm its inputs are valid contract envelopes from the previous stage.
+2. Run the stage's execution loop and measure its metrics against the declared thresholds.
+3. Emit a contract envelope (`producer.skill: rag-evaluation`, `producer.stage: <stage>`), with lineage, version tuple and strictest inherited access.
+4. Evaluate the stage's gates (below). `fail` routes to the remediation named in the stage reference — never silently advance.
 
 ## 10. Decision Rules
-Retrieval and generation metrics are reported separately. A good answer score cannot hide poor evidence retrieval or citation.
+- Measured improvement over the baseline decides; popularity and novelty do not.
+- The strictest access classification and permitted-use intersection always propagate.
+- Any change that the contract lists as a rebuild trigger invalidates downstream artifacts.
 
 Cross-cutting rules:
 - Separate **FACT / EVIDENCE / ASSUMPTION / DECISION / UNKNOWN**.
@@ -65,7 +72,7 @@ Cross-cutting rules:
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
 
 ## 12. Output Contract
-RAG-EVAL report + versioned dataset + metrics + failure taxonomy + GO/NO-GO recommendation.
+`RAG-EVAL` report per `04_TEMPLATES/RAG-EVAL.md` with GO / NO-GO by slice, failure taxonomy traced to stages, and an observability plan (SLOs, dashboards, alerts, runbook) with privacy-safe traces.
 
 Every output must also include, when applicable:
 - status/version;
@@ -76,19 +83,18 @@ Every output must also include, when applicable:
 - recommended next skill.
 
 ## 13. Quality Checklist
-Representative cases; human-calibrated judgments; retrieval/generation/citation separated; thresholds explicit; reproducible versions.
-
 Before completion, verify:
-- [ ] Required inputs were used or missing inputs were explicitly handled.
-- [ ] Output is traceable to evidence and approved decisions.
-- [ ] No unresolved contradiction is hidden.
-- [ ] Fatal/Quality Gate classification is respected.
+- [ ] Every emitted artifact is a valid contract envelope with lineage and version tuple.
+- [ ] Every applicable stage gate is evaluated with evidence.
+- [ ] Optional stages are justified by a measured baseline failure.
 - [ ] Next action is unambiguous.
 
 ## 14. Quality / Fatal Gates
-FATAL for unauthorized retrieval, critical safety/privacy failure, or release with unresolved licensing; QUALITY for non-critical metric trade-offs.
+Stage gates (F = FATAL, Q = QUALITY), from the stage references:
+- `rag-evaluation`: `F-EVAL-01` dataset/system unversioned; `F-EVAL-02` critical safety/access regression; `Q-EVAL-01` thresholds by slice; `Q-EVAL-02` adjudication sample.
+- `rag-observability`: `F-OBS-01` sensitive data exposure; `F-OBS-02` no end-to-end correlation; `Q-OBS-01` SLO coverage; `Q-OBS-02` alert/runbook drill.
 
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.  
+**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.
 **QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
 
 A gate's severity cannot be downgraded without updating the owning ADR first.
@@ -104,24 +110,21 @@ Stop or escalate when:
 When failing, return: **what failed → evidence → impact → safest next action**.
 
 ## 16. Dependencies
-Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
+Contract: `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`. Architecture: `rag-architecture`. Stage references: `references/rag-evaluation.md`, `references/rag-observability.md`.
 
 ## 17. Next-Skill Routing
-rag-observability; targeted upstream skill for failures; agentic-rag only if baseline gap is demonstrated.
+pass → release via `release`; fail → the stage identified in the failure taxonomy (`rag-ingestion`, `rag-indexing`, `rag-retrieval` or `rag-generation`). A stage failure routes to the remediation named in its reference.
 
 Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
 
 ## 18. Minimal Execution Example
-**Input:** a valid project request plus its authoritative upstream artifacts.  
-**Execution:** follow Sections 5–15 in order; do not skip gates.  
-**Result:** produce the declared artifact, quality-check it, record decisions, then route using Section 17.
+Frozen tuple, `eval_hr_1.0.0` (300 questions, English and Persian slices). Retrieval passes; Persian citation precision 0.78 < threshold 0.85 → NO-GO for the Persian slice, traced to citation-grounding locator mapping for RTL PDFs. Observability: end-to-end trace IDs, no raw questions logged, p95 latency and abstention-rate alerts.
 
-## 19. Deep Audit Addendum — v0.5.0
-- **Personas:** primary `RAG evaluation scientist`; reviewer `independent QA/domain adjudicator`.
-- **Mandatory schema:** input `CITED-ANSWER traces + eval_<slug>_<semver> + predeclared thresholds + exact corpus/index/config/model/prompt tuple`; output `RAG-EVAL` envelope with dataset/rubric/judge versions, slices, raw results, confidence/uncertainty, failure taxonomy, baseline delta, and GO/NO-GO.
-- **Execution loop:** freeze dataset/tuple → run reproducible traces → score retrieval/context/generation/citations/safety → slice → calibrate judges → adjudicate disagreements → compare baseline → gate release. Stop on test leakage, unknown tuple, or critical access/safety regression; pass only when every critical slice meets its threshold.
-- **Metrics:** Recall@k/nDCG/MRR; context precision/recall; correctness/faithfulness; citation precision/recall; abstention; unauthorized retrieval; p50/p95 latency/cost.
-- **Failure modes:** aggregate masking → slices; judge bias → human calibration; stale gold → version update; contamination → replace dataset; flakiness → repeated runs.
-- **Example:** evaluate `eval_hr_1.0.0` on one frozen tuple and report English/Persian citation precision separately.
-- **Gates:** `F-EVAL-01` dataset/system unversioned; `F-EVAL-02` critical safety/access regression; `Q-EVAL-01` thresholds by slice; `Q-EVAL-02` adjudication sample.
-- **Route:** pass → `rag-observability`; fail → trace-identified upstream skill; architectural contradiction → `rag-architecture`/human review.
+## 19. Deep Audit Addendum — v0.7.0
+Consolidates the v0.5.0 deep-audited stage skills `rag-evaluation`, `rag-observability`. Each stage's personas, mandatory schema, execution loop, metrics, failure modes, example, gates and route are preserved verbatim in its reference file; the stage names remain the canonical route of `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` §7.
+
+### Exit Criteria
+Every applicable stage emitted a passing (or waived, with owner and expiry) envelope; no FATAL stage gate is failing.
+
+### Anti-patterns
+Skipping the baseline; mixing version tuples; losing lineage between stages; broadening access through filters or routing.

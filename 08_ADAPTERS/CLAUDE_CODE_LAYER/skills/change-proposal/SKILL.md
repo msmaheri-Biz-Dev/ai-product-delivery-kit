@@ -1,23 +1,24 @@
 ---
 name: change-proposal
-description: "AIPDK SPEC skill. Turn a requested change into one on-disk work unit, `delivery/changes/<id>/`, that states why the change exists, exactly which behavior changes (as spec deltas), which risks it touches, and what state it is in. Use when: Any feature, bug fix, behavior change, or behavior-preserving refactor in a codebase that uses a delivery root."
+description: "AIPDK SPECIFY skill. Turn a requested change into one on-disk work unit, `delivery/changes/<id>/`, that states why the change exists, exactly which behavior changes (as spec deltas), which risks it touches, and what state it is in — and clarify it with the owner until nothing an implementer would have to guess remains. Use when: Any feature, bug fix, behavior change, or behavior-preserving refactor in a codebase that uses a delivery root."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: change-proposal
 
-**Family:** SPEC  
-**Status:** Agent-Executable v0.6.0 (new; pending field audit)  
-**Source of truth:** `02_SKILLS/SPEC/change-proposal/SKILL.md`
+**Family:** SPECIFY  
+**Status:** Agent-Executable v0.7.0 (new; pending field audit; includes former `clarify`)  
+**Source of truth:** `02_SKILLS/SPECIFY/change-proposal/SKILL.md`
 
 ## 1. Purpose
-Turn a requested change into one on-disk work unit, `delivery/changes/<id>/`, that states why the change exists, exactly which behavior changes (as spec deltas), which risks it touches, and what state it is in. Every implementation in the Kit happens inside such a unit.
+Turn a requested change into one on-disk work unit, `delivery/changes/<id>/`, that states why the change exists, exactly which behavior changes (as spec deltas), which risks it touches, and what state it is in — and clarify it with the owner until nothing an implementer would have to guess remains. Every implementation in the Kit happens inside such a unit.
 
 ## 2. When to Use
 - Any feature, bug fix, behavior change, or behavior-preserving refactor in a codebase that uses a delivery root.
-- As the per-slice step of `idea-to-product` / `feature-to-production`: each thin slice from `user-story-generation` or `implementation-planning` becomes one change.
+- Mid-implementation, when a task reveals an ambiguity: move the change back to `proposed` and run the clarify step (9b) only.
+- As the per-slice step of `idea-to-product` / `feature-to-production`: each thin slice from `backlog` or `implementation-planning` becomes one change.
 
 ## 3. When NOT to Use
 - Typo/formatting-only edits, dependency bumps with no behavior impact, and docs-only edits: record them in the commit message instead (owner may override).
@@ -32,7 +33,7 @@ Before execution, classify missing information as:
 - **MATERIAL:** it can change scope, architecture, evaluation, or output quality. Ask if it cannot be resolved from authoritative project evidence.
 - **NON-BLOCKING:** proceed with an explicitly labeled assumption and record it in the output.
 
-Never silently convert missing information into fact. Ambiguities inside the change are collected for `clarify`, not resolved here by guessing.
+Never silently convert missing information into fact. Ambiguities are resolved in the clarify step (9b) with the owner — never by guessing.
 
 ## 6. Preconditions
 - Load the active project `CONTEXT.md`, applicable `DECISIONS.md`, and current `HANDOFF.md`.
@@ -41,7 +42,7 @@ Never silently convert missing information into fact. Ambiguities inside the cha
 - Every capability the change modifies has a base spec, **or** the change only ADDs a new capability, **or** the proposal declares `Spec impact: none`. Otherwise run `spec-baseline` first for that capability only.
 
 ## 7. Roles / Persona
-Primary: Product Manager (why/scope). Supporting: Business Analyst (requirement wording), Solution Architect (impact, risk class). Security Reviewer when auth, personal data, secrets, or production data are touched.
+Primary: Product Manager (why/scope) and Business Analyst (clarify step). Reviewer: Business Analyst (requirement wording), Solution Architect (impact, risk class), QA Engineer (is each scenario testable?); Security Reviewer when auth, personal data, secrets, retention or production data are touched.
 
 ## 8. Tools / Capabilities
 `node <kit>/09_TOOLS/aipdk.mjs new|validate|list`; repository read/search. Git branch creation follows project rules (e.g. project-prefixed branches).
@@ -53,9 +54,15 @@ Primary: Product Manager (why/scope). Supporting: Business Analyst (requirement 
 4. **Impact scan.** From code search, fill Impact: capabilities, modules, data/migrations, APIs/contracts (including consumers in other apps/packages), security/privacy, rollback. Unknown impact is written as UNKNOWN, not omitted.
 5. **Deltas.** For each capability, write `specs/<cap>/spec.md` in contract §4 syntax: ADDED for new rules (next free ID), MODIFIED as full replacement blocks, REMOVED with reason, RENAMED for title-only changes. Behavior-preserving work: `Spec impact: none — <reason>` and no delta.
 6. **Risk class & gates.** low / medium / high with one-line reason. Write `gates.md`: always the QUALITY approval gate; add a FATAL gate for each of: production data write/migration, auth or permission boundary, personal/sensitive data exposure, licensing/copyright, irreversible or externally visible action. High risk → create `design.md` (options, decision, migration, rollback).
-7. **Collect ambiguities** you noticed into `clarifications.md` as `[open]` items (do not answer them here).
-8. **Validate:** `aipdk validate <id>` must pass. Update `STATUS.md` (Risk, Owner, Branch, `Next: clarify`).
-9. **Hand off** to `clarify` (or directly to owner approval when `clarifications.md` has no open item and risk is low — state that explicitly).
+7. **Collect ambiguities** you noticed into `clarifications.md` as `[open]` items.
+8. **Validate:** `aipdk validate <id>` must pass. Update `STATUS.md` (Risk, Owner, Branch, `Next`).
+
+**9b. Clarify step** (details: `references/clarify.md`) — run unless there is no open item and risk is low (state that explicitly):
+1. Scan every delta against the taxonomy: actors and permissions; data (limits, defaults, retention); states and transitions (twice, concurrent, out of order); errors and failures; boundaries (empty, max, time zones/calendars, locale/RTL); compatibility; scope edges.
+2. Self-resolve from code, specs, DECISIONS and CONTEXT first; cite the source and fix the delta.
+3. Classify what remains BLOCKING / MATERIAL / NON-BLOCKING; ask at most 5 questions per round, BLOCKING first, each with 2–4 options and a recommended default, in the owner's language.
+4. Record in `clarifications.md` (contract §6); apply every answer to requirement text and scenarios immediately; add gates an answer reveals.
+5. Repeat until no BLOCKING item is open; STATUS → `clarified`; `Next:` owner approval.
 
 ## 10. Decision Rules
 - One change = one coherent, independently shippable behavior shift. If the what-changes list has unrelated bullets, split into multiple changes.
@@ -115,10 +122,10 @@ Stop or escalate when:
 When failing, return: **what failed → evidence → impact → safest next action**.
 
 ## 16. Dependencies
-Upstream: `spec-baseline` (when a modified capability has no spec); optionally `requirement-analysis` / `user-story-generation` for the slice. Contract: `05_RULES/SPEC-CHANGE-CONTRACT.md`. Tool: `09_TOOLS/aipdk.mjs`.
+Upstream: `spec-baseline` (when a modified capability has no spec); optionally `requirements` / `backlog` for the slice. Reference: `references/clarify.md` (former `clarify` skill: taxonomy, question rules, worked example). Contract: `05_RULES/SPEC-CHANGE-CONTRACT.md`. Tool: `09_TOOLS/aipdk.mjs`.
 
 ## 17. Next-Skill Routing
-`clarify` → owner approval → `implementation-planning` → `coding` ↔ `code-review` → `testing` → (`security-review` if a FATAL security gate exists) → `release-management`/`deployment` → `change-archive`.
+Owner approval → `ux-design` if a user-facing flow changes → `implementation-planning` → `coding` ↔ `code-review` → `testing` → (`security-review` if a FATAL security gate exists) → `release` (decision, deploy, archive).
 
 Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
 

@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { KIT, LAYER, discoverSkills, checkLayer, version, runtimeDocs, lf } from './build.mjs';
+import { personaMap, PERSONA_FILES } from './personas.mjs';
 
 const errors = [];
 const pass = [];
@@ -24,21 +25,71 @@ for (const s of skills) {
 }
 pass.push(`${skills.length} canonical skills with all 18 mandatory sections`);
 
-// 1b. Maturity: every skill is labelled Agent-Executable; every audited skill carries its audit addendum.
+// 1b. Maturity and consolidation: status labels, audit addenda, references.
+const CONSOLIDATED = {
+  discovery: ['product-discovery', 'problem-framing'], requirements: ['requirement-analysis', 'prd-generation', 'product-metrics'],
+  backlog: ['user-story-generation', 'backlog-prioritization'], release: ['release-management', 'deployment', 'change-archive'],
+  deliver: ['handoff'], 'change-proposal': ['clarify'], knowledge: ['documentation', 'lessons-learned'],
+};
 const AUDIT_TOKENS = ['### Primary / Reviewer Personas', '### Mandatory Output Schema', '### Exit Criteria', '### Anti-patterns', '### Worked Example'];
-const delivery = ['problem-framing', 'user-story-generation', 'backlog-prioritization', 'product-metrics', 'api-design', 'database-design', 'deployment', 'project-bootstrap', 'decision-management', 'documentation', 'release-management', 'handoff', 'lessons-learned'];
+const V060_AUDITED_REFS = ['problem-framing', 'user-story-generation', 'backlog-prioritization', 'product-metrics', 'deployment', 'documentation', 'release-management', 'handoff', 'lessons-learned'];
+const V060_AUDITED_SKILLS = ['api-design', 'database-design', 'project-bootstrap', 'decision-management'];
+const refText = (skill, ref) => { const p = `${skill.dir}/references/${ref}.md`; return fs.existsSync(p) ? lf(fs.readFileSync(p, 'utf8')) : null; };
 for (const s of skills) {
   const status = /^\*\*Status:\*\* (.+?)\s*$/m.exec(s.body)?.[1] ?? '';
   if (!status.startsWith('Agent-Executable')) E(`${s.name}: status "${status}" is not Agent-Executable`);
   if (!/pending field audit/.test(status) && !/^## 19\. /m.test(s.body)) E(`${s.name}: audited status but no "## 19." audit addendum`);
+  const mentioned = [...new Set([...s.body.matchAll(/references\/([a-z0-9-]+)\.md/g)].map((m) => m[1]))];
+  for (const r of mentioned) if (!s.references.includes(`${r}.md`)) E(`${s.name}: mentions references/${r}.md, which does not exist`);
+  for (const r of s.references) if (!mentioned.includes(r.replace(/\.md$/, ''))) E(`${s.name}: references/${r} is never mentioned in SKILL.md (orphan)`);
 }
-for (const n of delivery) {
+for (const [skill, former] of Object.entries(CONSOLIDATED)) {
+  const sk = byName[skill];
+  if (!sk) { E(`missing consolidated skill ${skill}`); continue; }
+  for (const r of former) if (!refText(sk, r)) E(`${skill}: missing references/${r}.md`);
+}
+for (const r of V060_AUDITED_REFS) {
+  const owner = Object.entries(CONSOLIDATED).find(([, v]) => v.includes(r))?.[0];
+  const t = owner && byName[owner] ? refText(byName[owner], r) : null;
+  for (const tok of AUDIT_TOKENS) if (!t?.includes(tok)) E(`references/${r}.md (in ${owner}) lost audit section ${tok}`);
+}
+for (const n of V060_AUDITED_SKILLS) {
   const b = byName[n]?.body ?? '';
   if (!b.includes('## 19. Agent Execution Addendum — Delivery Completion (v0.6.0)')) E(`${n}: missing v0.6.0 delivery-completion addendum`);
   for (const t of AUDIT_TOKENS) if (!b.includes(t)) E(`${n}: addendum missing ${t}`);
 }
 const pending = skills.filter((s) => /pending field audit/.test(s.body.split('\n', 4).join('\n'))).map((s) => s.name);
-pass.push(`maturity labels: ${skills.length - pending.length} deep-audited, ${pending.length} pending field audit (${pending.join(', ')})`);
+pass.push(`maturity and consolidation: ${skills.length - pending.length} audited or consolidated from audited skills, ${pending.length} pending field audit (${pending.join(', ')}); all former methods present in references/`);
+
+// 1c. Personas: only formal personas or defined human roles; persona files agree with the skills.
+{
+  const { map, problems } = personaMap(skills);
+  problems.forEach(E);
+  const listed = (text, heading) => [...((new RegExp(`## ${heading}[^\\n]*\\n([^#]*)`).exec(text)?.[1] ?? '').matchAll(/`([a-z0-9-]+)`/g))].map((m) => m[1]).sort();
+  for (const [name, slug] of Object.entries(PERSONA_FILES)) {
+    const f = `01_PERSONAS/${slug}.md`;
+    if (!exists(f)) { E(`missing persona file ${f}`); continue; }
+    const t = lf(read(f));
+    for (const h of ['## Mission', '## Responsibilities', '## Decision rights', '## Leads', '## Reviews', '## Standing questions', '## Anti-patterns']) if (!t.includes(h)) E(`${f}: missing ${h}`);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify([...new Set(b)].sort());
+    if (!same(listed(t, 'Leads'), map[name].leads)) E(`${f}: "Leads" does not match skills (expected ${[...new Set(map[name].leads)].sort().join(', ')})`);
+    if (!same(listed(t, 'Reviews'), map[name].reviews)) E(`${f}: "Reviews" does not match skills (expected ${[...new Set(map[name].reviews)].sort().join(', ')})`);
+  }
+  if (!exists('01_PERSONAS/human-roles.md')) E('missing 01_PERSONAS/human-roles.md');
+  else {
+    const hr = lf(read('01_PERSONAS/human-roles.md'));
+    for (const r of ['Owner', 'Domain Expert', 'Data Steward', 'Consumer Owner', 'Kit Maintainer']) {
+      const re = r === 'Owner' ? /(?<!Consumer )\bOwner\b/ : new RegExp(`\\b${r}\\b`);
+      const expected = skills.filter((x) => re.test(x.body)).map((x) => x.name).sort();
+      const row = new RegExp(`^\\| \\*\\*${r}\\*\\* \\|.*$`, 'm').exec(hr)?.[0] ?? '';
+      const listed = [...row.split('|').at(-2)?.matchAll(/`([a-z0-9-]+)`/g) ?? []].map((m) => m[1]).sort();
+      if (JSON.stringify(listed) !== JSON.stringify(expected)) E(`human-roles.md: "${r}" named-in list does not match skills (expected ${expected.join(', ')})`);
+    }
+  }
+  const noLead = Object.entries(map).filter(([, v]) => !v.leads.length).map(([k]) => k);
+  if (noLead.length) E(`personas with no skill to lead: ${noLead.join(', ')}`);
+  pass.push(`personas: ${Object.keys(map).length} formal personas each lead ≥1 skill; persona files match skills; no undefined roles`);
+}
 
 // 2. SKILL-MAP lists exactly the canonical skills, with the right family.
 const mapRows = [...read('SKILL-MAP.md').matchAll(/^\| ([A-Z]+) \| `\$([a-z0-9-]+)` \|/gm)].map((m) => ({ family: m[1], name: m[2] }));
@@ -49,24 +100,44 @@ for (const r of mapRows) {
 for (const s of skills) if (!mapRows.some((r) => r.name === s.name)) E(`SKILL-MAP is missing ${s.name}`);
 pass.push('SKILL-MAP matches canonical skills');
 
-// 3. RAG family deep-audit tokens and cross-skill contract (carried over from v0.5.0).
+// 3. RAG: stage references keep their v0.5.0 deep audit; contract route and stage map intact.
 const ragOrder = ['document-ingestion', 'document-processing', 'chunking-strategy', 'metadata-design', 'embedding-selection', 'vector-store-design', 'indexing', 'semantic-retrieval', 'hybrid-retrieval', 'query-rewriting', 'query-routing', 'reranking', 'context-construction', 'grounded-generation', 'citation-grounding', 'rag-evaluation', 'rag-observability', 'agentic-rag'];
-for (const n of [...ragOrder, 'rag-architecture']) if (byName[n]?.family !== 'RAG') E(`missing RAG skill ${n}`);
-for (const n of ragOrder) {
-  const b = byName[n]?.body ?? '';
-  for (const t of ['## 19. Deep Audit Addendum', '**Personas:**', '**Mandatory schema:**', '**Execution loop:**', '**Metrics:**', '**Failure modes:**', '**Example:**', '**Gates:**', '**Route:**']) if (!b.includes(t)) E(`${n} missing deep-audit token ${t}`);
-}
+const RAG_SKILLS = {
+  'rag-ingestion': ['document-ingestion', 'document-processing', 'chunking-strategy', 'metadata-design'],
+  'rag-indexing': ['embedding-selection', 'vector-store-design', 'indexing'],
+  'rag-retrieval': ['semantic-retrieval', 'hybrid-retrieval', 'query-rewriting', 'query-routing', 'reranking', 'agentic-rag'],
+  'rag-generation': ['context-construction', 'grounded-generation', 'citation-grounding'],
+  'rag-evaluation': ['rag-evaluation', 'rag-observability'],
+};
+const ragFamily = skills.filter((x) => x.family === 'RAG').map((x) => x.name).sort();
+const ragExpected = ['rag-architecture', ...Object.keys(RAG_SKILLS)].sort();
+if (JSON.stringify(ragFamily) !== JSON.stringify(ragExpected)) E(`RAG family is [${ragFamily}], expected [${ragExpected}]`);
+if (JSON.stringify(Object.values(RAG_SKILLS).flat().sort()) !== JSON.stringify([...ragOrder].sort())) E('RAG stage map does not cover exactly the 18 contract stages');
 const rag = read('05_RULES/RAG-CROSS-SKILL-CONTRACT.md');
-for (const t of ['source_ids', 'document_ids', 'chunk_ids', 'corpus_id', 'index_id', 'config_id', 'evaluation_dataset_id', 'locators', 'classification', 'license', 'parents', 'next_skill']) if (!rag.includes(t)) E(`RAG contract missing token ${t}`);
+for (const [skill, stages] of Object.entries(RAG_SKILLS)) {
+  const sk = byName[skill];
+  if (!sk) continue;
+  if (!sk.body.includes('RAG-CROSS-SKILL-CONTRACT.md')) E(`${skill}: does not load the RAG contract`);
+  if (!rag.includes(`| \`${skill}\` | ${stages.join(', ')} |`)) E(`RAG contract §8 row for ${skill} missing or different`);
+  for (const st of stages) {
+    const t = refText(sk, st);
+    if (!t) { E(`${skill}: missing stage reference ${st}`); continue; }
+    if (!sk.body.includes(`\`${st}\``)) E(`${skill}: stage ${st} not listed in SKILL.md`);
+    for (const tok of ['## 19. Deep Audit Addendum', '**Personas:**', '**Mandatory schema:**', '**Execution loop:**', '**Metrics:**', '**Failure modes:**', '**Example:**', '**Gates:**', '**Route:**']) if (!t.includes(tok)) E(`${skill}/references/${st}.md lost deep-audit token ${tok}`);
+    const gates = /- \*\*Gates:\*\* (.*)/.exec(t)?.[1];
+    if (gates && !sk.body.includes(gates)) E(`${skill}: gates of stage ${st} not carried into §14`);
+  }
+}
+for (const tok of ['source_ids', 'document_ids', 'chunk_ids', 'corpus_id', 'index_id', 'config_id', 'evaluation_dataset_id', 'locators', 'classification', 'license', 'parents', 'next_skill', 'next_stage']) if (!rag.includes(tok)) E(`RAG contract missing token ${tok}`);
 if (!rag.includes(ragOrder.join(' -> '))) E('RAG contract canonical route mismatch');
-pass.push('RAG family (19) deep-audit tokens and cross-skill contract');
+pass.push('RAG: 6 skills cover the 18 contract stages; every stage keeps its v0.5.0 deep audit and gates; contract route and stage map intact');
 
 // 4. Spec/change layer: contract, skills, templates, workflow, CLI tests.
 for (const f of ['05_RULES/SPEC-CHANGE-CONTRACT.md', '03_WORKFLOWS/change-to-production.md', '04_TEMPLATES/SPEC.md', '09_TOOLS/aipdk.mjs', '09_TOOLS/aipdk.test.mjs', 'PROJECTS/_template/delivery/README.md',
   ...['STATUS', 'proposal', 'spec-delta', 'clarifications', 'gates', 'tasks', 'context', 'design'].map((n) => `04_TEMPLATES/change/${n}.md`)]) if (!exists(f)) E(`missing ${f}`);
-for (const n of ['spec-baseline', 'clarify', 'change-proposal', 'change-archive', 'deliver']) if (!byName[n]) E(`missing skill ${n}`);
+for (const n of ['spec-baseline', 'change-proposal', 'deliver', 'release']) if (!byName[n]) E(`missing skill ${n}`);
 const flow = read('03_WORKFLOWS/change-to-production.md');
-for (const n of ['spec-baseline', 'change-proposal', 'clarify', 'implementation-planning', 'coding', 'code-review', 'testing', 'change-archive']) if (!flow.includes(n)) E(`change-to-production does not route through ${n}`);
+for (const n of ['spec-baseline', 'change-proposal', 'clarify step', 'implementation-planning', 'coding', 'code-review', 'testing', 'release', 'archive']) if (!flow.includes(n)) E(`change-to-production does not route through ${n}`);
 const t = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'aipdk.test.mjs')], { encoding: 'utf8' });
 const tests = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(t.stdout ?? '');
 if (t.status !== 0 || !tests) E(`aipdk CLI tests failed:\n${(t.stdout ?? '') + (t.stderr ?? '')}`.slice(0, 3000));

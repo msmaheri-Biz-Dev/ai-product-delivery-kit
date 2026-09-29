@@ -1,21 +1,38 @@
 <div dir="rtl">
 
-# راهنمای استفاده — AI Product Delivery Kit v0.6.0
+# راهنمای استفاده — AI Product Delivery Kit v0.7.0
 
 این کیت به ایجنت‌های کدنویسی (Claude Code و Codex) یک **روش کار منظم** می‌دهد: از ایده تا انتشار، با توقف اجباری در تصمیم‌های پرریسک. نصب: [راهنمای نصب](INSTALL.fa.md).
 
 ## ۱. در یک نگاه
 
 - **فقط یک دستور لازم است:** `/deliver` در Claude Code، یا `$deliver` در Codex.
+- **۲۵ skill** بر اساس **چرخهٔ تولید محصول** در ۹ ایستگاه دسته‌بندی شده‌اند.
 - هر کاری که کد را تغییر می‌دهد یک **change** است، با پوشهٔ خودش در `delivery/changes/`.
 - **specها** در `delivery/specs/` می‌گویند سیستم **الان** دقیقاً چه رفتاری دارد.
 - کیت در **gateها** می‌ایستد و بدون تأیید شما از تصمیم پرریسک عبور نمی‌کند.
 
-## ۲. مفاهیم اصلی
+## ۲. skillها بر اساس چرخهٔ تولید محصول
+
+| ایستگاه | خانواده | چه کاری | skillها |
+|---|---|---|---|
+| 1. شروع و هماهنگی | `INITIATE` | ورودی اصلی و راه‌اندازی پروژه | `deliver`، `project-bootstrap` |
+| 2. کشف و تعریف | `DEFINE` | مسئله، requirement و PRD، تجربهٔ کاربری، story و اولویت | `discovery`، `requirements`، `ux-design`، `backlog` |
+| 3. طراحی | `DESIGN` | معماری، قرارداد API، مدل داده | `architecture-design`، `api-design`، `database-design` |
+| 4. مشخصات تغییر | `SPECIFY` | رفتار فعلی و تعریف و شفاف‌سازی هر change | `spec-baseline`، `change-proposal` |
+| 5. ساخت | `BUILD` | برنامهٔ task، کدنویسی، بازبینی مستقل | `implementation-planning`، `coding`، `code-review` |
+| 6. تضمین کیفیت | `VERIFY` | تست و بررسی امنیت | `testing`، `security-review` |
+| 7. انتشار | `RELEASE` | تصمیم، deploy، بررسی و آرشیو | `release` |
+| 8. حاکمیت و یادگیری | `GOVERN` | تصمیم‌ها، مستندات و درس‌ها | `decision-management`، `knowledge` |
+| 9. مسیر تخصصی RAG | `RAG` | معماری، ورود داده، ایندکس، بازیابی، تولید پاسخ، ارزیابی | `rag-architecture`، `rag-ingestion`، `rag-indexing`، `rag-retrieval`، `rag-generation`، `rag-evaluation` |
+
+**روش‌های جزئی در `references/`:** skillهای ادغام‌شده، مثل `requirements` که سه skill قبلی را در خود دارد، یک فایل اصلی کوتاه دارند. روش کامل هر بخش در پوشهٔ `references/` همان skill است و فقط وقتی لازم باشد خوانده می‌شود. این هم عمق روش را حفظ می‌کند و هم توکن کمتری مصرف می‌کند. نگاشت skillهای قدیمی به جدید در `SKILL-MAP.md` آمده است.
+
+## ۳. مفاهیم اصلی
 
 | مفهوم | یعنی | کجاست |
 |---|---|---|
-| **Skill** | روش اجرایی یک کار مشخص، مثل `coding` یا `api-design`. ۴۶ skill در ۵ خانواده | `02_SKILLS/` |
+| **Skill** | روش اجرایی یک کار مشخص، مثل `coding` یا `api-design` | `02_SKILLS/` |
 | **Workflow** | ترتیب skillها برای یک نوع کار | `03_WORKFLOWS/` |
 | **Change** | یک واحد کار مستقل، مثل «افزودن اشتراک سفر» | `delivery/changes/<id>/` |
 | **Spec** | رفتار فعلی یک قابلیت، به شکل requirement و سناریو | `delivery/specs/<capability>/spec.md` |
@@ -29,27 +46,33 @@
 
 ### پرسوناها (نقش‌ها)
 
-هر skill با یک **پرسونای اصلی** اجرا می‌شود و در صورت لزوم یک یا چند **بازبین** دارد. پرسونا «از چه زاویه‌ای نگاه کنیم» را تعیین می‌کند و skill «چه روشی را اجرا کنیم». تعریف هر پرسونا در `01_PERSONAS/` است.
+هر skill با یک **پرسونای اصلی** اجرا می‌شود و در صورت لزوم یک یا چند **بازبین** دارد. پرسونا «از چه زاویه‌ای نگاه کنیم» را تعیین می‌کند و skill «چه روشی را اجرا کنیم». تعریف کامل هر پرسونا (مسئولیت‌ها، اختیار تصمیم، سؤال‌های همیشگی و ضدالگوها) در `01_PERSONAS/` است. این جدول از روی خود skillها ساخته و با validator بررسی می‌شود.
 
-| پرسونا | مأموریت | نقش **اصلی** در skillهای | **بازبین** در skillهای |
+| پرسونا | مأموریت | نقش **اصلی** در | **بازبین** در |
 |---|---|---|---|
-| **مدیر محصول**<br>`product-manager` | تصمیم دربارهٔ مسئله، ارزش و دامنه؛ به چالش کشیدن فرض‌های ضعیف | `product-discovery`، `problem-framing`، `prd-generation`، `backlog-prioritization`، `product-metrics`، `change-proposal`، `release-management` (تصمیم GO/NO-GO)، `project-bootstrap` (محصول جدید)، `decision-management` (تصمیم‌های دامنه و محصول) | `requirement-analysis` |
-| **تحلیل‌گر کسب‌وکار**<br>`business-analyst` | تبدیل نیاز به requirement، قاعده، استثنا و معیار پذیرش دقیق | `requirement-analysis`، `user-story-generation`، `clarify`، `spec-baseline`، `documentation` (مستند رفتار) | `problem-framing`، `change-proposal`، `change-archive` |
-| **معمار راه‌حل**<br>`solution-architect` | مرزهای سیستم، یکپارچه‌سازی، نیازمندی‌های غیرکارکردی و تصمیم‌های معماری | `architecture-design`، `api-design` (قرارداد جدید)، `database-design` (مدل دادهٔ جدید)، `decision-management` (تصمیم فنی)، `project-bootstrap` (پذیرش پروژهٔ موجود)، `documentation` (مستند معماری) | `requirement-analysis`، `backlog-prioritization`، `change-proposal` |
-| **مهندس نرم‌افزار**<br>`software-engineer` | پیاده‌سازی قابل‌نگهداری از طراحی تأییدشده؛ اعلام ابهام به‌جای ساختن requirement | `coding`، `code-review` (بازبین مستقل)، `implementation-planning`، `deployment`، `change-archive`، `api-design` (تغییر قرارداد موجود)، `database-design` (تغییر schema)، `documentation` (راهنمای اجرا)، `release-management` (ارائهٔ شواهد) | `architecture-design`، `user-story-generation`، `product-metrics`، `spec-baseline` |
-| **مهندس تضمین کیفیت**<br>`qa-engineer` | تست مبتنی بر ریسک، پوشش تست و شواهد انتشار | `testing` | `user-story-generation`، `api-design`، `release-management`، `clarify`، `spec-baseline` |
-| **بازبین امنیت**<br>`security-reviewer` | سطح تهدید، افشای داده، دسترسی، secretها و کنترل‌های امنیتی | `security-review` | هر جا امنیت، داده‌های شخصی یا دادهٔ تولید درگیر باشد: `coding`، `architecture-design`، `api-design`، `database-design`، `deployment`، `decision-management`، `requirement-analysis`، `problem-framing`، `product-metrics`، `backlog-prioritization`، `release-management`، `change-proposal`، `clarify` |
-| **طراح تجربهٔ کاربری**<br>`ux-designer` | تبدیل هدف کاربر به جریان، حالت‌ها و الگوهای تعامل قابل‌استفاده | — | `problem-framing` (وقتی مسئله تجربهٔ کاربری است)، `user-story-generation` (جریان‌های پر از UI) |
-| **مهندس هوش مصنوعی**<br>`ai-engineer` | طراحی pipelineهای بازیابی و LLM، آزمایش، ارزیابی و مشاهده‌پذیری | `rag-architecture` و کل خانوادهٔ RAG (۱۹ skill) | `architecture-design` (اجزای AI و RAG)، `product-metrics` |
-| **مالک (انسان)** | تصمیم‌گیرندهٔ نهایی | تأیید proposal هر change، همهٔ gateهای FATAL، هر قدم روی دادهٔ تولید | `project-bootstrap`، `deployment`، `lessons-learned` |
+| **مدیر محصول**<br>`product-manager` | تصمیم دربارهٔ مسئله، ارزش و دامنه | `backlog`، `change-proposal`، `decision-management`، `discovery`، `knowledge`، `project-bootstrap`، `release`، `requirements` | `implementation-planning`، `rag-architecture` |
+| **تحلیل‌گر کسب‌وکار**<br>`business-analyst` | requirement، قاعده و معیار پذیرش دقیق | `backlog`، `change-proposal`، `knowledge`، `requirements`، `spec-baseline` | `discovery`، `rag-retrieval`، `ux-design` |
+| **معمار راه‌حل**<br>`solution-architect` | مرزهای سیستم، یکپارچه‌سازی و تصمیم‌های معماری | `api-design`، `architecture-design`، `database-design`، `decision-management`، `knowledge`، `project-bootstrap` | `backlog`، `change-proposal`، `implementation-planning`، `rag-architecture`، `rag-indexing`، `requirements`، `security-review` |
+| **مهندس نرم‌افزار**<br>`software-engineer` | پیاده‌سازی قابل‌نگهداری از طراحی تأییدشده | `api-design`، `code-review`، `coding`، `database-design`، `implementation-planning`، `knowledge`، `release` | `architecture-design`، `backlog`، `coding`، `rag-indexing`، `requirements`، `security-review`، `spec-baseline`، `testing` |
+| **مهندس تضمین کیفیت**<br>`qa-engineer` | تست مبتنی بر ریسک و شواهد انتشار | `knowledge`، `testing` | `api-design`، `backlog`، `change-proposal`، `rag-evaluation`، `rag-generation`، `rag-retrieval`، `release`، `spec-baseline`، `ux-design` |
+| **بازبین امنیت**<br>`security-reviewer` | تهدید، افشای داده، دسترسی و secretها | `security-review` | `api-design`، `architecture-design`، `backlog`، `change-proposal`، `code-review`، `coding`، `database-design`، `decision-management`، `discovery`، `rag-architecture`، `rag-evaluation`، `rag-indexing`، `rag-ingestion`، `rag-retrieval`، `release`، `requirements`، `testing`، `ux-design` |
+| **طراح تجربهٔ کاربری**<br>`ux-designer` | جریان‌ها، حالت‌های صفحه، تعامل و دسترس‌پذیری | `ux-design` | `backlog`، `discovery` |
+| **مهندس هوش مصنوعی**<br>`ai-engineer` | pipelineهای بازیابی و LLM، ارزیابی و مشاهده‌پذیری | `rag-architecture`، `rag-evaluation`، `rag-generation`، `rag-indexing`، `rag-ingestion`، `rag-retrieval` | `architecture-design`، `rag-retrieval`، `requirements` |
 
-**نکته‌ها:**
-- **skillهای RAG** برای هر مرحله عنوان تخصصی‌تری دارند، مثلاً «مهندس بازیابی»، «دانشمند ارزیابی RAG» یا «مهندس ارتباط نتایج». همهٔ این‌ها زیرمجموعهٔ دیدگاه **مهندس هوش مصنوعی** هستند. بازبین‌های تخصصی‌شان (ویراستار دامنه، مالک حقوق داده، متخصص حریم خصوصی و…) در متن هر skill آمده است.
+**نقش‌های انسانی** که ایجنت هرگز جایشان تصمیم نمی‌گیرد (`01_PERSONAS/human-roles.md`):
+
+| نقش | چه تصمیمی می‌گیرد |
+|---|---|
+| **مالک (Owner)** | تأیید proposal هر change، همهٔ gateهای FATAL، هر قدم روی دادهٔ تولید، حرف آخر دربارهٔ دامنه |
+| **متخصص دامنه (Domain Expert)** | درستی محتوا در دامنه، اعتبار منابع، پاسخ‌های مرجع برای ارزیابی |
+| **متولی داده (Data Steward)** | اجازهٔ استفاده، کپی، مهاجرت یا حذف داده؛ نقطهٔ بازگشت قبل از migration پرریسک |
+| **مالک مصرف‌کننده (Consumer Owner)** | تأیید تغییرات شکننده در API یا پکیجی که اپ او استفاده می‌کند |
+| **نگه‌دارندهٔ کیت (Kit Maintainer)** | پذیرش یا رد تغییرات پیشنهادی در خود کیت |
+
 - **`deliver`** پرسونای خودش را ندارد. هر skill که `deliver` فراخوانی می‌کند، پرسونای خودش را فعال می‌کند.
-- **`handoff`** را همان ایجنتی اجرا می‌کند که جلسه را تمام می‌کند. بازبینش یک «خوانندهٔ تازه‌وارد» فرضی است: آیا بدون هیچ سؤالی می‌تواند کار را ادامه دهد؟
-- **بازبین امنیت** فقط وقتی فعال می‌شود که شرطش برقرار باشد، نه در هر اجرا. کیت عمداً بازبینی اضافه نمی‌سازد.
+- **بازبین امنیت** فقط وقتی فعال می‌شود که شرطش برقرار باشد، نه در هر اجرا.
 
-## ۳. استفادهٔ روزمره
+## ۴. استفادهٔ روزمره
 
 </div>
 
@@ -62,11 +85,11 @@
 
 <div dir="rtl">
 
-کیت خودش تشخیص می‌دهد درخواست فیچر است یا باگ یا refactor، workflow مناسب را انتخاب می‌کند و قدم‌به‌قدم جلو می‌رود. هر جا تصمیم شما لازم باشد، می‌ایستد و در ۲ تا ۴ خط می‌گوید چه چیزی منتظر شماست.
+کیت خودش تشخیص می‌دهد درخواست فیچر است یا باگ یا refactor، workflow مناسب را انتخاب می‌کند و قدم‌به‌قدم جلو می‌رود. هر جا تصمیم شما لازم باشد، می‌ایستد و در ۲ تا ۴ خط می‌گوید چه چیزی منتظر شماست. در پایان هر جلسه، `deliver` خودش handoff را می‌نویسد.
 
-اگر خواستید یک skill را مستقیم اجرا کنید، مثلاً فقط PRD بنویسید: `/prd-generation`.
+اگر خواستید یک skill را مستقیم اجرا کنید، مثلاً فقط PRD بنویسید: `/requirements`.
 
-## ۴. چرخهٔ عمر یک change
+## ۵. چرخهٔ عمر یک change
 
 </div>
 
@@ -79,13 +102,14 @@ proposed → clarified → [تأیید شما] → approved → planned → impl
 | مرحله | چه اتفاقی می‌افتد | skill |
 |---|---|---|
 | proposed | «چرا» و «چه چیزی تغییر می‌کند» نوشته می‌شود، به شکل **delta** روی spec | `change-proposal` |
-| clarified | ابهام‌ها با کمترین تعداد سؤال رفع می‌شوند | `clarify` |
+| clarified | ابهام‌ها با کمترین تعداد سؤال رفع می‌شوند (گام clarify) | `change-proposal` |
+| — | اگر تغییر رابط کاربری دارد: جریان‌ها، حالت‌های صفحه و دسترس‌پذیری | `ux-design` |
 | approved | **شما** proposal را تأیید می‌کنید و برای هر gate راه‌حل مشخص می‌شود | — |
 | planned | فهرست taskها و «بستهٔ زمینه» (`context.md`) برای ایجنت کدنویس | `implementation-planning` |
-| implementing | کدنویسی و بازبینی، task به task | `coding` ↔ `code-review` |
-| verifying | تست، و بررسی امنیت اگر لازم باشد | `testing`, `security-review` |
-| shipped | انتشار طبق قواعد پروژهٔ شما | `release-management`, `deployment` |
-| archived | delta در spec ادغام می‌شود. حالا spec رفتار جدید را نشان می‌دهد | `change-archive` |
+| implementing | کدنویسی و بازبینی مستقل، task به task | `coding` ↔ `code-review` |
+| verifying | تست، و بررسی امنیت اگر لازم باشد | `testing`، `security-review` |
+| shipped | تصمیم انتشار، deploy طبق قواعد پروژهٔ شما، و بررسی بعد از انتشار | `release` |
+| archived | delta در spec ادغام می‌شود. حالا spec رفتار جدید را نشان می‌دهد | `release` (گام archive) |
 
 ### محتوای پوشهٔ هر change
 
@@ -122,19 +146,19 @@ Source: FACT — src/routes/trips.js:88
 
 `Source` مشخص می‌کند این رفتار **دیده‌شده** است (FACT)، **تصمیم** است (DECISION)، یا فقط **حدس** است (INFERRED یا ASSUMPTION). کیت حدس را جای واقعیت جا نمی‌زند.
 
-## ۵. پروژهٔ موجود یا پروژهٔ جدید؟
+## ۶. پروژهٔ موجود یا پروژهٔ جدید؟
 
 | وضعیت | workflow | نکته |
 |---|---|---|
 | کدبیس موجود، تغییر رفتار یا refactor | `change-to-production` | spec فقط برای قابلیتی نوشته می‌شود که تغییر به آن دست می‌زند (`spec-baseline`)، نه کل سیستم |
-| فیچر بزرگ‌تر | `feature-to-production` | اول requirement و story. هر story بعداً یک change می‌شود |
+| فیچر بزرگ‌تر | `feature-to-production` | `requirements` ← `ux-design` ← `backlog`؛ هر story بعداً یک change می‌شود |
 | باگ | `bug-to-fix` | رفتار درست **قبل از** اصلاح به‌صورت سناریو نوشته می‌شود |
-| محصول جدید | `idea-to-product` | discovery ← PRD ← معماری، سپس هر بخش به‌عنوان یک change |
-| پایگاه دانش یا RAG | `knowledge-base-to-rag` | ۱۹ skill تخصصی RAG |
+| محصول جدید | `idea-to-product` | `discovery` ← `requirements` (PRD) ← `ux-design` ← معماری ← `backlog`، سپس هر story به‌عنوان یک change |
+| پایگاه دانش یا RAG | `knowledge-base-to-rag` | ۶ skill تخصصی RAG که ۱۸ مرحلهٔ pipeline را پوشش می‌دهند |
 
 **اگر پروژه‌تان از قبل HANDOFF، ROADMAP یا CLAUDE.md دارد:** کیت آن‌ها را کپی نمی‌کند، بلکه **از همان‌ها استفاده می‌کند** (skill `project-bootstrap`). قواعد git و deploy که در CLAUDE.md پروژه نوشته‌اید همیشه مقدم‌اند. کیت فقط gateها را به آن‌ها اضافه می‌کند.
 
-## ۶. ابزار خط فرمان `aipdk`
+## ۷. ابزار خط فرمان `aipdk`
 
 در پروژه‌ای که کیت نصب شده، مسیر ابزار `.claude/aipdk/09_TOOLS/aipdk.mjs` است.
 
@@ -157,7 +181,7 @@ Source: FACT — src/routes/trips.js:88
 - taskای بدون ارجاع به requirement وجود داشته باشد؛
 - change بدون شواهد تست `shipped` شود.
 
-## ۷. قواعد طلایی
+## ۸. قواعد طلایی
 
 1. **ساختن شواهد ممنوع است.** نتیجهٔ تست، تأیید یا اجرای ابزار که واقعاً اتفاق نیفتاده، هرگز گزارش نمی‌شود.
 2. **FACT از ASSUMPTION جداست.** هر ادعای مهم منبع دارد یا صریحاً فرض اعلام می‌شود.
@@ -165,22 +189,25 @@ Source: FACT — src/routes/trips.js:88
 4. **specها فقط رفتار منتشرشده را توصیف می‌کنند.** چیزی که هنوز منتشر نشده در delta می‌ماند.
 5. **اطلاعات پروژه در skillها نوشته نمی‌شود.** هر پروژه اطلاعات خودش را دارد.
 
-## ۸. سطح بلوغ (صادقانه)
+## ۹. سطح بلوغ (صادقانه)
 
-- **۴۱ از ۴۶ skill** بعد از audit عمیق «Agent-Executable» هستند.
-- **۵ skill جدید** (`deliver`، `spec-baseline`، `clarify`، `change-proposal`، `change-archive`) هنوز روی پروژهٔ واقعی آزموده نشده‌اند.
-- گذشتن از validate یعنی ساختار درست است، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.6.0.md`.
+- **۲۱ از ۲۵ skill** یا audit عمیق شده‌اند، یا از skillهای audit‌شده ادغام شده‌اند (روش کامل آن‌ها در `references/` حفظ شده).
+- **۴ skill** (`deliver`، `change-proposal`، `spec-baseline`، `ux-design`) هنوز روی پروژهٔ واقعی آزموده نشده‌اند.
+- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.7.0.md`.
 
-## ۹. سؤال‌های رایج
+## ۱۰. سؤال‌های رایج
 
 **آیا برای هر تغییر کوچکی باید change بسازم؟**
 نه. اصلاح تایپو، فرمت، ارتقای وابستگی بدون تغییر رفتار، یا تغییر فقط در مستندات را در پیام commit ثبت کنید. change برای تغییر **رفتار** است.
 
 **کیت خیلی سنگین نیست؟**
-تغییر کم‌ریسک بدون gate FATAL مسیر سبک دارد: انتشار «light»، تصمیم در حد «یک خط لاگ»، و بدون سند اضافه. سنگینی فقط وقتی اضافه می‌شود که ریسک واقعی وجود داشته باشد.
+تغییر کم‌ریسک بدون gate FATAL مسیر سبک دارد: انتشار «light»، تصمیم در حد «یک خط لاگ»، و بدون سند اضافه. skillهای ادغام‌شده هم حالت کوچک و کامل دارند؛ مثلاً `requirements` برای یک فیچر فقط فهرست requirement می‌دهد و برای محصول جدید PRD کامل.
 
 **چند ایجنت موازی کار کنند؟**
 هر ایجنت روی change خودش. در monorepo هر اپ `delivery/` جدا دارد، و change یک اپ هرگز در پوشهٔ اپ دیگر ساخته نمی‌شود.
+
+**از نسخهٔ قبلی به‌روزرسانی کرده‌ام؛ skillهای قدیمی چه می‌شوند؟**
+نصب دوباره با `-Force` یا `--force` skillهای قدیمی را که در رسید نصب ثبت شده‌اند پاک می‌کند. پوشهٔ `delivery/` پروژه دست نمی‌خورد.
 
 **skillها را چطور تغییر دهم؟**
 فقط فایل‌های `02_SKILLS/` را ویرایش کنید، سپس `node 09_TOOLS/build.mjs` و `node 09_TOOLS/validate.mjs` را اجرا کنید. فایل‌های `08_ADAPTERS/CLAUDE_CODE_LAYER/` خودکار ساخته می‌شوند. دستی ویرایششان نکنید.

@@ -1,54 +1,45 @@
-# Skill Map
+# Skill Map — v0.7.0
 
-> **SPEC v0.6.0:** Code-changing work runs inside a change folder per `05_RULES/SPEC-CHANGE-CONTRACT.md`; start with `$deliver`.
-
-> **RAG v0.5.0:** All canonical RAG skills MUST exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`; see `RAG-FAMILY-DEEP-AUDIT-v0.5.0.md` and `SKILL-COVERAGE-v0.5.0.md`.
+25 skills grouped by the product lifecycle. Start with `$deliver` (Codex) or `/deliver` (Claude Code); it routes to the others. Code-changing work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`); RAG skills exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`.
 
 | Family | Skill | Primary purpose |
 |---|---|---|
-| PRODUCT | `$product-discovery` | Frame evidence-backed product opportunities. |
-| PRODUCT | `$problem-framing` | Convert a vague idea into a bounded problem statement. |
-| PRODUCT | `$requirement-analysis` | Derive functional/non-functional requirements and business rules. |
-| PRODUCT | `$prd-generation` | Create an implementation-ready PRD without inventing product decisions. |
-| PRODUCT | `$user-story-generation` | Transform approved requirements into thin, testable delivery slices. |
-| PRODUCT | `$backlog-prioritization` | Prioritize backlog using value, urgency, risk, dependency and effort evidence. |
-| PRODUCT | `$product-metrics` | Define outcome, leading, guardrail and operational metrics. |
-| ENGINEERING | `$architecture-design` | Design solution architecture and document material trade-offs. |
-| ENGINEERING | `$database-design` | Design data model, lifecycle, integrity and access patterns. |
-| ENGINEERING | `$api-design` | Design stable APIs/contracts with errors, auth and versioning. |
-| ENGINEERING | `$implementation-planning` | Decompose approved architecture into dependency-aware increments. |
-| ENGINEERING | `$coding` | Implement an approved slice with tests and documentation. |
-| ENGINEERING | `$code-review` | Review correctness, maintainability, security and test adequacy. |
-| ENGINEERING | `$testing` | Create and execute risk-based verification. |
-| ENGINEERING | `$security-review` | Perform threat/risk review before release. |
-| ENGINEERING | `$deployment` | Prepare and execute controlled deployment with rollback. |
-| RAG | `$rag-architecture` | Design end-to-end RAG architecture and evaluation strategy. |
-| RAG | `$document-ingestion` | Build reliable source acquisition and provenance capture. |
-| RAG | `$document-processing` | Normalize, parse and clean source content while preserving structure. |
-| RAG | `$chunking-strategy` | Select and validate chunk boundaries for retrieval tasks. |
-| RAG | `$metadata-design` | Design metadata for filtering, provenance, security and retrieval. |
-| RAG | `$embedding-selection` | Select embedding approach using corpus/query evaluation rather than popularity. |
-| RAG | `$vector-store-design` | Design index/storage topology, namespaces, filters and lifecycle. |
-| RAG | `$indexing` | Implement reproducible indexing with versioning and integrity checks. |
-| RAG | `$semantic-retrieval` | Implement and tune dense semantic retrieval. |
-| RAG | `$hybrid-retrieval` | Combine lexical and semantic retrieval where corpus/query behavior warrants it. |
-| RAG | `$query-rewriting` | Rewrite/decompose queries only when it improves retrieval while preserving intent. |
-| RAG | `$query-routing` | Route queries across knowledge domains/indexes/tools. |
-| RAG | `$reranking` | Rerank retrieved candidates to improve context relevance. |
-| RAG | `$context-construction` | Construct bounded, deduplicated, provenance-rich model context. |
-| RAG | `$grounded-generation` | Generate answers constrained by retrieved evidence and uncertainty policy. |
-| RAG | `$citation-grounding` | Map answer claims to source passages and validate citation support. |
-| RAG | `$rag-evaluation` | Evaluate retrieval and generation separately with representative test sets. |
-| RAG | `$rag-observability` | Instrument retrieval/generation quality, latency, cost and failures. |
-| RAG | `$agentic-rag` | Add planning/tool-use/multi-hop retrieval only where baseline RAG is insufficient. |
-| DELIVERY | `$deliver` | Single entrypoint: find/create the change, pick the workflow, advance stage by stage, stop at gates. |
-| DELIVERY | `$project-bootstrap` | Initialize a new product with context, repo conventions and workflow state. |
-| DELIVERY | `$decision-management` | Capture material decisions and consequences. |
-| DELIVERY | `$documentation` | Keep product/engineering documentation consistent with current decisions. |
-| DELIVERY | `$release-management` | Assemble release evidence and coordinate approval. |
-| DELIVERY | `$handoff` | Create a continuation-safe project handoff. |
-| DELIVERY | `$lessons-learned` | Convert project experience into reusable patterns without leaking project-specific facts into skills. |
-| SPEC | `$spec-baseline` | Capture current observed behavior of one capability as a verified spec (brownfield). |
-| SPEC | `$clarify` | Resolve ambiguities in a change with the fewest high-value owner questions. |
-| SPEC | `$change-proposal` | Create the on-disk change unit: why, spec deltas, risk, gates, state. |
-| SPEC | `$change-archive` | Merge shipped deltas into specs and archive the change. |
+| INITIATE | `$deliver` | Single entrypoint: find or create the change, pick the workflow, advance stage by stage, stop at gates, write the session handoff. |
+| INITIATE | `$project-bootstrap` | Adopt the Kit into a new or existing project: map existing files to Kit roles, create delivery roots. |
+| DEFINE | `$discovery` | Establish with evidence whether a problem is worth solving and frame it (frame or full mode). |
+| DEFINE | `$requirements` | Verifiable requirements; for products, a PRD with success metrics (list or prd mode). |
+| DEFINE | `$ux-design` | Flows, screen states, interaction, content and accessibility before implementation. |
+| DEFINE | `$backlog` | Slice requirements into testable stories and order them into a release cut. |
+| DESIGN | `$architecture-design` | Solution architecture, trade-offs and ADRs. |
+| DESIGN | `$api-design` | Stable API/event contracts with errors, auth and compatibility classes. |
+| DESIGN | `$database-design` | Data ownership, model, lifecycle and migration risk. |
+| SPECIFY | `$spec-baseline` | Capture current observed behavior of one capability as a verified spec (brownfield). |
+| SPECIFY | `$change-proposal` | Create the change unit (why, spec deltas, risk, gates) and clarify it with the owner. |
+| BUILD | `$implementation-planning` | Tasks and the implementer's context pack for an approved change. |
+| BUILD | `$coding` | Implement an approved change with tests and evidence. |
+| BUILD | `$code-review` | Independent review of correctness, security and test adequacy. |
+| VERIFY | `$testing` | Risk-based verification derived from delta scenarios. |
+| VERIFY | `$security-review` | Threat and control review at trust boundaries. |
+| RELEASE | `$release` | GO/NO-GO on evidence, deploy per project rules, verify, archive changes into specs. |
+| GOVERN | `$decision-management` | Record consequential decisions with the right weight (ADR, log line, none). |
+| GOVERN | `$knowledge` | Documentation with one home per fact; evidence-based lessons learned. |
+| RAG | `$rag-architecture` | End-to-end RAG architecture and evaluation strategy. |
+| RAG | `$rag-ingestion` | Stages: document-ingestion, document-processing, chunking-strategy, metadata-design. |
+| RAG | `$rag-indexing` | Stages: embedding-selection, vector-store-design, indexing. |
+| RAG | `$rag-retrieval` | Stages: semantic-retrieval, then on measured need hybrid-retrieval, query-rewriting, query-routing, reranking, agentic-rag. |
+| RAG | `$rag-generation` | Stages: context-construction, grounded-generation, citation-grounding. |
+| RAG | `$rag-evaluation` | Stages: rag-evaluation, rag-observability. |
+
+## Former skills (v0.6.0 → v0.7.0)
+Detailed methods of consolidated skills live in `02_SKILLS/<FAMILY>/<skill>/references/<former-name>.md`.
+
+| Former | Now |
+|---|---|
+| product-discovery, problem-framing | discovery |
+| requirement-analysis, prd-generation, product-metrics | requirements |
+| user-story-generation, backlog-prioritization | backlog |
+| release-management, deployment, change-archive | release |
+| handoff | deliver |
+| clarify | change-proposal |
+| documentation, lessons-learned | knowledge |
+| 17 RAG stage skills | rag-ingestion, rag-indexing, rag-retrieval, rag-generation, rag-evaluation (stages unchanged) |

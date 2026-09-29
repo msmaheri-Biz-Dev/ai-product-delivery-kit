@@ -33,4 +33,4 @@
 |---|---|---|---|
 
 ## 9. Ask / next step
-<!-- The decision requested from the reader and the next skill (problem-framing, prd-generation…). -->
+<!-- The decision requested from the reader and the next skill (discovery, requirements…). -->

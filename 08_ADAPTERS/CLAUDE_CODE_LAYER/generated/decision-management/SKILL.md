@@ -1,13 +1,13 @@
 ---
 name: decision-management
-description: "AIPDK DELIVERY skill. Make consequential choices traceable by recording context, options, rationale, gate class, owner, and consequences. Use when: Whenever a decision changes scope, architecture, risk acceptance, data handling, or delivery policy."
+description: "AIPDK GOVERN skill. Make consequential choices traceable by recording context, options, rationale, gate class, owner, and consequences. Use when: Whenever a decision changes scope, architecture, risk acceptance, data handling, or delivery policy."
 ---
 
 # decision-management
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/DELIVERY/decision-management/SKILL.md`
+`02_SKILLS/GOVERN/decision-management/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

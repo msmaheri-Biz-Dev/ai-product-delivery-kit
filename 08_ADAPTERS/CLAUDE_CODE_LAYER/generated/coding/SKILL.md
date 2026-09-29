@@ -1,13 +1,13 @@
 ---
 name: coding
-description: "AIPDK ENGINEERING skill. Implement approved behavior with minimal, maintainable changes that preserve contracts and project standards. Use when: When requirements, relevant gates, and implementation intent are sufficiently clear."
+description: "AIPDK BUILD skill. Implement approved behavior with minimal, maintainable changes that preserve contracts and project standards. Use when: When requirements, relevant gates, and implementation intent are sufficiently clear."
 ---
 
 # coding
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/coding/SKILL.md`
+`02_SKILLS/BUILD/coding/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

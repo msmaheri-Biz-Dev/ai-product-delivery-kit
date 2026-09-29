@@ -1,6 +1,6 @@
 # Spec & Change Contract — v0.6.0
 
-This contract defines the on-disk work unit shared by the SPEC skills (`spec-baseline`, `clarify`, `change-proposal`, `change-archive`), the `deliver` entrypoint, and the `aipdk` CLI (`09_TOOLS/aipdk.mjs`). Skills and the CLI MUST agree with this file; when they disagree, this file wins and the other artifact is a defect.
+This contract defines the on-disk work unit shared by the SPEC skills (`spec-baseline`, `change-proposal`, `change-proposal`, `release`), the `deliver` entrypoint, and the `aipdk` CLI (`09_TOOLS/aipdk.mjs`). Skills and the CLI MUST agree with this file; when they disagree, this file wins and the other artifact is a defect.
 
 ## 1. Why this exists
 PRDs and ADRs record intent and decisions. They do not record what the system does *now*, and they do not give one feature a place on disk. This contract adds both:

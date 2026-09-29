@@ -1,16 +1,16 @@
 ---
 name: coding
-description: "AIPDK ENGINEERING skill. Implement approved behavior with minimal, maintainable changes that preserve contracts and project standards. Use when: When requirements, relevant gates, and implementation intent are sufficiently clear."
+description: "AIPDK BUILD skill. Implement approved behavior with minimal, maintainable changes that preserve contracts and project standards. Use when: When requirements, relevant gates, and implementation intent are sufficiently clear."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: coding
 
-**Family:** ENGINEERING  
+**Family:** BUILD  
 **Status:** Agent-Executable v0.4.2  
-**Source of truth:** `02_SKILLS/ENGINEERING/coding/SKILL.md`
+**Source of truth:** `02_SKILLS/BUILD/coding/SKILL.md`
 
 ## 1. Purpose
 Implement approved behavior with minimal, maintainable changes that preserve contracts and project standards.
@@ -126,7 +126,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 
 ### Primary / Reviewer Personas
 - **Primary:** Software Engineer
-- **Reviewer:** Code Reviewer; Security Reviewer for security-sensitive changes.
+- **Reviewer:** Software Engineer (independent of the author, via `code-review`); Security Reviewer for security-sensitive changes.
 
 ### Change Protocol
 1. Establish baseline: inspect relevant code, tests, contracts and current behavior.
@@ -167,4 +167,4 @@ DONE only when acceptance behavior is implemented, relevant automated checks act
 For a bug allowing unauthorized status updates: first reproduce with a failing authorization test, enforce authorization at server/domain boundary, run regression tests, then report the exact commands/results. Do not fix only by hiding the UI button.
 
 ## 20. Change-Unit Addendum (v0.6.0)
-Inside a change folder: read `context.md` and the deltas before editing; work task by task in `tasks.md` order; tick a task only when its code *and* tests exist and the relevant check passes; if a task reveals ambiguity or a wrong requirement, stop, add an `[open]` item to `clarifications.md`, move `STATUS.md` back to `proposed` with a log line, and route to `clarify` — never silently implement a different behavior than the delta states. Append commands actually run to `tasks.md` → `## Evidence`.
+Inside a change folder: read `context.md` and the deltas before editing; work task by task in `tasks.md` order; tick a task only when its code *and* tests exist and the relevant check passes; if a task reveals ambiguity or a wrong requirement, stop, add an `[open]` item to `clarifications.md`, move `STATUS.md` back to `proposed` with a log line, and route to `change-proposal` — never silently implement a different behavior than the delta states. Append commands actually run to `tasks.md` → `## Evidence`.

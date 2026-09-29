@@ -1,16 +1,16 @@
 ---
 name: decision-management
-description: "AIPDK DELIVERY skill. Make consequential choices traceable by recording context, options, rationale, gate class, owner, and consequences. Use when: Whenever a decision changes scope, architecture, risk acceptance, data handling, or delivery policy."
+description: "AIPDK GOVERN skill. Make consequential choices traceable by recording context, options, rationale, gate class, owner, and consequences. Use when: Whenever a decision changes scope, architecture, risk acceptance, data handling, or delivery policy."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: decision-management
 
-**Family:** DELIVERY  
+**Family:** GOVERN  
 **Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
-**Source of truth:** `02_SKILLS/DELIVERY/decision-management/SKILL.md`
+**Source of truth:** `02_SKILLS/GOVERN/decision-management/SKILL.md`
 
 ## 1. Purpose
 Make consequential choices traceable by recording context, options, rationale, gate class, owner, and consequences.
@@ -125,7 +125,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 
 ### Primary / Reviewer Personas
 - **Primary:** Solution Architect (technical/architectural) or Product Manager (scope/product)
-- **Reviewer:** Security Reviewer for any risk acceptance touching security, privacy or production data; the human owner is always the decision-maker for FATAL items.
+- **Reviewer:** Security Reviewer for any risk acceptance touching security, privacy or production data; Owner is always the decision-maker for FATAL items.
 
 ### Weight Classification
 | Weight | Criteria (any one) | Record |

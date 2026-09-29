@@ -1,13 +1,13 @@
 ---
 name: security-review
-description: "AIPDK ENGINEERING skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: For material releases, sensitive data, new trust boundaries, auth changes, external integrations."
+description: "AIPDK VERIFY skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: For material releases, sensitive data, new trust boundaries, auth changes, external integrations."
 ---
 
 # security-review
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/security-review/SKILL.md`
+`02_SKILLS/VERIFY/security-review/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

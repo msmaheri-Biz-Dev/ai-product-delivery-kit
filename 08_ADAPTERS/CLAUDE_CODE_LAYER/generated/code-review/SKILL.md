@@ -1,13 +1,13 @@
 ---
 name: code-review
-description: "AIPDK ENGINEERING skill. Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior. Use when: For code changes before merge/release."
+description: "AIPDK BUILD skill. Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior. Use when: For code changes before merge/release."
 ---
 
 # code-review
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/code-review/SKILL.md`
+`02_SKILLS/BUILD/code-review/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

@@ -1,16 +1,16 @@
 ---
 name: implementation-planning
-description: "AIPDK ENGINEERING skill. Convert approved scope and architecture into an executable, dependency-aware delivery plan with verification points. Use when: Before coding non-trivial work."
+description: "AIPDK BUILD skill. Convert approved scope and architecture into an executable, dependency-aware delivery plan with verification points. Use when: Before coding non-trivial work."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: implementation-planning
 
-**Family:** ENGINEERING  
+**Family:** BUILD  
 **Status:** Agent-Executable v0.4.2  
-**Source of truth:** `02_SKILLS/ENGINEERING/implementation-planning/SKILL.md`
+**Source of truth:** `02_SKILLS/BUILD/implementation-planning/SKILL.md`
 
 ## 1. Purpose
 Convert approved scope and architecture into an executable, dependency-aware delivery plan with verification points.
@@ -114,7 +114,7 @@ When failing, return: **what failed → evidence → impact → safest next acti
 Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
 
 ## 17. Next-Skill Routing
-coding; testing; release-management.
+coding; testing; release.
 
 Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
 
@@ -125,7 +125,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 ## 19. Agent Execution Addendum — Delivery Core
 
 ### Primary / Reviewer Personas
-- **Primary:** Software Engineer / Tech Lead
+- **Primary:** Software Engineer (planning perspective: sequencing, dependencies, risk)
 - **Reviewers:** Solution Architect for dependency/architecture integrity; Product Manager for delivery slices.
 
 ### Planning Loop

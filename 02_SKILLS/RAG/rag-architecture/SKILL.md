@@ -120,7 +120,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 ### Primary / Reviewer Personas
 - **Primary:** AI Engineer
 - **Required co-reviewer:** Solution Architect
-- **Triggered reviewers:** Security Reviewer for private/tenant data; Product Manager for answer contract; domain owner for source authority.
+- **Triggered reviewers:** Security Reviewer for private/tenant data; Product Manager for answer contract; Domain Expert for source authority.
 
 ### Architecture Decision Sequence
 Do not select products/models before completing this sequence:

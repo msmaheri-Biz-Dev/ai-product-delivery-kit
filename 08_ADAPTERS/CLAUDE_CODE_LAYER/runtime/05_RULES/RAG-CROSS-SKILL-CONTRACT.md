@@ -1,6 +1,6 @@
 # RAG Cross-Skill Contract v1.0 (v0.5.0)
 
-This contract is mandatory for all canonical skills under `02_SKILLS/RAG/`. A downstream skill MUST reject an invalid handoff. YAML examples are normative logical schemas; equivalent JSON is allowed.
+This contract is mandatory for all canonical skills under `02_SKILLS/RAG/`. Since v0.7.0 the 18 pipeline **stages** below are grouped into five skills (§8); stage names remain the unit of the route, the envelope and the gates. A downstream skill MUST reject an invalid handoff. YAML examples are normative logical schemas; equivalent JSON is allowed.
 
 ## 1. Stable identity
 
@@ -22,7 +22,7 @@ Hashes use SHA-256 over canonical UTF-8 bytes. IDs are opaque to consumers. Text
 ```yaml
 artifact_id: art_<skill>_<utc>_<hash>
 artifact_type: <type named by producing skill>
-producer: {skill: <canonical-skill>, persona: <primary|reviewer>, run_id: <uuid>}
+producer: {skill: <canonical-skill>, stage: <stage-id>, persona: <primary|reviewer>, run_id: <uuid>}
 created_at: <RFC3339 UTC>
 parents: [art_<id>]
 version_tuple:
@@ -52,6 +52,7 @@ quality:
   waiver: {owner: <id>, reason: <text>, expires_at: <RFC3339>}|null
 handoff:
   next_skill: <canonical-skill>|human-review|stop
+  next_stage: <stage-id>|null
   required_input_type: <type>
   acceptance_evidence: [<artifact-or-metric-reference>]
 ```
@@ -77,3 +78,15 @@ Producer writes the envelope; reviewer verifies schema, lineage, access, gates, 
 `document-ingestion -> document-processing -> chunking-strategy -> metadata-design -> embedding-selection -> vector-store-design -> indexing -> semantic-retrieval -> hybrid-retrieval -> query-rewriting -> query-routing -> reranking -> context-construction -> grounded-generation -> citation-grounding -> rag-evaluation -> rag-observability -> agentic-rag`
 
 `rag-architecture` is the cross-cutting source of architectural truth and was consistency-checked, not re-audited, in v0.5.0.
+
+## 8. Stage-to-skill map (v0.7.0)
+
+| Skill | Stages |
+|---|---|
+| `rag-ingestion` | document-ingestion, document-processing, chunking-strategy, metadata-design |
+| `rag-indexing` | embedding-selection, vector-store-design, indexing |
+| `rag-retrieval` | semantic-retrieval, hybrid-retrieval, query-rewriting, query-routing, reranking, agentic-rag |
+| `rag-generation` | context-construction, grounded-generation, citation-grounding |
+| `rag-evaluation` | rag-evaluation, rag-observability |
+
+`rag-architecture` remains the cross-cutting source of architectural truth. Each stage's method is in `02_SKILLS/RAG/<skill>/references/<stage>.md`.

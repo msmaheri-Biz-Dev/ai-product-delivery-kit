@@ -1,16 +1,16 @@
 ---
 name: testing
-description: "AIPDK ENGINEERING skill. Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria. Use when: Before release and throughout implementation."
+description: "AIPDK VERIFY skill. Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria. Use when: Before release and throughout implementation."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: testing
 
-**Family:** ENGINEERING  
+**Family:** VERIFY  
 **Status:** Agent-Executable v0.4.2  
-**Source of truth:** `02_SKILLS/ENGINEERING/testing/SKILL.md`
+**Source of truth:** `02_SKILLS/VERIFY/testing/SKILL.md`
 
 ## 1. Purpose
 Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria.
@@ -114,7 +114,7 @@ When failing, return: **what failed → evidence → impact → safest next acti
 Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream approved artifacts remain authoritative unless explicitly superseded.
 
 ## 17. Next-Skill Routing
-security-review; release-management.
+security-review; release.
 
 Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
 

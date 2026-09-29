@@ -1,13 +1,13 @@
 ---
 name: api-design
-description: "AIPDK ENGINEERING skill. Define stable, secure, evolvable service/interface contracts with explicit semantics and failure behavior. Use when: For internal/external APIs, events, commands, or integration contracts."
+description: "AIPDK DESIGN skill. Define stable, secure, evolvable service/interface contracts with explicit semantics and failure behavior. Use when: For internal/external APIs, events, commands, or integration contracts."
 ---
 
 # api-design
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/api-design/SKILL.md`
+`02_SKILLS/DESIGN/api-design/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

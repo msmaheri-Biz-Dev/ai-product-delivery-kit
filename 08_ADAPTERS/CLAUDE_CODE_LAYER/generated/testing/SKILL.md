@@ -1,13 +1,13 @@
 ---
 name: testing
-description: "AIPDK ENGINEERING skill. Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria. Use when: Before release and throughout implementation."
+description: "AIPDK VERIFY skill. Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria. Use when: Before release and throughout implementation."
 ---
 
 # testing
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/testing/SKILL.md`
+`02_SKILLS/VERIFY/testing/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

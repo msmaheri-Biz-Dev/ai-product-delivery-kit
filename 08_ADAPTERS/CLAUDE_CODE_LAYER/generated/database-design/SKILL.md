@@ -1,13 +1,13 @@
 ---
 name: database-design
-description: "AIPDK ENGINEERING skill. Design durable data structures, ownership, constraints, lifecycle, access, and migration strategy. Use when: When persistent data or schema changes are required."
+description: "AIPDK DESIGN skill. Design durable data structures, ownership, constraints, lifecycle, access, and migration strategy. Use when: When persistent data or schema changes are required."
 ---
 
 # database-design
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/database-design/SKILL.md`
+`02_SKILLS/DESIGN/database-design/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

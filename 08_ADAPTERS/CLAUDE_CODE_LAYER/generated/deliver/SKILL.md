@@ -1,13 +1,13 @@
 ---
 name: deliver
-description: "AIPDK DELIVERY skill. Be the single entrypoint to the Kit: take a request (or \"continue\"), find or create the change it belongs to, pick the workflow, and advance it stage by stage through the right skills — stopping at every human gate and persisting state in `STATUS.md` so any agent or session can resume. Use when: The owner asks for any delivery work without naming a skill (\"add X\", \"fix Y\", \"continue\", \"what's next?\")."
+description: "AIPDK INITIATE skill. Be the single entrypoint to the Kit: take a request (or \"continue\"), find or create the change it belongs to, pick the workflow, and advance it stage by stage through the right skills — stopping at every human gate and persisting state in `STATUS.md` so any agent or session can resume. Use when: The owner asks for any delivery work without naming a skill (\"add X\", \"fix Y\", \"continue\", \"what's next?\")."
 ---
 
 # deliver
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/DELIVERY/deliver/SKILL.md`
+`02_SKILLS/INITIATE/deliver/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

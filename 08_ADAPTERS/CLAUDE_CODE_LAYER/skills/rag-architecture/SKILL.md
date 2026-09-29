@@ -4,7 +4,7 @@ description: "AIPDK RAG skill. Design a RAG system from knowledge, retrieval, gr
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: rag-architecture
 
@@ -128,7 +128,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 ### Primary / Reviewer Personas
 - **Primary:** AI Engineer
 - **Required co-reviewer:** Solution Architect
-- **Triggered reviewers:** Security Reviewer for private/tenant data; Product Manager for answer contract; domain owner for source authority.
+- **Triggered reviewers:** Security Reviewer for private/tenant data; Product Manager for answer contract; Domain Expert for source authority.
 
 ### Architecture Decision Sequence
 Do not select products/models before completing this sequence:

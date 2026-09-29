@@ -1,16 +1,16 @@
 ---
 name: code-review
-description: "AIPDK ENGINEERING skill. Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior. Use when: For code changes before merge/release."
+description: "AIPDK BUILD skill. Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior. Use when: For code changes before merge/release."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: code-review
 
-**Family:** ENGINEERING  
+**Family:** BUILD  
 **Status:** Agent-Executable v0.4.2  
-**Source of truth:** `02_SKILLS/ENGINEERING/code-review/SKILL.md`
+**Source of truth:** `02_SKILLS/BUILD/code-review/SKILL.md`
 
 ## 1. Purpose
 Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior.
@@ -125,7 +125,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 ## 19. Agent Execution Addendum — Delivery Core
 
 ### Primary / Reviewer Personas
-- **Primary:** Software Engineer acting as independent reviewer
+- **Primary:** Software Engineer (independent of the author)
 - **Specialist:** Security Reviewer when trust/auth/data boundaries change.
 
 ### Review Order

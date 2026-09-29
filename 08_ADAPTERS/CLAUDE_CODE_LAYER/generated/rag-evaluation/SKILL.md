@@ -1,6 +1,6 @@
 ---
 name: rag-evaluation
-description: "AIPDK RAG skill. Measure retrieval, grounding, citation, answer quality, safety, latency, and cost with a reproducible regression suite. Use when: Before production and after changes to corpus, chunking, embeddings, retrieval, prompts, or models."
+description: "AIPDK RAG skill. Prove, with versioned datasets and per-slice thresholds, whether the RAG system is good enough to release — evaluating retrieval, context and generation separately — and keep it observable in production so regressions are detected and traced to their stage. Use when: Before any RAG release, and after any change to corpus, index, config, model or prompt."
 ---
 
 # rag-evaluation

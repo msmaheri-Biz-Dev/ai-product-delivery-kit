@@ -1,16 +1,16 @@
 ---
 name: database-design
-description: "AIPDK ENGINEERING skill. Design durable data structures, ownership, constraints, lifecycle, access, and migration strategy. Use when: When persistent data or schema changes are required."
+description: "AIPDK DESIGN skill. Design durable data structures, ownership, constraints, lifecycle, access, and migration strategy. Use when: When persistent data or schema changes are required."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: database-design
 
-**Family:** ENGINEERING  
+**Family:** DESIGN  
 **Status:** Agent-Executable v0.6.0 (deep audit: delivery completion)  
-**Source of truth:** `02_SKILLS/ENGINEERING/database-design/SKILL.md`
+**Source of truth:** `02_SKILLS/DESIGN/database-design/SKILL.md`
 
 ## 1. Purpose
 Design durable data structures, ownership, constraints, lifecycle, access, and migration strategy.
@@ -126,7 +126,7 @@ Do not invoke optional complexity automatically. Route to the smallest next skil
 
 ### Primary / Reviewer Personas
 - **Primary:** Solution Architect (new data model) or Software Engineer (schema change to an existing store)
-- **Reviewer:** Security Reviewer for classification, retention and access rules; the production-data owner for any migration on live data.
+- **Reviewer:** Security Reviewer for classification, retention and access rules; Data Steward (production-data owner) for any migration on live data.
 
 ### Data Design Loop
 1. **Ownership:** one owning service/app per table or collection. Cross-app reads go through an API, never a shared table.

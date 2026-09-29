@@ -1,45 +1,61 @@
-# AI Product Delivery Kit v0.6.0
+# AI Product Delivery Kit v0.7.0
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
-Reusable operating kit for building software and AI/RAG products with coding agents (Claude Code and Codex): executable skills, dependency-aware workflows, human gates for risk, and — since v0.6.0 — an on-disk spec/change layer so every piece of work has a place, a state and a verified behavior baseline.
+
+Reusable operating kit for building software and AI/RAG products with coding agents (Claude Code and Codex): 25 executable skills organised by the product lifecycle, dependency-aware workflows, human gates for risk, and an on-disk spec/change layer so every piece of work has a place, a state and a verified behavior baseline.
 
 ## Architecture
 - `00_CORE`: orchestration, project context, decisions, handoff.
-- `01_PERSONAS`: stable role definitions referenced by skills.
-- `02_SKILLS`: modular executable protocols — the single source of truth. Families: PRODUCT, ENGINEERING, SPEC, RAG, DELIVERY.
+- `01_PERSONAS`: eight personas and the human roles (`human-roles.md`) referenced by skills.
+- `02_SKILLS`: executable protocols — the single source of truth — in lifecycle families. Consolidated skills keep the detailed methods of their former parts in `references/`, loaded only when needed.
 - `03_WORKFLOWS`: dependency-aware end-to-end flows.
-- `04_TEMPLATES`: reusable artifacts, including `change/` (work-unit files) and `SPEC.md`.
+- `04_TEMPLATES`: reusable artifacts, including `change/` (work-unit files), `SPEC.md` and `UX-SPEC.md`.
 - `05_RULES`: cross-cutting rules and contracts (`SPEC-CHANGE-CONTRACT.md`, `RAG-CROSS-SKILL-CONTRACT.md`).
 - `06_PLUGINS-TOOLS`: adapters and usage boundaries.
 - `07_MEMORY-KNOWLEDGE`: reusable decisions, patterns and lessons.
 - `08_ADAPTERS`: runtime layers. `CLAUDE_CODE_LAYER/` is **generated** by `09_TOOLS/build.mjs`; `CLAUDE_CODE/` is the frozen v0.4.2 baseline.
-- `09_TOOLS`: `aipdk.mjs` (spec/change CLI for projects), `build.mjs`, `install.mjs`, `validate.mjs`, packaging.
+- `09_TOOLS`: `aipdk.mjs` (spec/change CLI for projects), `build.mjs`, `install.mjs`, `validate.mjs`, `personas.mjs`, packaging.
 - `PROJECTS`: project template (`CONTEXT.md`, `DECISIONS.md`, `HANDOFF.md`, `delivery/`); do not copy product facts into skills.
+
+## Skills by lifecycle
+| Family | Station | Skills |
+|---|---|---|
+| INITIATE | Start and orchestrate | `deliver`, `project-bootstrap` |
+| DEFINE | Discover and define | `discovery`, `requirements`, `ux-design`, `backlog` |
+| DESIGN | Design | `architecture-design`, `api-design`, `database-design` |
+| SPECIFY | Specify the change | `spec-baseline`, `change-proposal` |
+| BUILD | Build | `implementation-planning`, `coding`, `code-review` |
+| VERIFY | Verify | `testing`, `security-review` |
+| RELEASE | Release | `release` |
+| GOVERN | Govern and learn | `decision-management`, `knowledge` |
+| RAG | RAG track | `rag-architecture`, `rag-ingestion`, `rag-indexing`, `rag-retrieval`, `rag-generation`, `rag-evaluation` |
+
+Full list with purposes: `SKILL-MAP.md` (includes the v0.6.0 → v0.7.0 mapping of former skills).
 
 ## How work flows
 1. Invoke **`deliver`** (`/deliver` in Claude Code, `$deliver` in Codex) with a request or "continue".
 2. It finds or creates a **change** — `delivery/changes/<id>/` with `STATUS.md`, `proposal.md`, spec deltas, `clarifications.md`, `gates.md`, then `tasks.md` + `context.md`.
 3. It advances one stage at a time — proposed → clarified → *owner approval* → planned → implementing → verifying → shipped → archived — routing to the right skill and stopping at every FATAL/QUALITY gate.
-4. On archive, the deltas are merged into `delivery/specs/`, which always describes shipped behavior.
+4. `release` decides, deploys per project rules, verifies and archives: deltas are merged into `delivery/specs/`, which always describes shipped behavior.
+5. At session end `deliver` writes the handoff.
 
-Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` still runs discovery → PRD → architecture, and each increment then runs as a change.
+Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` runs discovery → requirements (PRD) → UX → architecture → backlog, and each story then runs as a change.
 
 ## Personas
-Each skill runs with one **primary** persona and, when triggered, **reviewer** personas. The persona sets the perspective; the skill sets the method. Definitions: `01_PERSONAS/`.
+Each skill runs with one **primary** persona and, when triggered, **reviewer** personas. The persona sets the perspective; the skill sets the method. Definitions: `01_PERSONAS/`. This table is generated from the skills and checked by `validate.mjs`.
 
 | Persona | Mission | Primary in | Reviewer in |
 |---|---|---|---|
-| Product Manager | problem, value and scope decisions | product-discovery, problem-framing, prd-generation, backlog-prioritization, product-metrics, change-proposal, release-management (go/no-go), project-bootstrap (new product), decision-management (scope) | requirement-analysis |
-| Business Analyst | precise requirements, rules, exceptions, acceptance criteria | requirement-analysis, user-story-generation, clarify, spec-baseline, documentation (behavior) | problem-framing, change-proposal, change-archive |
-| Solution Architect | boundaries, integrations, NFRs, architectural decisions | architecture-design, api-design (new contract), database-design (new model), decision-management (technical), project-bootstrap (existing codebase), documentation (architecture) | requirement-analysis, backlog-prioritization, change-proposal |
-| Software Engineer | maintainable implementation from approved design | coding, code-review (independent), implementation-planning, deployment, change-archive, api-design (existing contract), database-design (schema change), documentation (runbooks), release-management (evidence) | architecture-design, user-story-generation, product-metrics, spec-baseline |
-| QA Engineer | risk-based verification and release evidence | testing | user-story-generation, api-design, release-management, clarify, spec-baseline |
-| Security Reviewer | threats, data exposure, access, secrets, controls | security-review | whenever security, personal or production data is involved: coding, architecture-design, api-design, database-design, deployment, decision-management, requirement-analysis, problem-framing, product-metrics, backlog-prioritization, release-management, change-proposal, clarify |
-| UX Designer | usable flows, states and interaction patterns | — | problem-framing (UX problems), user-story-generation (UI-heavy flows) |
-| AI Engineer | retrieval/LLM pipelines, evaluation, observability | rag-architecture and the RAG family (19 skills, with specialised role titles per step) | architecture-design (AI/RAG parts), product-metrics |
-| Owner (human) | final decision-maker | approves every change proposal, every FATAL gate, every production-data step | project-bootstrap, deployment, lessons-learned |
+| Product Manager | problem, value and scope decisions | backlog, change-proposal, decision-management, discovery, knowledge, project-bootstrap, release, requirements | implementation-planning, rag-architecture |
+| Business Analyst | precise requirements, rules, exceptions, acceptance criteria | backlog, change-proposal, knowledge, requirements, spec-baseline | discovery, rag-retrieval, ux-design |
+| Solution Architect | boundaries, integrations, NFRs, architectural decisions | api-design, architecture-design, database-design, decision-management, knowledge, project-bootstrap | backlog, change-proposal, implementation-planning, rag-architecture, rag-indexing, requirements, security-review |
+| Software Engineer | maintainable implementation from approved design | api-design, code-review, coding, database-design, implementation-planning, knowledge, release | architecture-design, backlog, coding, rag-indexing, requirements, security-review, spec-baseline, testing |
+| QA Engineer | risk-based verification and release evidence | knowledge, testing | api-design, backlog, change-proposal, rag-evaluation, rag-generation, rag-retrieval, release, spec-baseline, ux-design |
+| Security Reviewer | threats, data exposure, access, secrets, controls | security-review | api-design, architecture-design, backlog, change-proposal, code-review, coding, database-design, decision-management, discovery, rag-architecture, rag-evaluation, rag-indexing, rag-ingestion, rag-retrieval, release, requirements, testing, ux-design |
+| UX Designer | usable flows, states, interaction and accessibility | ux-design | backlog, discovery |
+| AI Engineer | retrieval/LLM pipelines, evaluation, observability | rag-architecture, rag-evaluation, rag-generation, rag-indexing, rag-ingestion, rag-retrieval | architecture-design, rag-retrieval, requirements |
 
-`deliver` has no persona of its own; each skill it routes to activates its own.
+Human roles — **Owner**, **Domain Expert**, **Data Steward**, **Consumer Owner**, **Kit Maintainer** — decide or supply knowledge where agents may not; see `01_PERSONAS/human-roles.md`. `deliver` has no persona of its own; each skill it routes to activates its own.
 
 ## Execution contract
 1. Start with `00_CORE/ORCHESTRATOR.md` (or simply `deliver`).
@@ -98,6 +114,12 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.7.0 — Lifecycle consolidation
+- 47 → 25 skills, grouped by lifecycle station; similar skills merged, every former method preserved verbatim in `references/` (see `RELEASE-MANIFEST-v0.7.0.md`).
+- RAG: 19 → 6 skills; the 18 contract stages, their gates and deep audits are unchanged.
+- New `ux-design` skill; full persona definitions and formal human roles; persona and human-role tables are validated against the skills.
+- Build and install ship `references/`; `validate.mjs` proves no former method, gate or stage was lost.
 
 ## v0.6.0 — Spec & Change Layer
 - New SPEC family: `spec-baseline`, `clarify`, `change-proposal`, `change-archive`; new `deliver` entrypoint (DELIVERY).

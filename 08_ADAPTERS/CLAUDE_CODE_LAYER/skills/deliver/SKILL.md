@@ -1,16 +1,16 @@
 ---
 name: deliver
-description: "AIPDK DELIVERY skill. Be the single entrypoint to the Kit: take a request (or \"continue\"), find or create the change it belongs to, pick the workflow, and advance it stage by stage through the right skills — stopping at every human gate and persisting state in `STATUS.md` so any agent or session can resume. Use when: The owner asks for any delivery work without naming a skill (\"add X\", \"fix Y\", \"continue\", \"what's next?\")."
+description: "AIPDK INITIATE skill. Be the single entrypoint to the Kit: take a request (or \"continue\"), find or create the change it belongs to, pick the workflow, and advance it stage by stage through the right skills — stopping at every human gate and persisting state in `STATUS.md` so any agent or session can resume. Use when: The owner asks for any delivery work without naming a skill (\"add X\", \"fix Y\", \"continue\", \"what's next?\")."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.6.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.7.0. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: deliver
 
-**Family:** DELIVERY  
+**Family:** INITIATE  
 **Status:** Agent-Executable v0.6.0 (new; pending field audit)  
-**Source of truth:** `02_SKILLS/DELIVERY/deliver/SKILL.md`
+**Source of truth:** `02_SKILLS/INITIATE/deliver/SKILL.md`
 
 ## 1. Purpose
 Be the single entrypoint to the Kit: take a request (or "continue"), find or create the change it belongs to, pick the workflow, and advance it stage by stage through the right skills — stopping at every human gate and persisting state in `STATUS.md` so any agent or session can resume.
@@ -63,18 +63,17 @@ Orchestrator perspective (no domain persona of its own); each routed skill activ
    | Stage | Next skill(s) | Exit condition |
    |---|---|---|
    | (none) | `spec-baseline` if a modified capability lacks a spec → `change-proposal` | change exists, validate passes |
-   | proposed | `clarify` | no open BLOCKING clarification |
+   | proposed | `change-proposal` (clarify step), then `ux-design` if the change alters a user-facing flow | no open BLOCKING clarification; UX spec approved when produced |
    | clarified | **human gate**: owner approves proposal + deltas; every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in DECISIONS.md |
    | approved | `implementation-planning` (writes tasks.md + context.md) | validate passes at `planned` |
    | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked |
    | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | evidence recorded |
-   | shipped | `change-archive` | archived |
-   | before ship | project rules for merge/deploy + `release-management`/`deployment`; FATAL gates before any production-data or irreversible step | deployed/merged, verified |
+   | verified | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
 
 4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly. Never infer approval from silence or a generic "ok" on a FATAL gate.
 5. **Persist after every step:** update `STATUS.md` (`Stage`, `Next`, a `Log` line). Run `aipdk validate <id>`.
 6. **Report** to the owner in 2–4 lines in their language: stage reached, what's waiting on them (if anything), next step.
-7. **Session end:** run `handoff` so HANDOFF.md points at the active change(s).
+7. **Session end — handoff:** derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.
 
 ## 10. Decision Rules
 - Advance at most to the next human gate per turn unless the owner asked to run through (and never through a FATAL gate).
@@ -95,7 +94,7 @@ Cross-cutting rules:
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution. `STATUS.md` must never claim a stage whose exit condition was not met.
 
 ## 12. Output Contract
-Updated change folder and `STATUS.md`; artifacts of the routed skill(s); a short owner-facing status.
+Updated change folder and `STATUS.md`; artifacts of the routed skill(s); a short owner-facing status; at session end, a handoff entry in the project's handoff file (schema in `references/handoff.md`).
 
 Every output must also include, when applicable:
 - status/version;
@@ -132,10 +131,10 @@ Stop or escalate when:
 When failing, return: **what failed → evidence → impact → safest next action**.
 
 ## 16. Dependencies
-`00_CORE/ORCHESTRATOR.md`, `03_WORKFLOWS/*`, `05_RULES/SPEC-CHANGE-CONTRACT.md`, `09_TOOLS/aipdk.mjs`, and every skill in the selected workflow.
+`00_CORE/ORCHESTRATOR.md`, `03_WORKFLOWS/*`, `05_RULES/SPEC-CHANGE-CONTRACT.md`, `09_TOOLS/aipdk.mjs`, and every skill in the selected workflow. Reference: `references/handoff.md` (former `handoff` skill, v0.6.0 audit: loop, schema, cold-start test, anti-patterns).
 
 ## 17. Next-Skill Routing
-Per the stage map in §9. At session end: `handoff`.
+Per the stage map in §9. At session end: the handoff step (§9.7).
 
 Do not invoke optional complexity automatically. Route to the smallest next skill that resolves the demonstrated need.
 

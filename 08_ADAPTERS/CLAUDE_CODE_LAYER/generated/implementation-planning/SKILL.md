@@ -1,13 +1,13 @@
 ---
 name: implementation-planning
-description: "AIPDK ENGINEERING skill. Convert approved scope and architecture into an executable, dependency-aware delivery plan with verification points. Use when: Before coding non-trivial work."
+description: "AIPDK BUILD skill. Convert approved scope and architecture into an executable, dependency-aware delivery plan with verification points. Use when: Before coding non-trivial work."
 ---
 
 # implementation-planning
 
 This is a Claude Code wrapper (kit in the same workspace). The canonical protocol is the source of truth:
 
-`02_SKILLS/ENGINEERING/implementation-planning/SKILL.md`
+`02_SKILLS/BUILD/implementation-planning/SKILL.md`
 
 ## Adapter protocol
 1. Read the canonical `SKILL.md` above before executing this skill.

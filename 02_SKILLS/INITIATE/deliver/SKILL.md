@@ -1,7 +1,7 @@
 # Skill: deliver
 
 **Family:** INITIATE  
-**Status:** Agent-Executable v0.6.0 (new; pending field audit)  
+**Status:** Agent-Executable v0.8.1 (field-tested on one project)  
 **Source of truth:** `02_SKILLS/INITIATE/deliver/SKILL.md`
 
 ## 1. Purpose
@@ -56,18 +56,18 @@ Common protocol §4 applies, plus:
 
    | Stage | Next skill(s) | Exit condition |
    |---|---|---|
-   | (none) | `spec-baseline` if a modified capability lacks a spec → `change-proposal` | change exists, validate passes |
+   | (none) | `change-proposal` step 1 (scaffold with `aipdk new`) → `spec-baseline` if a modified capability lacks a spec (logged in the new STATUS) → rest of `change-proposal` | change exists, validate passes |
    | proposed | `change-proposal` (clarify step), then `ux-design` if the change alters a user-facing flow | no open BLOCKING clarification; UX spec approved when produced |
-   | clarified | **human gate**: owner approves proposal + deltas; every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in DECISIONS.md |
-   | approved | `implementation-planning` (writes tasks.md + context.md) | validate passes at `planned` |
+   | clarified | **human gate**: owner approves proposal + deltas; every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in the decision log |
+   | approved | `implementation-planning` (tasks.md, plus context.md unless `Size: light`) | `aipdk advance <id> planned` succeeds |
    | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked |
    | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | evidence recorded |
    | verified | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
 
 4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly. Never infer approval from silence or a generic "ok" on a FATAL gate.
-5. **Persist after every step:** update `STATUS.md` (`Stage`, `Next`, a `Log` line). Run `aipdk validate <id>`.
-6. **Report** to the owner in 2–4 lines in their language: stage reached, what's waiting on them (if anything), next step.
-7. **Session end — handoff:** derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.
+5. **Persist after every step:** change the stage only with `aipdk advance <id> <stage>` (it refuses when the stage being entered is not satisfied); update `Next` and add a `Log` line. Never chain a stage change after a validate that only warned.
+6. **Report** to the owner in 2–4 lines, always in the language the owner writes in: stage reached, what's waiting on them (if anything), next step.
+7. **Session end — handoff:** stop background processes you started, or list them (common protocol §14); derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
@@ -116,3 +116,17 @@ Per the stage map in §9. At session end: the handoff step (§9.7).
 **Input:** owner: "continue". `aipdk list` → `fix-trip-delete-path  clarified  0/0 tasks`.
 **Execution:** stage `clarified` → human gate: present proposal summary + G2 FATAL (wrong path deletes production trip; resolved by regression test before deploy); owner approves G1 and agrees G2's mitigation, so G1 → `resolved`, G2 → `planned`; record in gates.md + DECISIONS.md; STATUS → `approved`; route to `implementation-planning` → tasks.md (3 tasks) + context.md; validate passes; STATUS → `planned`.
 **Result:** owner report: "Approved and planned (3 tasks). Next: implement 1.1 regression test. Nothing waiting on you."
+
+## 19. Field Audit Addendum — v0.8.1
+Exercised end to end on one existing production codebase (two changes, from scaffold to archive, including one FATAL gate and one owner-approved deploy).
+
+### Exit Criteria
+Every stage change went through `aipdk advance`; every human gate stopped and waited; the owner report was in the owner's language; the handoff lists active changes and any background process still running.
+
+### Anti-patterns (seen in the field)
+- Chaining a stage change after a validate that only warned (the next stage turned the warning into an error): use `aipdk advance`.
+- Reporting to the owner in a different language from the one they write in.
+- Leaving a dev server running that later locked a folder another change needed: common protocol §14.
+
+### Worked Example
+A request to migrate queries to a new ORM without behavior change: classify → `change-to-production`; scaffold the change (`aipdk new … --no-spec-impact`), baseline the one touched capability, log it in STATUS; clarify two MATERIAL questions (schema shape, migration-tool timing); owner approves and accepts one FATAL gate by name; plan, code, test; release with owner-run signed-in check; archive; handoff.

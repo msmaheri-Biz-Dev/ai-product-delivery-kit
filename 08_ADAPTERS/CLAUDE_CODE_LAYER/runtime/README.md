@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.8.0
+# AI Product Delivery Kit v0.8.1
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -72,6 +72,7 @@ node <kit>/09_TOOLS/aipdk.mjs init                                   # create de
 node <kit>/09_TOOLS/aipdk.mjs new add-2fa --capability auth          # scaffold a change
 node <kit>/09_TOOLS/aipdk.mjs list                                   # active changes, stage, task progress
 node <kit>/09_TOOLS/aipdk.mjs validate --all                         # contract + traceability checks
+node <kit>/09_TOOLS/aipdk.mjs advance add-2fa planned                # change stage only if its conditions hold
 node <kit>/09_TOOLS/aipdk.mjs archive add-2fa [--apply]              # merge deltas into specs
 ```
 In an installed Claude Code project, `<kit>` is `.claude/aipdk`. Zero dependencies; Node.js 18+.
@@ -114,6 +115,10 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.8.1 — Field-test fixes
+- Fifteen findings from the first real-project field test fixed (`07_MEMORY-KNOWLEDGE/FIELD-TEST-01-lessons.md`): gate severity table, light changes and a light decision log to cut ceremony; `aipdk advance` for safe stage changes; `--no-spec-impact`, `--risk`, `--light`; release guidance for signed-in checks and restore points; background-process and owner-language rules.
+- `deliver`, `change-proposal`, `spec-baseline` promoted to field-tested (24/25).
 
 ## v0.8.0 — Token efficiency
 - `05_RULES/COMMON-PROTOCOL.md`: rules shared by all skills stated once; skills keep only their specific text (skill bodies −31%). Read once per session.

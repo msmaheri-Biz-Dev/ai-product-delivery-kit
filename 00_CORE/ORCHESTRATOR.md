@@ -14,7 +14,7 @@ Route a request through the minimum sufficient personas, skills, tools, artifact
 8. Execute skills, persist declared outputs, and evaluate each quality gate.
 9. At a `human_gate`:
    - if FATAL: stop, state the specific risk explicitly, require an explicit second confirmation naming the risk being accepted (a generic “continue” is insufficient), and record the reason plus decision-maker identity/signature in `DECISIONS.md` before proceeding.
-   - if QUALITY: stop, state the trade-off, accept a simple approval/revision/rejection, and record one line in `DECISIONS.md`.
+   - if QUALITY: stop, state the trade-off, accept a simple approval/revision/rejection, and record one line in the project's light decision log (`SPEC-CHANGE-CONTRACT.md` §12).
    - Never reclassify a gate's severity without updating the owning ADR first.
 10. Record decisions, unresolved risks, evidence and next steps in core artifacts.
 

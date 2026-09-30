@@ -1,4 +1,4 @@
-# Common Protocol — v0.8.0
+# Common Protocol — v0.8.1
 
 Every skill applies this protocol. Read it **once per session, before the first skill runs**; skills then state only what is specific to them. A skill section that says "Common protocol §N applies" inherits the section below in full; text that follows it in the skill adds to it and never weakens it.
 
@@ -37,6 +37,8 @@ Use only tools required to obtain authoritative evidence or perform the declared
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
 
 ## §7 Output fields
+Everything addressed to the owner (questions, reports, handoffs) is written in the owner's language, the language they write to you in, even when the artifacts are in English.
+
 Every output also includes, when applicable: status/version; inputs/evidence used; assumptions and unresolved questions; decisions/gate status; risks; recommended next skill.
 
 ## §8 Quality checks (all skills)
@@ -46,13 +48,14 @@ Before completion, verify:
 - [ ] No unresolved contradiction is hidden.
 - [ ] Fatal/Quality Gate classification is respected.
 - [ ] Token budgets (§13) are respected.
+- [ ] Background processes you started are stopped or listed (§14).
 - [ ] Next action is unambiguous.
 
 ## §9 Gates
 **FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.
 **QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
 
-A gate's severity cannot be downgraded without updating the owning ADR first. Silence or a generic "ok" never satisfies a FATAL gate.
+Decision lines and FATAL acceptances go to the project's light decision log (`SPEC-CHANGE-CONTRACT.md` §12); gate severity follows its §7 table. A gate's severity cannot be downgraded without updating the owning ADR first. Silence or a generic "ok" never satisfies a FATAL gate.
 
 ## §10 Failure and escalation
 Stop or escalate when:
@@ -69,6 +72,7 @@ Dependencies are defined by the owning workflow and `SKILL-MAP.md`. Upstream app
 
 ## §12 Code discovery (read less, find first)
 Reading whole files and directories is the largest token cost in agent work. Find before you read:
+0. **Choose the tool by the question.** An exact identifier or string (a function name, `prepare(`, a table name, an error code) → targeted search (grep) directly; it is exact and cheaper. A structural question (what calls X, how A reaches B, what a module is for) → the graph. When the change's `context.md` already lists the files, read those and skip discovery.
 1. **Knowledge graph first.** If `graphify-out/graph.json` exists in the project (or the app's folder in a monorepo), ask the graph before opening files:
    - `graphify query "<question>" --budget 1500` — where does X happen, what touches Y;
    - `graphify path "<A>" "<B>"` — how two parts connect (blast radius, callers);
@@ -93,3 +97,6 @@ Artifacts that are written once but read many times carry a size budget. Approxi
 | code discovery answer | per question | `graphify … --budget 1500` or ≤ 5 excerpts | §12 |
 
 A project may override the checked budgets in `delivery/aipdk.json` (`{"budgets": {"contextTokens": 2000}}`); overrides are recorded as a QUALITY decision.
+
+## §14 Background processes
+Stop every background process you started (dev servers, watchers, tunnels) before the session ends, or list each one still running (command, port, PID) in the handoff. Never stop a process you did not start without the owner's agreement; report it instead, with what it holds (a port, a folder) and what stopping it would affect.

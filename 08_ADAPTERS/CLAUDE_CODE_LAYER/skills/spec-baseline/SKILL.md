@@ -4,12 +4,12 @@ description: "AIPDK SPECIFY skill. Capture the *current, observed* behavior of o
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: spec-baseline
 
 **Family:** SPECIFY  
-**Status:** Agent-Executable v0.6.0 (new; pending field audit)  
+**Status:** Agent-Executable v0.8.1 (field-tested on one project)  
 **Source of truth:** `02_SKILLS/SPECIFY/spec-baseline/SKILL.md`
 
 ## 1. Purpose
@@ -109,3 +109,16 @@ Common protocol §11 applies, plus:
 **Input:** "Migrate trip queries to the new ORM without changing behavior." No `delivery/specs/trips/`.
 **Execution:** bound = `/api/trips/*` routes + `src/routes/trips.js` + tables `trips`, `votes`; code `TRIP`; harvest 14 requirements from 31 tests and route code; 2 INFERRED (ordering of list results); 1 suspected defect (DELETE on `/api/trips/1/Foo`); `aipdk validate --specs` passes; owner reviews.
 **Result:** `delivery/specs/trips/spec.md` at baseline commit `abc123`; route to `change-proposal` for `migrate-trips-orm` with `Spec impact: none`, and to `testing` for the 3 FACT requirements without tests.
+
+## 19. Field Audit Addendum — v0.8.1
+Exercised on one capability of an existing production codebase (14 requirements, 3 suspected defects, 7 coverage gaps).
+
+### Exit Criteria
+Every entry point maps to a requirement; INFERRED behavior is labelled; every guarded operation has a denial scenario; suspected defects are listed, not fixed; `aipdk validate --specs` passes.
+
+### Anti-patterns (seen in the field)
+- Asking the knowledge graph for an exact identifier (a query call, a table name): search the text directly (common protocol §12 step 0).
+- Running the baseline before the change exists, with nowhere to log it: scaffold the change first (`deliver` stage "(none)").
+
+### Worked Example
+A list query without `ORDER BY` returned "the first three places" in the database's internal order. The baseline recorded that order as INFERRED, which later made the owner require the migrated query to keep it, instead of a rewrite silently changing which places were summarised. The denial-scenario rule exposed three untested guarded paths (admin 403, service 503, rate limit 429).

@@ -83,7 +83,7 @@ See §19 Worked Example.
 | Weight | Criteria (any one) | Record |
 |---|---|---|
 | **ADR** | hard to reverse; affects >1 app/package or a public contract; chooses technology, data store, auth model; accepts a FATAL risk | full ADR (`04_TEMPLATES/ADR.md`) + one-line DECISIONS entry linking it |
-| **Log line** | reversible within one change; local to one app; QUALITY trade-off | one DECISIONS entry (format below) |
+| **Log line** | reversible within one change; local to one app; QUALITY trade-off; gate approvals | one line in the project's light decision log (format below; home mapped by `project-bootstrap`) |
 | **None** | implementation detail fully determined by existing decisions | nothing — do not inflate the log |
 
 ### Decision Loop

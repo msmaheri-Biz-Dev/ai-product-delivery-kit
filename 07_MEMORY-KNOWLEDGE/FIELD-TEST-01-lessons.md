@@ -1,0 +1,36 @@
+# Field Test 01 — lessons and the fixes they caused (v0.8.1)
+
+Setting: one existing production monorepo (TypeScript, serverless workers, SQLite-compatible database), one app, kit v0.8.0 installed at the repo root, knowledge graph built for that app only (code-only, zero model tokens). Two changes taken from scaffold to archive: a behavior-preserving ORM migration of three queries (one FATAL gate, owner-approved deploy) and a light version-control change that brought 26 hand-written frontend files under git for the first time.
+
+## What worked
+- Human gates: all eight stops held; one FATAL risk accepted by name; nothing touched production without the owner.
+- Evidence rules: the agent corrected its own claims before presenting them, and reported "not observed" instead of claiming a production check the owner declined.
+- `spec-baseline`: found a real defect and a hidden ordering dependency the migration could have changed silently.
+- Impact scan: surfaced three test-versus-production differences before any code.
+- `aipdk validate`: caught requirement ids written without their prefix.
+- The most valuable outcome was incidental: code review noticed the frontend was not under version control.
+
+## What cost too much
+Ceremony relative to size (17 tasks, full release notes) for a three-query refactor, mostly because a regenerable-cache write was graded FATAL. Code discovery via the graph did not help for exact identifiers.
+
+## Findings → v0.8.1 fixes
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Graph-first even for exact identifiers | COMMON-PROTOCOL §12 step 0: grep for identifiers, graph for structure, skip discovery when context.md lists files |
+| 2 | Baseline ran before the change existed; nowhere to log it | `deliver` stage "(none)": scaffold first, then baseline, logged in STATUS |
+| 3 | markdownlint warnings on specs | Templates and contract use blank lines after headings; parser accepts them (tested) |
+| 4 | Empty folders from `init` not kept by git | `aipdk init` writes `.gitkeep` |
+| 5 | Empty delta for behavior-preserving work | `aipdk new --no-spec-impact` (also `--risk`) |
+| 6 | No home for one-line decisions when DECISIONS maps to ADRs | Contract §12 light decision log; `project-bootstrap` maps two homes |
+| 7 | FATAL without grading | Contract §7 severity table: regenerable data, no schema change, characterization tests → QUALITY |
+| 8 | validate did not check the stage being entered | `aipdk advance <id> <stage>` and `validate <id> --for <stage>` |
+| 9 | Signed-in smoke without passwords | `release` step 4: agree the method with the owner; the agent never handles passwords |
+| 10 | "Throwaway record" assumed without checking | `release` step 4: confirm it can be created, else a read plus one reversible write |
+| 11 | No explicit light change | Contract §11, `Size: light`, `aipdk new --light`, light release |
+| 12 | File comparison broken by line-ending normalisation | `release` step 7: normalise text line endings, compare binaries byte by byte |
+| 13 | Restore point on platforms with automatic point-in-time recovery | `release` step 4: record the UTC time; a bookmark lookup is a production command |
+| 14 | A forgotten dev server locked a folder | COMMON-PROTOCOL §14 background processes; `deliver` handoff |
+| 15 | Owner-facing replies in the wrong language | COMMON-PROTOCOL §7 and `deliver` §9.6 |
+
+## Not measured
+Model token usage (not available inside the agent). Measure on the next change from the account's usage page.

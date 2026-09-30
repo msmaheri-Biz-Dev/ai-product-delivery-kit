@@ -4,7 +4,7 @@ description: "AIPDK RELEASE skill. Take verified changes to production safely an
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: release
 
@@ -51,10 +51,11 @@ Git, the project's deploy command, HTTP checks, `node <kit>/09_TOOLS/aipdk.mjs a
 1. **Weigh the release:** *light* (single low-risk change, no migration, no FATAL gate, reversible by redeploy) or *full* (anything else). Light keeps the record in the change's Evidence; full adds `RELEASE-NOTES.md`. (details: `references/release-management.md`)
 2. **Freeze the candidate:** exact commit + included change ids; every change at `verifying`, all tasks checked.
 3. **Decide:** evidence per change, gates (no `open`; every `planned` gate names its in-deployment resolution), cross-change risks, rollout order, rollback per target → GO / NO-GO / CONDITIONAL.
-4. **Pre-flight and thresholds:** clean tree on the candidate, checks green, secrets present by name, restore point taken if a data gate exists; declare smoke checks, error limits, observation window and rollback trigger *before* deploying. (details: `references/deployment.md`)
+4. **Pre-flight and thresholds:** clean tree on the candidate, checks green, secrets present by name, restore point recorded if a data gate exists (where the platform keeps automatic point-in-time recovery, record the UTC time just before deploy; looking up a bookmark is itself a production command and follows project rules); declare smoke checks with their **exact** expected results (a signed-out visitor may correctly get a redirect, not 200), error limits, observation window and rollback trigger *before* deploying. Agree the signed-in check with the owner: the agent never handles passwords, so the owner signs in and runs the listed checks, or provides a test account or short-lived token. Before planning a check on a "throwaway record", confirm the product lets you create one through an allowed path; if not, split the check into a read plus one ordinary, reversible write and ask the owner. (details: `references/deployment.md`)
 5. **Deploy** only affected targets in dependency order, following project rules exactly.
 6. **Verify:** run each smoke check (signed-out *and* signed-in paths; destructive checks only on throwaway records), observe the window, roll back on a declared trigger. Record the deployment. Move changes to `shipped` only on SUCCESS.
-7. **Archive each change:** reconcile deltas with what shipped, `aipdk archive <id>` dry run, then `--apply`, then `aipdk validate --specs`. (details: `references/change-archive.md`)
+7. **Archive each change:** when comparing files (for example a folder brought under version control), normalise line endings for text files and compare binaries byte by byte.
+    reconcile deltas with what shipped, `aipdk archive <id>` dry run, then `--apply`, then `aipdk validate --specs`. (details: `references/change-archive.md`)
    If the project keeps a knowledge graph, refresh it after archiving: `graphify <path> --update` (incremental; code needs no LLM).
 8. **Report** to the owner in their language, 2–4 lines: what shipped, where to check, anything they must do.
 

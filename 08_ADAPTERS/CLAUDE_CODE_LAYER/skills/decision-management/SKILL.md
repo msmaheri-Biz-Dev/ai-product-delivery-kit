@@ -4,7 +4,7 @@ description: "AIPDK GOVERN skill. Make consequential choices traceable by record
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: decision-management
 
@@ -91,7 +91,7 @@ See §19 Worked Example.
 | Weight | Criteria (any one) | Record |
 |---|---|---|
 | **ADR** | hard to reverse; affects >1 app/package or a public contract; chooses technology, data store, auth model; accepts a FATAL risk | full ADR (`04_TEMPLATES/ADR.md`) + one-line DECISIONS entry linking it |
-| **Log line** | reversible within one change; local to one app; QUALITY trade-off | one DECISIONS entry (format below) |
+| **Log line** | reversible within one change; local to one app; QUALITY trade-off; gate approvals | one line in the project's light decision log (format below; home mapped by `project-bootstrap`) |
 | **None** | implementation detail fully determined by existing decisions | nothing — do not inflate the log |
 
 ### Decision Loop

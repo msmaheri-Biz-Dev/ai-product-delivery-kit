@@ -1,6 +1,6 @@
-# Spec & Change Contract — v0.6.0
+# Spec & Change Contract — v0.8.1
 
-This contract defines the on-disk work unit shared by the SPEC skills (`spec-baseline`, `change-proposal`, `change-proposal`, `release`), the `deliver` entrypoint, and the `aipdk` CLI (`09_TOOLS/aipdk.mjs`). Skills and the CLI MUST agree with this file; when they disagree, this file wins and the other artifact is a defect.
+This contract defines the on-disk work unit shared by `spec-baseline`, `change-proposal` (with its clarify step), `release` (archive step), the `deliver` entrypoint, and the `aipdk` CLI (`09_TOOLS/aipdk.mjs`). Skills and the CLI MUST agree with this file; when they disagree, this file wins and the other artifact is a defect.
 
 ## 1. Why this exists
 PRDs and ADRs record intent and decisions. They do not record what the system does *now*, and they do not give one feature a place on disk. This contract adds both:
@@ -30,10 +30,12 @@ PRDs and ADRs record intent and decisions. They do not record what the system do
 ## 3. Requirement syntax (specs and deltas)
 ```markdown
 ### REQ-TRIP-004: Delete trip
+
 The system SHALL delete a trip only when the requester owns it or is an admin.
 Source: FACT — src/routes/trips.js:88; test/trips.test.js "delete requires owner"
 
 #### Scenario: Owner deletes own trip
+
 - WHEN the owner sends DELETE /api/trips/12
 - THEN the trip and its votes are removed
 - AND the response is 204
@@ -41,6 +43,7 @@ Source: FACT — src/routes/trips.js:88; test/trips.test.js "delete requires own
 - Heading: `### REQ-<CAP>-<NNN>: <title>`. `<CAP>` is an upper-case capability code declared once in the spec's header (`Code: TRIP`). IDs are never reused, even after removal.
 - The first paragraph MUST contain `SHALL` or `MUST` (normative). `SHOULD` is allowed only with a stated reason.
 - At least one `#### Scenario:` with `WHEN` and `THEN` lines.
+- A blank line after each heading and around lists is allowed and recommended (markdownlint MD022/MD032); the parser ignores it.
 - `Source:` classifies evidence as `FACT` (observed in code/tests/production), `DECISION` (DECISIONS.md/ADR id), `INFERRED` (reasoned, unverified) or `ASSUMPTION`. Specs produced by `spec-baseline` MUST NOT present INFERRED behavior as FACT.
 
 ## 4. Delta syntax (inside a change)
@@ -64,6 +67,7 @@ A delta for a capability with no base spec may contain only `ADDED` and MUST inc
 - Workflow: change-to-production | feature-to-production | bug-to-fix | idea-to-product | idea-to-product-fast
 - Stage: proposed | clarified | approved | planned | implementing | verifying | shipped | archived | abandoned
 - Risk: low | medium | high
+- Size: standard | light          # light: see §11
 - Owner: <human owner>
 - Branch: <git branch or n/a>
 - Next: <exact next action and skill>
@@ -71,13 +75,13 @@ A delta for a capability with no base spec may contain only `ADDED` and MUST inc
 ## Log
 - YYYY-MM-DD <stage> — <what happened> (<skill>)
 ```
-Stage transitions are forward-only except `→ abandoned`, or a documented backward move when an upstream artifact is found invalid (log the reason). Required conditions:
+Stage transitions are forward-only except `→ abandoned`, or a documented backward move when an upstream artifact is found invalid (log the reason). Change the stage only with `aipdk advance <id> <stage>`: it checks the conditions of the stage being **entered** and refuses otherwise, so a warning at the current stage cannot slip through as an error at the next one. Required conditions:
 
 | Enter stage | Requires |
 |---|---|
 | clarified | no `BLOCKING` clarification is `open` |
 | approved | human approval of proposal + deltas recorded (QUALITY gate); no gate in `gates.md` is `open` (each is `planned`, `resolved` or `accepted`) |
-| planned | `tasks.md` and `context.md` exist; every task cites ≥1 requirement ID or `(non-functional)` |
+| planned | `tasks.md` exists and, unless `Size: light`, `context.md`; every task cites ≥1 requirement ID or `(non-functional)` |
 | verifying | all tasks checked |
 | shipped | verification evidence recorded in `tasks.md` → `## Evidence`; no gate is `open` or `planned`; release/deploy done or `n/a` |
 | archived | deltas merged into `specs/` by `aipdk archive` |
@@ -95,7 +99,18 @@ Stage transitions are forward-only except `→ abandoned`, or a documented backw
 - [open|planned|resolved|accepted] G2 QUALITY: <trade-off> — <decision>
 ```
 - `open`: no agreed handling yet. `planned`: the owner agreed how it will be resolved (e.g. "regression test proves 404 before deploy"); it must become `resolved` before `shipped`. `resolved`: evidence exists. `accepted`: risk knowingly taken.
-- `accepted` on a FATAL gate requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in DECISIONS.md.
+- `accepted` on a FATAL gate requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in the project's decision log (§12).
+
+### Gate severity
+
+| Situation | Severity |
+|---|---|
+| Irreversible or externally visible action; auth or permission boundary; personal/sensitive data exposure; licensing | FATAL |
+| Schema change or migration on production data; write to production data that is the only copy | FATAL |
+| Write to production data that is **regenerable** (cache, derived, re-computable) **and** no schema change **and** characterization tests pin the current behavior | QUALITY |
+| Reversible design or scope trade-off | QUALITY |
+
+When unsure, choose FATAL and let the owner downgrade it; a downgrade is recorded in the decision log with its reason.
 
 ## 8. tasks.md
 ```markdown
@@ -112,3 +127,9 @@ Stage transitions are forward-only except `→ abandoned`, or a documented backw
 
 ## 10. Token budgets
 Change artifacts that are read at every step carry size budgets defined in `05_RULES/COMMON-PROTOCOL.md` §13 (`context.md` ≤ 1,500 tokens, `proposal.md` ≤ 1,200, `STATUS.md` log ≤ 12 lines, spec ≤ 25 requirements per capability). `aipdk validate` warns when one is exceeded and fails under `--strict`. A project may override them in `<delivery-root>/aipdk.json` as `{"budgets": {"contextTokens": 2000, "proposalTokens": 1500, "statusLogLines": 20, "specRequirements": 30}}`; record the override as a QUALITY decision.
+
+## 11. Light changes
+A change may declare `Size: light` (`aipdk new <id> --light`) when all hold: risk low; no FATAL gate after the §7 severity table; one module or file set; no API, schema or permission change. A light change keeps `STATUS.md`, `proposal.md` (a few lines), `clarifications.md`, `gates.md` and `tasks.md`; `context.md` and `design.md` are not required, and its release is *light* (`release` step 1). Typo, formatting, dependency-bump and docs-only work still needs no change at all unless the owner asks for one.
+
+## 12. Decision log
+Every QUALITY decision is one line; every FATAL acceptance names the risk and the person. Both go to the project's **light decision log**, mapped by `project-bootstrap` (an existing decisions file, or `<delivery-root>/DECISIONS.md`). ADRs are only for architectural decisions (`decision-management` weight table); never create an ADR just to record a gate approval.

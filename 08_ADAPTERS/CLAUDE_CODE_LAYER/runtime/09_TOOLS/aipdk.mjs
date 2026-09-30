@@ -101,7 +101,7 @@ export function parseDelta(text) {
 export function parseStatus(text) {
   const c = stripComments(text ?? '');
   const f = (k) => new RegExp(`^- ${k}:\\s*(.+?)\\s*$`, 'm').exec(c)?.[1] ?? null;
-  return { workflow: f('Workflow'), stage: f('Stage'), risk: f('Risk'), owner: f('Owner'), branch: f('Branch'), next: f('Next') };
+  return { workflow: f('Workflow'), stage: f('Stage'), risk: f('Risk'), size: f('Size') ?? 'standard', owner: f('Owner'), branch: f('Branch'), next: f('Next') };
 }
 export const parseItems = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
 export const parseTasks = (text) => parseItems(text, /^\s*- \[( |x|X)\] (\S+) (.*)$/).map((m) => ({ done: m[1] !== ' ', num: m[2], text: m[3] }));
@@ -172,7 +172,8 @@ function loadChange(root, id, dir = path.join(root, 'changes', id)) {
   return { id, dir, status: f('STATUS.md'), proposal: f('proposal.md'), clar: f('clarifications.md'), gates: f('gates.md'), tasks: f('tasks.md'), context: f('context.md'), deltas };
 }
 
-export function validateChange(root, id) {
+/** Validate a change. `asStage` checks the conditions of a stage the change is about to enter. */
+export function validateChange(root, id, { asStage } = {}) {
   const errors = [], warnings = [];
   const E = (m) => errors.push(`${id}: ${m}`), W = (m) => warnings.push(`${id}: ${m}`);
   if (!KEBAB.test(id)) E('change id must be kebab-case');
@@ -181,6 +182,8 @@ export function validateChange(root, id) {
   if (c.status == null) return { errors, warnings, change: c };
 
   const st = parseStatus(c.status);
+  if (asStage) st.stage = asStage;
+  if (!['standard', 'light'].includes(st.size)) E(`STATUS Size must be standard|light (is "${st.size}")`);
   const si = STAGES.indexOf(st.stage);
   if (si < 0) E(`STATUS Stage "${st.stage}" is not one of ${STAGES.join('|')}`);
   if (!WORKFLOWS.includes(st.workflow)) E(`STATUS Workflow "${st.workflow}" is not one of ${WORKFLOWS.join('|')}`);
@@ -194,6 +197,7 @@ export function validateChange(root, id) {
   const impact = /^- Spec impact:\s*(.*)$/m.exec(prop)?.[1]?.trim() ?? '';
   const noSpecImpact = /^none\b/i.test(impact);
   if (!impact) W('proposal: "- Spec impact:" is empty (write "deltas" or "none — <reason>")');
+  else if (/<[^>]+>/.test(impact)) (at('clarified') ? E : W)('proposal: "- Spec impact:" still has a placeholder');
   const why = /^## Why[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(prop)?.[1] ?? '';
   if (!why.trim()) (at('clarified') ? E : W)('proposal: "## Why" is empty');
   const caps = Object.keys(c.deltas);
@@ -236,7 +240,8 @@ export function validateChange(root, id) {
   const known = new Set([...changeIds, ...Object.values(specs).flatMap((s) => s.reqs.map((r) => r.id))]);
   if (at('planned')) {
     if (c.tasks == null) E('planned+ requires tasks.md');
-    if (c.context == null) E('planned+ requires context.md');
+    // light changes (SPEC-CHANGE-CONTRACT §11) may skip the context pack
+    if (c.context == null) { if (st.size !== 'light') E('planned+ requires context.md (or Size: light)'); }
     else if (!hasContent(c.context.replace(/^## .*$/gm, ''))) E('context.md has no content');
   }
   if (c.tasks != null) {
@@ -262,6 +267,29 @@ export function validateChange(root, id) {
   const logLines = statusLogLines(c.status);
   if (logLines > budgets.statusLogLines) W(`STATUS.md log has ${logLines} lines (budget ${budgets.statusLogLines}) — move older lines to STATUS-HISTORY.md`);
   return { errors, warnings, change: c, status: st };
+}
+
+// ---------- stage transitions ----------
+/**
+ * Move a change to `stage` only if the change satisfies that stage's conditions.
+ * Forward moves are free; a backward move needs a reason (contract §5); `abandoned` goes through archive --abandon.
+ */
+export function advanceChange(root, id, stage, { reason, date = today() } = {}) {
+  if (!STAGES.includes(stage) || ['archived', 'abandoned'].includes(stage)) throw new Error(`advance to "${stage}" is not allowed; use one of ${STAGES.slice(0, 7).join('|')} (archive handles archived/abandoned)`);
+  const sp = path.join(root, 'changes', id, 'STATUS.md');
+  if (!fs.existsSync(sp)) throw new Error(`no active change "${id}"`);
+  let s = fs.readFileSync(sp, 'utf8');
+  const from = parseStatus(s).stage;
+  const back = STAGES.indexOf(stage) < STAGES.indexOf(from);
+  if (stage === from) throw new Error(`already at "${stage}"`);
+  if (back && !reason) throw new Error(`"${from}" → "${stage}" moves backward; pass --reason "<why>"`);
+  const v = validateChange(root, id, { asStage: stage });
+  if (v.errors.length) throw new Error(`cannot enter "${stage}":\n  ${v.errors.join('\n  ')}`);
+  const eol = eolOf(s);
+  s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`);
+  s = s.replace(/\s*$/, '') + `${eol}- ${date} ${stage} — ${back ? `moved back: ${reason}` : reason ? reason : `from ${from}`} (aipdk advance)${eol}`;
+  fs.writeFileSync(sp, s);
+  return { from, to: stage, warnings: v.warnings };
 }
 
 // ---------- archive (merge deltas) ----------
@@ -334,25 +362,39 @@ const codeFor = (cap) => cap.split('-')[0].replace(/[^a-z0-9]/g, '').toUpperCase
 
 export function initRoot(root) {
   for (const d of ['specs', 'changes', path.join('changes', 'archive')]) fs.mkdirSync(path.join(root, d), { recursive: true });
+  // git does not keep empty folders
+  for (const d of ['specs', path.join('changes', 'archive')]) { const k = path.join(root, d, '.gitkeep'); if (!fs.existsSync(k)) fs.writeFileSync(k, ''); }
   const readme = path.join(root, 'README.md');
   if (!fs.existsSync(readme)) fs.writeFileSync(readme, '# Delivery\n\nSpecs (current behavior) and changes (work units) per `05_RULES/SPEC-CHANGE-CONTRACT.md` of the AI Product Delivery Kit.\n\n- `node <kit>/09_TOOLS/aipdk.mjs list` — active changes\n- `node <kit>/09_TOOLS/aipdk.mjs validate --all` — check everything\n');
   return root;
 }
 
-export function newChange(root, id, { workflow = 'change-to-production', capabilities = [], date = today() } = {}) {
+export function newChange(root, id, { workflow = 'change-to-production', capabilities = [], date = today(), noSpecImpact = false, risk, light = false } = {}) {
   if (!KEBAB.test(id)) throw new Error(`change id "${id}" must be kebab-case`);
   if (!WORKFLOWS.includes(workflow)) throw new Error(`unknown workflow "${workflow}"`);
+  if (risk && !RISKS.includes(risk)) throw new Error(`risk must be ${RISKS.join('|')}`);
   const dir = path.join(root, 'changes', id);
   if (fs.existsSync(dir)) throw new Error(`change "${id}" already exists`);
   const vars = { id, date, workflow };
   fs.mkdirSync(dir, { recursive: true });
-  for (const n of ['STATUS.md', 'proposal.md', 'clarifications.md', 'gates.md']) fs.writeFileSync(path.join(dir, n), fill(tpl(`change/${n}`), vars));
+  for (const n of ['STATUS.md', 'proposal.md', 'clarifications.md', 'gates.md']) {
+    let t = fill(tpl(`change/${n}`), vars);
+    if (n === 'STATUS.md') {
+      if (risk) t = t.replace(/^- Risk:.*$/m, `- Risk: ${risk}`);
+      if (light) t = t.replace(/^- Size:.*$/m, '- Size: light');
+    }
+    if (n === 'proposal.md') {
+      if (noSpecImpact) t = t.replace(/^- Spec impact:.*$/m, '- Spec impact: none — <why observable behavior does not change>');
+      if (capabilities.length) t = t.replace(/^- Capabilities:.*$/m, `- Capabilities: ${capabilities.join(', ')}`);
+    }
+    fs.writeFileSync(path.join(dir, n), t);
+  }
   const specs = loadBaseSpecs(root);
-  for (const cap of capabilities) {
+  for (const cap of noSpecImpact ? [] : capabilities) {
     if (!KEBAB.test(cap)) throw new Error(`capability "${cap}" must be kebab-case`);
     const code = specs[cap]?.code ?? codeFor(cap);
     let body = fill(tpl('change/spec-delta.md'), { ...vars, capability: cap, code });
-    if (!specs[cap]) body = `# ${cap.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())}\nCode: ${code}\n\n## Purpose\n<!-- new capability: describe it; archive creates specs/${cap}/spec.md from this header -->\n\n` + body;
+    if (!specs[cap]) body = `# ${cap.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())}\n\nCode: ${code}\n\n## Purpose\n\n<!-- new capability: describe it; archive creates specs/${cap}/spec.md from this header -->\n\n` + body;
     fs.mkdirSync(path.join(dir, 'specs', cap), { recursive: true });
     fs.writeFileSync(path.join(dir, 'specs', cap, 'spec.md'), body);
   }
@@ -363,9 +405,10 @@ export function planFiles(root, id, date = today()) {
   const dir = path.join(root, 'changes', id);
   if (!fs.existsSync(dir)) throw new Error(`no active change "${id}"`);
   const made = [];
+  const light = parseStatus(read(path.join(dir, 'STATUS.md'))).size === 'light';
   for (const n of ['tasks.md', 'context.md', 'design.md']) {
     const p = path.join(dir, n);
-    if (n === 'design.md' || fs.existsSync(p)) continue;
+    if (n === 'design.md' || (n === 'context.md' && light) || fs.existsSync(p)) continue;
     fs.writeFileSync(p, fill(tpl(`change/${n}`), { id, date })); made.push(n);
   }
   return made;
@@ -376,7 +419,7 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -385,13 +428,19 @@ const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-
 
 Usage: node aipdk.mjs <command> [options]
   init                              create delivery/{specs,changes/archive}
-  new <id> [--workflow W] [--capability a,b]
-                                    scaffold a change (default workflow: change-to-production)
-  plan <id>                         add tasks.md and context.md templates to a change
+  new <id> [--workflow W] [--capability a,b] [--no-spec-impact] [--risk low|medium|high] [--light]
+                                    scaffold a change (default workflow: change-to-production);
+                                    --no-spec-impact: behavior-preserving, no delta files;
+                                    --light: small low-risk change, context.md optional (contract §11)
+  plan <id>                         add tasks.md (and context.md unless light) templates to a change
+  advance <id> <stage> [--reason "…"]
+                                    move STATUS to <stage> only if that stage's conditions hold;
+                                    a backward move needs --reason
   list [--json]                     active changes with stage and task progress
   show <id>                         print a change's status, gates and tasks
-  validate [<id>] [--all] [--specs] [--strict] [--json]
-                                    check contract conformance (default: --all)
+  validate [<id>] [--all] [--specs] [--strict] [--json] [--for <stage>]
+                                    check contract conformance (default: --all);
+                                    --for checks a change against the stage it is about to enter
   archive <id> [--apply] [--abandon]
                                     merge deltas into specs and move to archive (dry run without --apply)
 Options: --root <delivery-dir>  (default: nearest ./delivery upward from cwd)`;
@@ -407,8 +456,16 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     case 'new': {
       const id = a._[1]; if (!id) { out('usage: new <id>'); return 2; }
       const caps = typeof a.capability === 'string' ? a.capability.split(',').map((s) => s.trim()).filter(Boolean) : [];
-      const dir = newChange(root, id, { workflow: typeof a.workflow === 'string' ? a.workflow : undefined, capabilities: caps, date: a.date });
+      const dir = newChange(root, id, { workflow: typeof a.workflow === 'string' ? a.workflow : undefined, capabilities: caps, date: a.date,
+        noSpecImpact: !!a['no-spec-impact'], risk: typeof a.risk === 'string' ? a.risk : undefined, light: !!a.light });
       out(`created ${path.relative(cwd, dir) || dir}`); return 0;
+    }
+    case 'advance': {
+      const [, id, stage] = a._;
+      if (!id || !stage) { out('usage: advance <id> <stage> [--reason "…"]'); return 2; }
+      const r = advanceChange(root, id, stage, { reason: typeof a.reason === 'string' ? a.reason : undefined, date: a.date });
+      r.warnings.forEach((w) => out(`WARN  ${w}`));
+      out(`${id}: ${r.from} → ${r.to}`); return 0;
     }
     case 'plan': { const made = planFiles(root, a._[1], a.date); out(made.length ? `added ${made.join(', ')}` : 'tasks.md and context.md already exist'); return 0; }
     case 'list': {
@@ -437,7 +494,8 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       const res = { errors: [], warnings: [] };
       const add = (r) => { res.errors.push(...r.errors); res.warnings.push(...r.warnings); };
       const one = a._[1];
-      if (one) add(validateChange(root, one));
+      if (a.for && !one) { out('--for needs a change id: validate <id> --for <stage>'); return 2; }
+      if (one) add(validateChange(root, one, { asStage: typeof a.for === 'string' ? a.for : undefined }));
       else {
         if (!a.specs || a.all) activeChanges(root).forEach((id) => add(validateChange(root, id)));
         add(validateSpecs(root));

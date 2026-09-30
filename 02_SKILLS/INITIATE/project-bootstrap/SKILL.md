@@ -90,7 +90,7 @@ See §19 Worked Example.
    | Kit role | Look for | If found |
    |---|---|---|
    | CONTEXT | README, CLAUDE.md, AGENTS.md, architecture docs | reference it; create `CONTEXT.md` only for missing facts |
-   | DECISIONS | `docs/adr/`, `decisions/`, DECISIONS.md | keep it as the decision log; do not duplicate entries |
+   | DECISIONS | `docs/adr/`, `decisions/`, DECISIONS.md | map **two** homes: architectural decisions → the ADR folder; one-line QUALITY decisions and FATAL acceptances → a light decision log (an existing decisions file, else `<delivery-root>/DECISIONS.md`). Never map both to ADRs |
    | HANDOFF | HANDOFF.md, STATUS, NOTES | keep it; Kit handoff lines go there |
    | Backlog / plan | ROADMAP.md, issues, TODO | keep it; changes link to its items |
    | Agent rules | CLAUDE.md, AGENTS.md, CONTRIBUTING | authoritative for git/deploy; Kit adds gates only |

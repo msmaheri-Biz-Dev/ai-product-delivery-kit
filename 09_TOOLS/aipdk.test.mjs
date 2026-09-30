@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -223,4 +223,56 @@ test('token budgets: context, proposal, STATUS log, spec size; override and --st
   fs.writeFileSync(path.join(root, 'specs', 'trips', 'spec.md'), `# Trips\nCode: TRIP\n\n## Requirements\n\n${many}`);
   fs.rmSync(path.join(root, 'aipdk.json'));
   assert.match(validateSpecs(root).warnings.join('\n'), /26 requirements exceed the budget of 25/);
+});
+
+test('v0.8.1: blank lines after headings parse; init keeps empty folders', () => {
+  const root = setup();
+  assert.ok(fs.existsSync(path.join(root, 'specs', '.gitkeep')) && fs.existsSync(path.join(root, 'changes', 'archive', '.gitkeep')));
+  const spaced = BASE.replace(/^(#{1,4} .*)$/gm, '$1\n').replace(/^Code: TRIP$/m, '\nCode: TRIP');
+  fs.writeFileSync(path.join(root, 'specs', 'trips', 'spec.md'), spaced);
+  const r = validateSpecs(root);
+  assert.deepEqual(r.errors, []);
+  assert.equal(parseSpec(spaced).reqs.length, 3);
+});
+
+test('v0.8.1: new --no-spec-impact --risk --light; light change needs no context.md', () => {
+  const root = setup();
+  newChange(root, 'refactor-x', { capabilities: ['trips'], noSpecImpact: true, risk: 'low', light: true });
+  const d = cdir(root, 'refactor-x');
+  assert.ok(!fs.existsSync(path.join(d, 'specs')), 'no delta files for a behavior-preserving change');
+  assert.match(fs.readFileSync(path.join(d, 'proposal.md'), 'utf8'), /- Spec impact: none — </);
+  assert.match(fs.readFileSync(path.join(d, 'proposal.md'), 'utf8'), /- Capabilities: trips/);
+  const st = fs.readFileSync(path.join(d, 'STATUS.md'), 'utf8');
+  assert.match(st, /- Risk: low/); assert.match(st, /- Size: light/);
+  assert.deepEqual(planFiles(root, 'refactor-x'), ['tasks.md']);
+  write(root, 'refactor-x', 'proposal.md', '## Why\nx\n\n- Spec impact: none — same queries, new library\n');
+  write(root, 'refactor-x', 'gates.md', '- [resolved] G1 QUALITY: ok\n');
+  write(root, 'refactor-x', 'tasks.md', '- [ ] 1.1 swap library (REQ-TRIP-001)\n\n## Evidence\n');
+  setStage(root, 'refactor-x', 'planned');
+  assert.deepEqual(validateChange(root, 'refactor-x').errors, []);
+});
+
+test('v0.8.1: advance checks the stage being entered and needs a reason to go back', () => {
+  const root = setup();
+  newChange(root, 'fix-z', { capabilities: ['trips'] });
+  fs.writeFileSync(path.join(cdir(root, 'fix-z'), 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, 'fix-z', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'fix-z', 'gates.md', '- [open] G1 QUALITY: approval\n');
+  const sp = path.join(cdir(root, 'fix-z'), 'STATUS.md');
+  fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/^- Risk:.*$/m, '- Risk: medium'));
+  assert.equal(advanceChange(root, 'fix-z', 'clarified', { date: '2026-10-01' }).to, 'clarified');
+  assert.throws(() => advanceChange(root, 'fix-z', 'approved'), /cannot enter "approved"[\s\S]*open gate G1/);
+  assert.match(fs.readFileSync(sp, 'utf8'), /- Stage: clarified/, 'refused advance leaves STATUS untouched');
+  write(root, 'fix-z', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  advanceChange(root, 'fix-z', 'approved');
+  // planned: tasks cite requirement ids without the REQ- prefix -> refused (the field-test case)
+  planFiles(root, 'fix-z');
+  write(root, 'fix-z', 'tasks.md', '- [ ] 1.1 guard (TRIP-002)\n\n## Evidence\n');
+  write(root, 'fix-z', 'context.md', '## Relevant code\n- src/x.js\n');
+  assert.throws(() => advanceChange(root, 'fix-z', 'planned'), /cite a requirement id/);
+  assert.throws(() => advanceChange(root, 'fix-z', 'proposed'), /--reason/);
+  advanceChange(root, 'fix-z', 'proposed', { reason: 'owner reopened scope' });
+  assert.match(fs.readFileSync(sp, 'utf8'), /moved back: owner reopened scope/);
+  const out = [];
+  assert.equal(main(['validate', 'fix-z', '--for', 'approved', '--root', root], root, (l) => out.push(l)), 0);
 });

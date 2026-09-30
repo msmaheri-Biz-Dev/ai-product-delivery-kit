@@ -134,3 +134,8 @@ A change may declare `Size: light` (`aipdk new <id> --light`) when all hold: ris
 
 ## 12. Decision log
 Every QUALITY decision is one line; every FATAL acceptance names the risk and the person. Both go to the project's **light decision log**, mapped by `project-bootstrap` (an existing decisions file, or `<delivery-root>/DECISIONS.md`). ADRs are only for architectural decisions (`decision-management` weight table); never create an ADR just to record a gate approval.
+
+## 13. Traceability and commits
+- **Scenario to test:** tests name the requirement they prove (`REQ-<CODE>-<NNN>: …` in the test name or a comment). `aipdk trace` lists requirements with no such test; each is tested or listed in `<delivery-root>/test-exemptions.md` with a reason and who agreed. At `verifying`, the change's own requirements must be covered or exempted.
+- **Commit to change (optional, owner's choice):** every commit that changes code carries `change: <change-id>` (an active or archived change) or `no-change: typo|format|deps|docs`. `aipdk check-commit` checks it; `09_TOOLS/hooks/commit-msg` runs it as a git hook, and the same command can run in CI.
+- **Drift:** `spec-baseline` recheck mode compares a spec with the code changed since its `Baseline:` commit.

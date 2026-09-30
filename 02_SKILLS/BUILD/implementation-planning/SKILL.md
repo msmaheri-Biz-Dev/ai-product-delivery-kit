@@ -120,4 +120,6 @@ When the work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`), 
 - `context.md` — the implementer's context pack (template `04_TEMPLATES/change/context.md`): goal, requirements in scope, relevant code paths with why, contracts that must not break (including other apps/packages), decisions/constraints, exact check/test commands, open gates, known pitfalls. Paths and commands must be verified by reading the repository, not guessed.
 - Build the "Relevant code" list of `context.md` from common protocol §12 answers (graph queries or targeted search), listing only files the implementer must open, with line ranges where useful. `context.md` must stay within its token budget (common protocol §13); link specs and ADRs instead of pasting them.
 
+UI changes get a visual-review task (both widths, both themes, changed states) before verification; at security level L2 and above, a scan task. Keep a reusable screenshot script the way `testing` keeps a real-engine check.
+
 Exit: `aipdk validate <id>` passes and `STATUS.md` moves to `planned`.

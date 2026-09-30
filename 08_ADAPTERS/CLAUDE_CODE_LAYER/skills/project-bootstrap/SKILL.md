@@ -4,7 +4,7 @@ description: "AIPDK INITIATE skill. Initialize a project so subsequent skills op
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: project-bootstrap
 
@@ -103,10 +103,12 @@ See §19 Worked Example.
    | Backlog / plan | ROADMAP.md, issues, TODO | keep it; changes link to its items |
    | Agent rules | CLAUDE.md, AGENTS.md, CONTRIBUTING | authoritative for git/deploy; Kit adds gates only |
 2. **Decide delivery roots:** one per independently owned/deployed unit (monorepo: per app), recorded in CONTEXT → `## Delivery Root`. Run `aipdk init` in each.
-3. **Recommend a knowledge graph** (common protocol §12) when agents will work repeatedly in this codebase: `graphify <path>` per delivery root (or `--watch` to keep code in sync without LLM cost). State the one-time cost for document-heavy repositories and build only with the owner's agreement; record the decision.
+3. **Recommend a knowledge graph** (common protocol §12; for a code-only graph, exclude `delivery/`, docs and generated HTML in `.graphifyignore`) when agents will work repeatedly in this codebase: `graphify <path>` per delivery root (or `--watch` to keep code in sync without LLM cost). State the one-time cost for document-heavy repositories and build only with the owner's agreement; record the decision.
 4. **Do not baseline specs yet.** Specs are captured per capability when a change first touches it (`spec-baseline`).
 5. Write a **mapping note** (≤ 20 lines) into the existing agent rules file or CONTEXT: where Kit artifacts live, which existing files play which role, first command (`/deliver`).
 6. Record open unknowns that block safe work (production data locations, deploy ownership) and ask only for those.
+7. **Security baseline.** Agree the OWASP ASVS level with the owner (L1 small internal tools; L2 anything with accounts, personal data or a public API; L3 highly sensitive data or money) and which scanners the project will run; record both in the project's agent rules.
+8. **Design direction.** For a product with a user interface, run `ux-design` direction mode, or record that the owner chose the default standard (the `ux-design` visual-minimal reference). Link `DESIGN-DIRECTION.md` from the agent rules.
 
 ### Mandatory Output Schema
 ```markdown

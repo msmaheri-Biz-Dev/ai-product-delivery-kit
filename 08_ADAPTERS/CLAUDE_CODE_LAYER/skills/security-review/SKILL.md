@@ -1,10 +1,10 @@
 ---
 name: security-review
-description: "AIPDK VERIFY skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: For material releases, sensitive data, new trust boundaries, auth changes, external integrations."
+description: "AIPDK VERIFY skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: **change mode**, required when a change (fixed triggers, not judgment): touches authentication, sessions or permissions; reads, writes or shows personal data; adds a public page or API; adds or upgrades a dependency with network or file access; handles uploads or file paths; calls an external service; runs a migration on production data. Otherwise the security step of `code-review` plus the automated scans is enough."
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: security-review
 
@@ -16,7 +16,8 @@ AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` o
 Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations.
 
 ## 2. When to Use
-For material releases, sensitive data, new trust boundaries, auth changes, external integrations.
+- **change mode**, required when a change (fixed triggers, not judgment): touches authentication, sessions or permissions; reads, writes or shows personal data; adds a public page or API; adds or upgrades a dependency with network or file access; handles uploads or file paths; calls an external service; runs a migration on production data. Otherwise the security step of `code-review` plus the automated scans is enough.
+- **system mode:** whole-system review in the `system-review` workflow.
 
 ## 3. When NOT to Use
 Do not reduce security review to dependency scanning.
@@ -37,6 +38,8 @@ Common protocol §3 applies.
 Common protocol §4 applies.
 
 ## 9. Step-by-Step Execution Protocol
+Work to the project's security baseline level (L1 / L2 / L3, set in `project-bootstrap`) and check the matching items of `references/asvs-checklist.md`; for personal data also `references/privacy.md`. System mode runs every step across the whole system, sampling with the graph, and writes the security section of `SYSTEM-REVIEW.md`.
+
 1. Identify assets, actors, trust boundaries, entry points, and sensitive data.
 2. Threat-model abuse cases: spoofing, tampering, repudiation/audit gaps, disclosure, denial, privilege escalation, tenant escape, supply-chain.
 3. Review authentication/session/token handling and authorization at object/action/tenant level.
@@ -44,7 +47,9 @@ Common protocol §4 applies.
 5. Review dependency and build-chain risk; distinguish known vulnerability from actual exploitability/context.
 6. Review privacy lifecycle: minimization, consent/legal basis if applicable, retention, deletion, export, access.
 7. Verify mitigations with tests/config evidence where possible; label unverified controls.
-8. Classify findings and define block/release conditions plus owner.
+8. Classify findings and define block/release conditions plus owner. Give every finding a CWE id where one applies.
+9. **Automated scans as evidence:** dependency vulnerabilities (the package manager's audit), secrets (a secret scanner over the change and, in system mode, the history), static analysis (a SAST tool with OWASP rules; required at L2 and above). Only critical and high findings block release; medium and low become backlog items. A false positive is recorded with its reason, never silenced by disabling the tool. A scanner that is not installed is reported as "not run", not as a pass.
+10. Report the checklist status per ASVS chapter: pass / fail / not applicable / not checked.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
@@ -57,7 +62,7 @@ Common protocol §6 applies.
 ## 12. Output Contract
 Common protocol §7 applies, plus:
 
-SECURITY-REVIEW.md with threat model, findings, evidence, severity, mitigations, residual risk.
+`SECURITY-REVIEW.md` with threat model, findings (severity, CWE, evidence, mitigation, owner), ASVS chapter status at the project's level, scan results (tool, version, date, critical/high counts), residual risk. Inside a change, the scan summary also goes to `tasks.md` → Evidence.
 
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:
@@ -73,7 +78,9 @@ FATAL for unresolved critical privacy/security/safety risk; explicit risk accept
 Common protocol §10 applies.
 
 ## 16. Dependencies
-Common protocol §11 applies.
+Common protocol §11 applies, plus:
+
+References: `references/asvs-checklist.md` (checks per ASVS chapter and level, with CWE ids), `references/privacy.md` (personal-data checklist).
 
 ## 17. Next-Skill Routing
 Common protocol §11 applies, plus:

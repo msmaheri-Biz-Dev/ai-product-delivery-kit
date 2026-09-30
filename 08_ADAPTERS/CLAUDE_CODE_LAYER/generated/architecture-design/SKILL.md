@@ -1,6 +1,6 @@
 ---
 name: architecture-design
-description: "AIPDK DESIGN skill. Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints. Use when: Before substantial implementation or material architectural change."
+description: "AIPDK DESIGN skill. Design system boundaries, responsibilities, interfaces, quality attributes, and key technical decisions from approved product constraints. Use when: **design mode:** before substantial implementation or a material architectural change."
 ---
 
 # architecture-design

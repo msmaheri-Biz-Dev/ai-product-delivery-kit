@@ -4,7 +4,7 @@ description: "AIPDK VERIFY skill. Design and execute risk-based verification tha
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: testing
 
@@ -16,7 +16,8 @@ AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` o
 Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria.
 
 ## 2. When to Use
-Before release and throughout implementation.
+- Before release and throughout implementation.
+- **coverage-map mode** (`system-review`): list capabilities, the tests that cover them, and risky paths without tests.
 
 ## 3. When NOT to Use
 Do not equate test count or coverage percentage with adequate risk coverage.
@@ -45,6 +46,8 @@ Common protocol §4 applies.
 6. Assess regression surface and run targeted plus necessary broader suites.
 7. Check NFRs with appropriate measurements rather than functional proxies.
 8. Summarize residual risk, skipped tests, flaky tests, and release recommendation.
+9. **Traceability:** name tests after the requirement they prove (`REQ-<CODE>-<NNN>: …`); run `aipdk trace` and either test every uncovered scenario or record it in `delivery/test-exemptions.md` with a reason.
+10. **Security scans** at the project's baseline level (see `security-review` step 9) run with the other checks; their summary goes to Evidence.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

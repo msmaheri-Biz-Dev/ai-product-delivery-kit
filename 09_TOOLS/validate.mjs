@@ -163,6 +163,19 @@ const tests = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(t.stdout ?? '');
 if (t.status !== 0 || !tests) E(`aipdk CLI tests failed:\n${(t.stdout ?? '') + (t.stderr ?? '')}`.slice(0, 3000));
 else pass.push(`spec/change contract, templates, workflow; aipdk CLI tests ${tests[1]} passed`);
 
+// 4b. v0.9.0: UI/UX design, system review, security and architecture depth.
+{
+  for (const f of ['04_TEMPLATES/DESIGN-DIRECTION.md', '04_TEMPLATES/DESIGN-SYSTEM.md', '04_TEMPLATES/ARCHITECTURE.md', '04_TEMPLATES/SYSTEM-REVIEW.md', '03_WORKFLOWS/system-review.md', '09_TOOLS/hooks/commit-msg']) if (!exists(f)) E(`missing ${f}`);
+  const ux = byName['ux-design'];
+  for (const r of ['design-brief.md', 'visual-minimal.md', 'design-direction.md', 'design-system.md', 'visual-review.md']) if (!ux?.references.includes(r)) E(`ux-design: missing references/${r}`);
+  for (const t of ['Design brief', 'direction mode', 'system mode', 'Change mode', 'Prototype before code', 'Visual review after code']) if (!ux?.body.includes(t)) E(`ux-design: missing "${t}"`);
+  if (!read('04_TEMPLATES/UX-SPEC.md').includes('## 0. Design brief')) E('UX-SPEC template has no design brief section');
+  if (!byName['deliver']?.body.includes('`system-review`')) E('deliver does not route to system-review');
+  for (const [n, t] of [['architecture-design', 'assess mode'], ['security-review', 'system mode'], ['code-review', 'codebase mode'], ['testing', 'coverage-map mode'], ['spec-baseline', 'recheck mode'], ['security-review', 'CWE'], ['architecture-design', 'Automated check']]) if (!byName[n]?.body.includes(t)) E(`${n}: missing "${t}"`);
+  if (!read('04_TEMPLATES/ADR.md').includes('Automated check')) E('ADR template has no Automated check section');
+  pass.push('v0.9.0: design brief, direction/system/change modes, visual review; system-review workflow; assess/system/codebase/coverage/recheck modes; ASVS and CWE; automated architecture checks');
+}
+
 // 5. Frozen v0.4.2 Claude adapter (tree hash over LF-normalized content, culture-sorted paths — as recorded in RELEASE-MANIFEST-v0.5.0.md).
 const frozen = path.join(KIT, '08_ADAPTERS', 'CLAUDE_CODE');
 const files = [];

@@ -8,7 +8,8 @@
 Design and execute risk-based verification that product behavior, integrations, NFRs, and regressions meet acceptance criteria.
 
 ## 2. When to Use
-Before release and throughout implementation.
+- Before release and throughout implementation.
+- **coverage-map mode** (`system-review`): list capabilities, the tests that cover them, and risky paths without tests.
 
 ## 3. When NOT to Use
 Do not equate test count or coverage percentage with adequate risk coverage.
@@ -37,6 +38,8 @@ Common protocol §4 applies.
 6. Assess regression surface and run targeted plus necessary broader suites.
 7. Check NFRs with appropriate measurements rather than functional proxies.
 8. Summarize residual risk, skipped tests, flaky tests, and release recommendation.
+9. **Traceability:** name tests after the requirement they prove (`REQ-<CODE>-<NNN>: …`); run `aipdk trace` and either test every uncovered scenario or record it in `delivery/test-exemptions.md` with a reason.
+10. **Security scans** at the project's baseline level (see `security-review` step 9) run with the other checks; their summary goes to Evidence.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

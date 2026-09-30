@@ -8,7 +8,8 @@
 Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior.
 
 ## 2. When to Use
-For code changes before merge/release.
+- **change mode:** code changes before merge or release.
+- **codebase mode** (`system-review`): sample the riskiest modules, chosen from the graph and change history; report hot spots, duplication, dead code and outdated dependencies with what was sampled, not line-by-line comments.
 
 ## 3. When NOT to Use
 Do not focus on stylistic preference when automated standards already decide it.
@@ -37,6 +38,7 @@ Common protocol §4 applies.
 6. Review maintainability: duplication, unnecessary abstraction, coupling, naming, ownership boundaries.
 7. Classify findings by severity: BLOCKER, MAJOR, MINOR, NIT. Explain impact and evidence.
 8. Re-review resolved blockers and verify fixes rather than trusting description.
+9. **UI changes:** no literal colors, sizes or radii outside the design tokens; components reused from the design system; the visual-review evidence exists (`ux-design` visual-review reference). A missing visual review is a MAJOR finding for a change that restyles screens.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

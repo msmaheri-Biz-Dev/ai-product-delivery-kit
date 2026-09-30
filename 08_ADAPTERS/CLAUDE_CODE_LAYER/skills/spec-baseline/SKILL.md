@@ -4,7 +4,7 @@ description: "AIPDK SPECIFY skill. Capture the *current, observed* behavior of o
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: spec-baseline
 
@@ -19,6 +19,7 @@ Capture the *current, observed* behavior of one capability of an existing system
 - A change will touch a capability that has no spec yet (brownfield adoption).
 - A refactor/migration must preserve behavior and needs an explicit baseline to check against.
 - An existing spec is known to be stale and the owner asks for it to be re-baselined.
+- **recheck mode:** detect drift between an existing spec and the current code, for example after work done outside the kit.
 
 ## 3. When NOT to Use
 - Do not baseline the whole system up front; baseline only capabilities a planned change touches.
@@ -60,6 +61,7 @@ Read-only repository access (search, read), test runner (read-only execution of 
 7. **Coverage check.** Every entry point from step 1 appears in ≥1 requirement; every requirement has ≥1 scenario; list untested FACT requirements under `## Coverage gaps` (they are candidates for characterization tests).
 8. **Validate** with `node <kit>/09_TOOLS/aipdk.mjs validate --specs`; fix every error.
 9. **Review with owner** (QUALITY gate): present the suspected defects and INFERRED items explicitly; the owner decides which become changes.
+10. **Recheck mode:** diff the capability's files since the spec's `Baseline:` commit (`git diff <commit>..HEAD -- <paths>`); re-harvest only what changed; report each difference as drift (behavior changed without an archived change) or as a missed archive; the owner decides whether the spec or the code is right; then update `Baseline:`.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

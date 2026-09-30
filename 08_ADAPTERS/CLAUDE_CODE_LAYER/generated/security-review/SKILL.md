@@ -1,6 +1,6 @@
 ---
 name: security-review
-description: "AIPDK VERIFY skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: For material releases, sensitive data, new trust boundaries, auth changes, external integrations."
+description: "AIPDK VERIFY skill. Identify and disposition security/privacy threats across data, identity, interfaces, dependencies, deployment, and operations. Use when: **change mode**, required when a change (fixed triggers, not judgment): touches authentication, sessions or permissions; reads, writes or shows personal data; adds a public page or API; adds or upgrades a dependency with network or file access; handles uploads or file paths; calls an external service; runs a migration on production data. Otherwise the security step of `code-review` plus the automated scans is enough."
 ---
 
 # security-review

@@ -1,6 +1,6 @@
 ---
 name: ux-design
-description: "AIPDK DEFINE skill. Turn approved requirements or stories into user flows, a screen/state inventory, interaction and content rules, and accessibility criteria that are concrete enough to implement and test — before code fixes the experience by accident. Use when: A feature or change adds or alters a user-facing flow, screen, form or message."
+description: "AIPDK DEFINE skill. Design how a product works **and how it looks**: user flows, screen states, interaction, content and accessibility, plus a modern, restrained visual design that follows the product's agreed design direction and design system, proven by an approved prototype before code and by screenshots after code. Use when: **direction mode:** a product with a user interface has no agreed visual direction (`DESIGN-DIRECTION.md`), or the owner dislikes how the product looks."
 ---
 
 # ux-design

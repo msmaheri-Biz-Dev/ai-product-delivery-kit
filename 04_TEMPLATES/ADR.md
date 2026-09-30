@@ -37,7 +37,15 @@
 ## 7. Revisit trigger
 <!-- Observable condition that should reopen this decision (load, cost, incident, new requirement). -->
 
-## 8. Gate Classification
+## 8. Automated check
+
+<!-- How this decision is protected from silent erosion: a test, dependency rule or config check, and where it runs.
+     If it cannot be automated, write "manual review only — <why>". -->
+
+| Rule | Check | Runs in CI? |
+|---|---|---|
+
+## 9. Gate Classification
 Complete when the ADR is approved, before implementation begins.
 
 ### Fatal Gates

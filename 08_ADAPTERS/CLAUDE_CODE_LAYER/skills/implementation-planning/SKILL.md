@@ -4,7 +4,7 @@ description: "AIPDK BUILD skill. Convert approved scope and architecture into an
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: implementation-planning
 
@@ -127,5 +127,7 @@ When the work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`), 
 - `tasks.md` — ordered, grouped checklist; every task cites the requirement IDs it satisfies or `(non-functional)`; include test tasks next to the behavior they verify, migration/backup tasks before the code that needs them, and a final verification group.
 - `context.md` — the implementer's context pack (template `04_TEMPLATES/change/context.md`): goal, requirements in scope, relevant code paths with why, contracts that must not break (including other apps/packages), decisions/constraints, exact check/test commands, open gates, known pitfalls. Paths and commands must be verified by reading the repository, not guessed.
 - Build the "Relevant code" list of `context.md` from common protocol §12 answers (graph queries or targeted search), listing only files the implementer must open, with line ranges where useful. `context.md` must stay within its token budget (common protocol §13); link specs and ADRs instead of pasting them.
+
+UI changes get a visual-review task (both widths, both themes, changed states) before verification; at security level L2 and above, a scan task. Keep a reusable screenshot script the way `testing` keeps a real-engine check.
 
 Exit: `aipdk validate <id>` passes and `STATUS.md` moves to `planned`.

@@ -4,7 +4,7 @@ description: "AIPDK INITIATE skill. Be the single entrypoint to the Kit: take a 
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: deliver
 
@@ -58,6 +58,7 @@ Common protocol §4 applies, plus:
    | Larger feature needing requirements/stories first | `feature-to-production` (each slice becomes a change) |
    | Defect | `bug-to-fix` |
    | Knowledge base / retrieval | `knowledge-base-to-rag` |
+   | Review, assess or audit an existing system | `system-review` |
 
    State the choice and why in one line.
 3. **Advance by stage** using this map (one stage per step; re-read `STATUS.md` after each):
@@ -65,7 +66,7 @@ Common protocol §4 applies, plus:
    | Stage | Next skill(s) | Exit condition |
    |---|---|---|
    | (none) | `change-proposal` step 1 (scaffold with `aipdk new`) → `spec-baseline` if a modified capability lacks a spec (logged in the new STATUS) → rest of `change-proposal` | change exists, validate passes |
-   | proposed | `change-proposal` (clarify step), then `ux-design` if the change alters a user-facing flow | no open BLOCKING clarification; UX spec approved when produced |
+   | proposed | `change-proposal` (clarify step), then `ux-design` if the change alters a user-facing flow or look (direction mode first when the product has no `DESIGN-DIRECTION.md`, unless the owner chooses the default standard) | no open BLOCKING clarification; UX spec approved when produced |
    | clarified | **human gate**: owner approves proposal + deltas; every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in the decision log |
    | approved | `implementation-planning` (tasks.md, plus context.md unless `Size: light`) | `aipdk advance <id> planned` succeeds |
    | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked |
@@ -80,6 +81,8 @@ Common protocol §4 applies, plus:
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
 
+- Start a fresh session for each new change and resume from the handoff and `STATUS.md`; do not carry one long conversation across changes (in the field, re-reading a long session was about 95% of all tokens).
+- Declare `Size: light` only when contract §11 holds; a change that spans several screens or modules is standard even when its risk is low.
 - Advance at most to the next human gate per turn unless the owner asked to run through (and never through a FATAL gate).
 - Project agent rules (CLAUDE.md/AGENTS.md) override Kit defaults for git, branches, deploy commands and confirmations; Kit gates still apply on top.
 - If a routed skill finds an upstream artifact invalid, move the change backward one stage, log why, and route accordingly.

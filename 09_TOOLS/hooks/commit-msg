@@ -1,0 +1,7 @@
+#!/bin/sh
+# AIPDK commit-msg hook (optional; install only with the owner's agreement).
+# Rejects a commit that neither names a change ("change: <id>") nor gives a no-change reason
+# ("no-change: typo|format|deps|docs"). Set AIPDK_ROOT to the app's delivery folder in a monorepo.
+# Install: cp <kit>/09_TOOLS/hooks/commit-msg .git/hooks/commit-msg && chmod +x .git/hooks/commit-msg
+KIT="${AIPDK_KIT:-.claude/aipdk}"
+exec node "$KIT/09_TOOLS/aipdk.mjs" check-commit --file "$1"

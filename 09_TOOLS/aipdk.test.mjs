@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -275,4 +275,67 @@ test('v0.8.1: advance checks the stage being entered and needs a reason to go ba
   assert.match(fs.readFileSync(sp, 'utf8'), /moved back: owner reopened scope/);
   const out = [];
   assert.equal(main(['validate', 'fix-z', '--for', 'approved', '--root', root], root, (l) => out.push(l)), 0);
+});
+
+test('v0.9.0: AIPDK_ROOT and a clear error for a wrong root', () => {
+  const root = setup();
+  assert.equal(findRoot(os.tmpdir(), undefined, { AIPDK_ROOT: root }), root);
+  assert.throws(() => findRoot(os.tmpdir(), path.join(root, 'changes', 'nope')), /not a delivery root/);
+});
+
+test('v0.9.0: archive moves first; a locked folder leaves everything unchanged', () => {
+  const root = setup();
+  newChange(root, 'add-sharing', { capabilities: ['trips'] });
+  const d = cdir(root, 'add-sharing');
+  fs.writeFileSync(path.join(d, 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: ok\n');
+  write(root, 'add-sharing', 'tasks.md', '- [x] 1.1 all (REQ-TRIP-004)\n\n## Evidence\n- ok\n');
+  write(root, 'add-sharing', 'context.md', '## Goal\nx\n');
+  setStage(root, 'add-sharing', 'shipped');
+  const specBefore = fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8');
+  const real = fs.renameSync;
+  fs.renameSync = () => { const e = new Error('locked'); e.code = 'EPERM'; throw e; };
+  try { assert.throws(() => archiveChange(root, 'add-sharing', { apply: true, date: '2026-10-01' }), /nothing was changed/); }
+  finally { fs.renameSync = real; }
+  assert.equal(fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8'), specBefore);
+  assert.match(fs.readFileSync(path.join(d, 'STATUS.md'), 'utf8'), /- Stage: shipped/);
+  archiveChange(root, 'add-sharing', { apply: true, date: '2026-10-01' });
+  assert.match(fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8'), /REQ-TRIP-004/);
+});
+
+test('v0.9.0: advance --next; warnings for a large light change and a missing security gate', () => {
+  const root = setup();
+  newChange(root, 'restyle-all', { capabilities: ['trips'], noSpecImpact: true, light: true, risk: 'low' });
+  write(root, 'restyle-all', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n- b\n- c\n- d\n- e\n\n## Impact\n- Spec impact: none — restyle only\n- Security / privacy: shows partner email on the list\n');
+  write(root, 'restyle-all', 'tasks.md', Array.from({ length: 9 }, (_, i) => `- [ ] 1.${i + 1} t (non-functional)`).join('\n') + '\n\n## Evidence\n');
+  const w = validateChange(root, 'restyle-all').warnings.join('\n');
+  assert.match(w, /Size: light but 9 tasks \/ 5 behavior changes/);
+  assert.match(w, /no security gate/);
+  advanceChange(root, 'restyle-all', 'clarified', { next: 'owner approves the prototype' });
+  assert.match(fs.readFileSync(path.join(cdir(root, 'restyle-all'), 'STATUS.md'), 'utf8'), /- Next: owner approves the prototype/);
+});
+
+test('v0.9.0: trace finds requirements without tests; exemptions count', () => {
+  const root = setup();
+  const app = path.dirname(root);
+  fs.mkdirSync(path.join(app, 'test'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'test', 'trips.test.mjs'), "test('REQ-TRIP-001: lists trips', () => {});\n// REQ-TRIP-002\n");
+  let t = traceRequirements(root);
+  assert.deepEqual(t.uncovered.map((r) => r.id), ['REQ-TRIP-003']);
+  fs.writeFileSync(path.join(root, 'test-exemptions.md'), '- REQ-TRIP-003: export is manual-only — owner, 2026-10-01\n');
+  t = traceRequirements(root);
+  assert.equal(t.uncovered.length, 0);
+  assert.equal(main(['trace', '--strict', '--root', root], root, () => {}), 0);
+});
+
+test('v0.9.0: check-commit requires a known change or an allowed no-change reason', () => {
+  const root = setup();
+  newChange(root, 'fix-y', { capabilities: ['trips'] });
+  assert.ok(checkCommitMessage(root, 'Trip: fix y\n\nchange: fix-y\n').ok);
+  assert.ok(checkCommitMessage(root, 'Docs: typo\n\nno-change: typo\n').ok);
+  assert.ok(checkCommitMessage(root, "Merge branch 'trip/dev'\n").ok);
+  assert.equal(checkCommitMessage(root, 'Trip: something\n').ok, false);
+  assert.match(checkCommitMessage(root, 'x\n\nchange: nope\n').reason, /neither active nor archived/);
+  assert.equal(main(['check-commit', '--message', 'x\n\nchange: fix-y', '--root', root], root, () => {}), 0);
 });

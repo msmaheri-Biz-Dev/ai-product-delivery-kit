@@ -42,3 +42,15 @@ A 22-query migration ran with no backward moves, every stage change through `aip
 
 ## Not measured
 Model token usage (not available inside the agent). Measure on the next change from the account's usage page.
+
+## Second app: whole-app UI redesign (fixed in v0.9.0)
+| # | Finding | Fix |
+|---|---|---|
+| P1 | A whole-app redesign was sized light | `aipdk validate` warns when a light change has more than 8 tasks or 4 changes |
+| P2 | `archive --apply` failed half-way on Windows when an editor held the folder | archive moves the folder first; a failed move changes nothing |
+| P3 | A wrong `--root` gave a confusing error | clear "not a delivery root" error; `AIPDK_ROOT` for monorepos |
+| P4 | `advance` left a stale Next line | `advance --next` |
+| P5 | The code graph included delivery files, docs and generated HTML | `project-bootstrap` excludes them |
+| P6 | The UX spec template was heavy for one screen family, and the owner judged the result by looking, not by reading | lite UX spec form; the prototype is the approval artifact; visual review with screenshots |
+| P7 | Agents' default visual style looked dated to the owner | design brief questions, design direction, modern-minimal default and anti-pattern list |
+| P8 | About 95% of tokens were cache re-reads in long sessions | `deliver` recommends a fresh session per change |

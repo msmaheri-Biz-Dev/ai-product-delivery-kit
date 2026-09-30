@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.8.2
+# AI Product Delivery Kit v0.9.0
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -39,7 +39,9 @@ Full list with purposes: `SKILL-MAP.md` (includes the v0.6.0 → v0.7.0 mapping 
 4. `release` decides, deploys per project rules, verifies and archives: deltas are merged into `delivery/specs/`, which always describes shipped behavior.
 5. At session end `deliver` writes the handoff.
 
-Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` runs discovery → requirements (PRD) → UX → architecture → backlog, and each story then runs as a change.
+Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` runs discovery → requirements (PRD) → UX → architecture → backlog, and each story then runs as a change; the first change is a walking skeleton. Want an assessment of an existing system? `system-review` runs architecture, security, code and test-coverage reviews and returns a prioritized list of changes.
+
+**UI work:** `ux-design` asks the owner a short design brief first, fixes a design direction and token-based design system once per product, prototypes each screen change before code, and reviews screenshots (phone and desktop, light and dark) after code. Default look: modern minimal (`references/visual-minimal.md`).
 
 ## Personas
 Each skill runs with one **primary** persona and, when triggered, **reviewer** personas. The persona sets the perspective; the skill sets the method. Definitions: `01_PERSONAS/`. This table is generated from the skills and checked by `validate.mjs`.
@@ -74,7 +76,10 @@ node <kit>/09_TOOLS/aipdk.mjs list                                   # active ch
 node <kit>/09_TOOLS/aipdk.mjs validate --all                         # contract + traceability checks
 node <kit>/09_TOOLS/aipdk.mjs advance add-2fa planned                # change stage only if its conditions hold
 node <kit>/09_TOOLS/aipdk.mjs archive add-2fa [--apply]              # merge deltas into specs
+node <kit>/09_TOOLS/aipdk.mjs trace --tests src                      # requirements with no test naming them
+node <kit>/09_TOOLS/aipdk.mjs check-commit --message "..."           # commit names its change (optional hook: 09_TOOLS/hooks/commit-msg)
 ```
+In a monorepo, set `AIPDK_ROOT` to the folder that holds `delivery/`.
 In an installed Claude Code project, `<kit>` is `.claude/aipdk`. Zero dependencies; Node.js 18+.
 
 ## Easy installation
@@ -115,6 +120,14 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.9.0 — UI/UX design, system review, security and architecture
+- **UI/UX:** `ux-design` has direction, system and change modes; a design brief (up to 7 questions to the owner before designing); a default modern-minimal visual standard with Persian/RTL rules and a list of AI-default looks to avoid; prototype before code; visual review with screenshots after code. New templates `DESIGN-DIRECTION.md`, `DESIGN-SYSTEM.md`; `UX-SPEC.md` has a lite form.
+- **System review:** workflow `system-review` and assess/system/codebase/coverage-map modes; `SYSTEM-REVIEW.md`.
+- **Spec evidence:** `aipdk trace`, `aipdk check-commit` and a commit-msg hook; `spec-baseline` recheck mode.
+- **Security:** ASVS level per project, per-chapter checklist with CWE ids, automated scans as evidence, privacy checklist.
+- **Architecture:** measurable quality scenarios, `ARCHITECTURE.md` (C4 in Mermaid), patterns, estimation, rules as automated checks.
+- **Tool fixes:** archive safe with locked folders, `AIPDK_ROOT`, `advance --next`, light-size warning, fresh session per change. See `RELEASE-MANIFEST-v0.9.0.md`.
 
 ## v0.8.2 — Second field change
 - FATAL gates: approving a mitigation (`planned`/`resolved`) no longer asks for a named risk acceptance; that is only for `accepted`.

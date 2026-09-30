@@ -4,7 +4,7 @@ description: "AIPDK SPECIFY skill. Turn a requested change into one on-disk work
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: change-proposal
 
@@ -55,7 +55,7 @@ Common protocol §4 applies, plus:
 4. **Impact scan.** From code search, fill Impact: capabilities, modules, data/migrations, APIs/contracts (including consumers in other apps/packages), security/privacy, rollback. Unknown impact is written as UNKNOWN, not omitted.
    Use common protocol §12: `graphify path "<changed module>" "<neighbour>"` and `graphify query "what calls <X>" --budget 1500` expose callers and consumers in other apps/packages before any file is opened.
 5. **Deltas.** For each capability, write `specs/<cap>/spec.md` in contract §4 syntax: ADDED for new rules (next free ID), MODIFIED as full replacement blocks, REMOVED with reason, RENAMED for title-only changes. Behavior-preserving work: `Spec impact: none — <reason>` and no delta.
-6. **Risk class & gates.** low / medium / high with one-line reason. Write `gates.md`: always the QUALITY approval gate; classify every other gate with the severity table in contract §7 (a write to regenerable production data without schema change, pinned by characterization tests, is QUALITY; schema changes, only-copy data, auth, personal data, licensing and irreversible actions are FATAL). High risk → create `design.md` (options, decision, migration, rollback).
+6. **Risk class & gates.** low / medium / high with one-line reason. Write `gates.md`: always the QUALITY approval gate; if the Impact matches a `security-review` §2 trigger, add a gate "security review done" (FATAL when personal data reaches a new audience, else QUALITY); classify every other gate with the severity table in contract §7 (a write to regenerable production data without schema change, pinned by characterization tests, is QUALITY; schema changes, only-copy data, auth, personal data, licensing and irreversible actions are FATAL). High risk → create `design.md` (options, decision, migration, rollback).
 7. **Collect ambiguities** you noticed into `clarifications.md` as `[open]` items.
 8. **Validate:** `aipdk validate <id>` must pass. Update `STATUS.md` (Risk, Owner, Branch, `Next`).
 

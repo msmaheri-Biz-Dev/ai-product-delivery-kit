@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "AIPDK BUILD skill. Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior. Use when: For code changes before merge/release."
+description: "AIPDK BUILD skill. Evaluate a change for correctness, security, maintainability, compatibility, test adequacy, and unintended behavior. Use when: **change mode:** code changes before merge or release."
 ---
 
 # code-review

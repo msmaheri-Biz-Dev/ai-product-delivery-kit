@@ -109,8 +109,16 @@ export const parseGates = (text) => parseItems(text, /^- \[(\w+)\] (G\d+) (FATAL
 export const parseClarifications = (text) => parseItems(text, /^- \[(\w+)\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):/).map((m) => ({ state: m[1], id: m[2], cls: m[3] }));
 
 // ---------- root discovery ----------
-export function findRoot(start, explicit) {
-  if (explicit) return path.resolve(explicit);
+const isDeliveryRoot = (d) => fs.existsSync(path.join(d, 'changes')) || fs.existsSync(path.join(d, 'specs'));
+
+/** Delivery root: --root, else $AIPDK_ROOT, else the nearest ./delivery upward from cwd. */
+export function findRoot(start, explicit, env = process.env) {
+  const given = explicit ?? (env.AIPDK_ROOT ? path.resolve(start, env.AIPDK_ROOT) : null);
+  if (given) {
+    const r = path.resolve(given);
+    if (!isDeliveryRoot(r)) throw new Error(`not a delivery root: ${r} (expected a folder containing changes/ or specs/, e.g. <app>/delivery)`);
+    return r;
+  }
   let dir = path.resolve(start);
   for (;;) {
     if (path.basename(dir) === 'delivery' && (fs.existsSync(path.join(dir, 'changes')) || fs.existsSync(path.join(dir, 'specs')))) return dir;
@@ -264,6 +272,14 @@ export function validateChange(root, id, { asStage } = {}) {
   const fix = 'link instead of copying, split the change, or move detail to a file read on demand';
   if (c.context != null && approxTokens(c.context) > budgets.contextTokens) W(`context.md ~${approxTokens(c.context)} tokens exceeds the budget of ${budgets.contextTokens} — ${fix}`);
   if (c.proposal != null && approxTokens(c.proposal) > budgets.proposalTokens) W(`proposal.md ~${approxTokens(c.proposal)} tokens exceeds the budget of ${budgets.proposalTokens} — ${fix}`);
+  // light changes must stay small (contract §11); a security-relevant change needs a security gate (security-review §2)
+  if (st.size === 'light') {
+    const nTasks = parseTasks(c.tasks).length;
+    const bullets = (/^## What changes[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(prop)?.[1] ?? '').split('\n').filter((l) => /^\s*- \S/.test(l)).length;
+    if (nTasks > 8 || bullets > 4) W(`Size: light but ${nTasks} tasks / ${bullets} behavior changes — contract §11 allows light only for one module or file set; consider Size: standard`);
+  }
+  const sec = /^- Security \/ privacy:\s*(.*)$/m.exec(prop)?.[1]?.trim() ?? '';
+  if (sec && !/^(none|n\/a|no\b|-)/i.test(sec) && c.gates != null && !/security/i.test(stripComments(c.gates))) W('proposal names a security/privacy impact but gates.md has no security gate (security-review §2)');
   const logLines = statusLogLines(c.status);
   if (logLines > budgets.statusLogLines) W(`STATUS.md log has ${logLines} lines (budget ${budgets.statusLogLines}) — move older lines to STATUS-HISTORY.md`);
   return { errors, warnings, change: c, status: st };
@@ -274,7 +290,7 @@ export function validateChange(root, id, { asStage } = {}) {
  * Move a change to `stage` only if the change satisfies that stage's conditions.
  * Forward moves are free; a backward move needs a reason (contract §5); `abandoned` goes through archive --abandon.
  */
-export function advanceChange(root, id, stage, { reason, date = today() } = {}) {
+export function advanceChange(root, id, stage, { reason, next, date = today() } = {}) {
   if (!STAGES.includes(stage) || ['archived', 'abandoned'].includes(stage)) throw new Error(`advance to "${stage}" is not allowed; use one of ${STAGES.slice(0, 7).join('|')} (archive handles archived/abandoned)`);
   const sp = path.join(root, 'changes', id, 'STATUS.md');
   if (!fs.existsSync(sp)) throw new Error(`no active change "${id}"`);
@@ -287,9 +303,57 @@ export function advanceChange(root, id, stage, { reason, date = today() } = {}) 
   if (v.errors.length) throw new Error(`cannot enter "${stage}":\n  ${v.errors.join('\n  ')}`);
   const eol = eolOf(s);
   s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`);
+  if (next) s = s.replace(/^- Next:.*$/m, `- Next: ${next}`);
   s = s.replace(/\s*$/, '') + `${eol}- ${date} ${stage} — ${back ? `moved back: ${reason}` : reason ? reason : `from ${from}`} (aipdk advance)${eol}`;
   fs.writeFileSync(sp, s);
   return { from, to: stage, warnings: v.warnings };
+}
+
+// ---------- traceability (SPEC-CHANGE-CONTRACT §13) ----------
+const TEST_FILE = /(\.|_|-)(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py)$|^test_.*\.py$/;
+function walkFiles(dir, out = [], depth = 0) {
+  if (depth > 12 || !fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (['node_modules', '.git', 'dist', 'build', '.wrangler', 'graphify-out', 'delivery', 'coverage'].includes(e.name)) continue;
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walkFiles(p, out, depth + 1);
+    else if (TEST_FILE.test(e.name) || /(^|[\\/])(tests?|__tests__)[\\/]/.test(path.relative(dir, p))) out.push(p);
+  }
+  return out;
+}
+
+/** Which requirement ids (base specs + active deltas) have no test that names them, and are not exempted. */
+export function traceRequirements(root, { testsDir } = {}) {
+  const specs = loadBaseSpecs(root);
+  const reqs = new Map();
+  for (const [cap, s] of Object.entries(specs)) for (const r of s.reqs) reqs.set(r.id, { cap, title: r.title });
+  for (const id of activeChanges(root)) for (const [cap, d] of Object.entries(loadChange(root, id).deltas)) {
+    for (const r of [...d.ADDED, ...d.MODIFIED]) reqs.set(r.id, { cap, title: r.title, change: id });
+    for (const r of d.REMOVED) reqs.delete(r.id);
+  }
+  const files = walkFiles(path.resolve(testsDir ?? path.dirname(root)));
+  const covered = new Map();
+  for (const f of files) for (const m of fs.readFileSync(f, 'utf8').matchAll(/REQ-[A-Z0-9]+-\d{3,}/g)) {
+    if (!covered.has(m[0])) covered.set(m[0], new Set());
+    covered.get(m[0]).add(path.relative(path.dirname(root), f));
+  }
+  const exempt = new Set((read(path.join(root, 'test-exemptions.md')) ?? '').match(/REQ-[A-Z0-9]+-\d{3,}/g) ?? []);
+  const rows = [...reqs].map(([id, r]) => ({ id, ...r, tests: [...(covered.get(id) ?? [])], exempt: exempt.has(id) }));
+  return { rows, uncovered: rows.filter((r) => !r.tests.length && !r.exempt), testFiles: files.length };
+}
+
+// ---------- commit check (SPEC-CHANGE-CONTRACT §13) ----------
+/** A commit that changes code must name an active or archived change, or say why it needs none. */
+export function checkCommitMessage(root, message) {
+  const text = message.replace(/^#.*$/gm, '');
+  const none = /^no-change:\s*(typo|format|deps|docs|merge|revert)\b/im.exec(text);
+  if (none) return { ok: true, reason: `no-change: ${none[1]}` };
+  if (/^Merge (branch|remote-tracking branch|pull request)/m.test(text)) return { ok: true, reason: 'merge commit' };
+  const m = /^change:\s*([a-z0-9]+(?:-[a-z0-9]+)*)\s*$/im.exec(text);
+  if (!m) return { ok: false, reason: 'add a line "change: <change-id>", or "no-change: typo|format|deps|docs" for work that needs no change' };
+  const id = m[1];
+  const known = activeChanges(root).includes(id) || listDirs(path.join(root, 'changes', 'archive')).some((d) => d.endsWith(`-${id}`));
+  return known ? { ok: true, reason: `change: ${id}` } : { ok: false, reason: `change "${id}" is neither active nor archived in ${root}` };
 }
 
 // ---------- archive (merge deltas) ----------
@@ -342,15 +406,19 @@ export function archiveChange(root, id, { apply = false, abandon = false, date =
   plan.push(`MOVE changes/${id} → changes/archive/${date}-${id}`);
   if (apply) {
     if (fs.existsSync(dest)) throw new Error(`archive destination exists: ${dest}`);
+    // Move first: if the folder is locked (e.g. by an editor on Windows), nothing has changed yet and the
+    // command can simply be re-run. Specs and STATUS are written only after the move succeeded.
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    try { fs.renameSync(dir, dest); } catch (e) {
+      throw new Error(`could not move changes/${id} (${e.code ?? e.message}); nothing was changed. Close programs using the folder and run archive again.`);
+    }
     for (const [p, t] of writes) { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); }
-    const sp = path.join(dir, 'STATUS.md');
+    const sp = path.join(dest, 'STATUS.md');
     let s = fs.readFileSync(sp, 'utf8');
     const eol = eolOf(s), stage = abandon ? 'abandoned' : 'archived';
     s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`).replace(/^- Next:.*$/m, '- Next: none');
     s = s.replace(/\s*$/, '') + `${eol}- ${date} ${stage} — ${abandon ? 'abandoned' : 'deltas merged into specs'} (aipdk archive)${eol}`;
     fs.writeFileSync(sp, s);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.renameSync(dir, dest);
   }
   return { plan, applied: apply, dest };
 }
@@ -419,7 +487,7 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -433,9 +501,14 @@ Usage: node aipdk.mjs <command> [options]
                                     --no-spec-impact: behavior-preserving, no delta files;
                                     --light: small low-risk change, context.md optional (contract §11)
   plan <id>                         add tasks.md (and context.md unless light) templates to a change
-  advance <id> <stage> [--reason "…"]
+  advance <id> <stage> [--reason "…"] [--next "…"]
                                     move STATUS to <stage> only if that stage's conditions hold;
-                                    a backward move needs --reason
+                                    a backward move needs --reason; --next sets STATUS Next
+  trace [--tests <dir>] [--strict] [--json]
+                                    requirements with no test naming them (tests default: the app folder);
+                                    exemptions: <delivery-root>/test-exemptions.md
+  check-commit (--file <msgfile> | --message "…")
+                                    commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
   show <id>                         print a change's status, gates and tasks
   validate [<id>] [--all] [--specs] [--strict] [--json] [--for <stage>]
@@ -443,7 +516,7 @@ Usage: node aipdk.mjs <command> [options]
                                     --for checks a change against the stage it is about to enter
   archive <id> [--apply] [--abandon]
                                     merge deltas into specs and move to archive (dry run without --apply)
-Options: --root <delivery-dir>  (default: nearest ./delivery upward from cwd)`;
+Options: --root <delivery-dir>  (default: $AIPDK_ROOT, else nearest ./delivery upward from cwd)`;
 
 export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = console.log) {
   const a = parseArgs(argv);
@@ -463,7 +536,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     case 'advance': {
       const [, id, stage] = a._;
       if (!id || !stage) { out('usage: advance <id> <stage> [--reason "…"]'); return 2; }
-      const r = advanceChange(root, id, stage, { reason: typeof a.reason === 'string' ? a.reason : undefined, date: a.date });
+      const r = advanceChange(root, id, stage, { reason: typeof a.reason === 'string' ? a.reason : undefined, next: typeof a.next === 'string' ? a.next : undefined, date: a.date });
       r.warnings.forEach((w) => out(`WARN  ${w}`));
       out(`${id}: ${r.from} → ${r.to}`); return 0;
     }
@@ -507,6 +580,19 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
         out(res.errors.length ? `FAIL: ${res.errors.length} error(s), ${res.warnings.length} warning(s)` : `PASS (${res.warnings.length} warning(s))`);
       }
       return res.errors.length ? 1 : 0;
+    }
+    case 'trace': {
+      const t = traceRequirements(root, { testsDir: typeof a.tests === 'string' ? path.resolve(cwd, a.tests) : undefined });
+      if (a.json) { out(JSON.stringify(t, null, 2)); return t.uncovered.length && a.strict ? 1 : 0; }
+      out(`${t.rows.length} requirements, ${t.testFiles} test files scanned, ${t.rows.length - t.uncovered.length} covered or exempt`);
+      t.uncovered.forEach((r) => out(`NO TEST  ${r.id}  ${r.cap}: ${r.title}${r.change ? ` (change ${r.change})` : ''}`));
+      return t.uncovered.length && a.strict ? 1 : 0;
+    }
+    case 'check-commit': {
+      const msg = typeof a.file === 'string' ? fs.readFileSync(path.resolve(cwd, a.file), 'utf8') : typeof a.message === 'string' ? a.message : null;
+      if (msg == null) { out('usage: check-commit --file <msgfile> | --message "…"'); return 2; }
+      const r = checkCommitMessage(root, msg);
+      out(`${r.ok ? 'OK' : 'REJECTED'}: ${r.reason}`); return r.ok ? 0 : 1;
     }
     case 'archive': {
       const r = archiveChange(root, a._[1], { apply: !!a.apply, abandon: !!a.abandon, date: a.date });

@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAYER = path.join(KIT, '08_ADAPTERS', 'CLAUDE_CODE_LAYER');
 export const RUNTIME_DIRS = ['00_CORE', '01_PERSONAS', '03_WORKFLOWS', '04_TEMPLATES', '05_RULES'];
-export const RUNTIME_TOOLS = ['09_TOOLS/aipdk.mjs'];
+export const RUNTIME_TOOLS = ['09_TOOLS/aipdk.mjs', '09_TOOLS/hooks/commit-msg'];
 
 export const lf = (s) => s.replace(/\r\n/g, '\n');
 export const version = () => fs.readFileSync(path.join(KIT, 'VERSION'), 'utf8').trim();

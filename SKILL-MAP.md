@@ -1,6 +1,6 @@
-# Skill Map — v0.8.1
+# Skill Map — v0.9.0
 
-25 skills grouped by the product lifecycle. Start with `$deliver` (Codex) or `/deliver` (Claude Code); it routes to the others. Code-changing work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`); RAG skills exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`.
+25 skills grouped by the product lifecycle. Start with `$deliver` (Codex) or `/deliver` (Claude Code); it routes to the others. Code-changing work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`); RAG skills exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`. To assess an existing system, use the `system-review` workflow.
 
 | Family | Skill | Primary purpose |
 |---|---|---|
@@ -8,7 +8,7 @@
 | INITIATE | `$project-bootstrap` | Adopt the Kit into a new or existing project: map existing files to Kit roles, create delivery roots. |
 | DEFINE | `$discovery` | Establish with evidence whether a problem is worth solving and frame it (frame or full mode). |
 | DEFINE | `$requirements` | Verifiable requirements; for products, a PRD with success metrics (list or prd mode). |
-| DEFINE | `$ux-design` | Flows, screen states, interaction, content and accessibility before implementation. |
+| DEFINE | `$ux-design` | Design brief, design direction and design system, then flows, states, prototype and visual review for every UI change. |
 | DEFINE | `$backlog` | Slice requirements into testable stories and order them into a release cut. |
 | DESIGN | `$architecture-design` | Solution architecture, trade-offs and ADRs. |
 | DESIGN | `$api-design` | Stable API/event contracts with errors, auth and compatibility classes. |

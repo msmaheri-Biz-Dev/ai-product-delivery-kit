@@ -1,4 +1,4 @@
-# Skill Maturity Coverage — v0.8.2
+# Skill Maturity Coverage — v0.9.0
 
 25 skills (unchanged from v0.7.0; v0.8.0 moved shared rules to `05_RULES/COMMON-PROTOCOL.md` without changing any method). Consolidation preserved every audited method verbatim in `references/`; the audit level of a consolidated skill is the lowest of the skills it absorbed.
 
@@ -12,11 +12,11 @@
 - INITIATE: `project-bootstrap` (v0.6.0)
 - RAG: `rag-architecture` (v0.4.1), `rag-ingestion`, `rag-indexing`, `rag-retrieval`, `rag-generation`, `rag-evaluation` (stages v0.5.0)
 
-## Field-tested on one project (v0.8.1) — 3/25
-`deliver`, `change-proposal`, `spec-baseline`: exercised end to end on an existing production codebase (see `07_MEMORY-KNOWLEDGE/FIELD-TEST-01-lessons.md`); 15 findings fixed in v0.8.1; a second change on the same project confirmed the fixes and added 2 findings, fixed in v0.8.2.
+## Field-tested — 4/25
+`deliver`, `change-proposal`, `spec-baseline` (field test 01, two changes), `ux-design` change mode (one whole-app redesign on a second app).
 
-## Pending field audit — 1/25
-`ux-design`. Not exercised yet (no user-interface change in field test 01).
+## New in v0.9.0, not yet field-tested
+Modes and references: `ux-design` direction and system modes and the design brief; `system-review` workflow with `architecture-design` assess, `security-review` system, `code-review` codebase, `testing` coverage-map; `spec-baseline` recheck; `aipdk trace` and `check-commit`.
 
 ## Promotion rule
 Promotion requires domain audit against `05_RULES/skill-authoring-standard.md`, contract-complete artifacts, explicit gates, and truthful evidence. Structural coverage is not production validation. Field-tested means exercised once on a real project with its findings fixed; it is not a measured-outcome validation.

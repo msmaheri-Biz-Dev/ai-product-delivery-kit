@@ -99,7 +99,8 @@ Stage transitions are forward-only except `→ abandoned`, or a documented backw
 - [open|planned|resolved|accepted] G2 QUALITY: <trade-off> — <decision>
 ```
 - `open`: no agreed handling yet. `planned`: the owner agreed how it will be resolved (e.g. "regression test proves 404 before deploy"); it must become `resolved` before `shipped`. `resolved`: evidence exists. `accepted`: risk knowingly taken.
-- `accepted` on a FATAL gate requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in the project's decision log (§12).
+- `planned` and `resolved` on a FATAL gate need the owner's explicit approval of the handling, recorded in one line; they do **not** need a named risk acceptance.
+- `accepted` on a FATAL gate (going ahead without full mitigation) requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in the project's decision log (§12).
 
 ### Gate severity
 

@@ -116,4 +116,5 @@ GO only if all Critical scenarios pass, no Fatal defect remains, mandatory High 
 Payment retry change: include duplicate request/idempotency, timeout after provider accepted payment, retry after ambiguous response, concurrent retry, and audit consistency—not only a successful payment.
 
 ## 20. Change-Unit Addendum (v0.6.0)
+When automated tests run against a stand-in (a mocked driver or in-memory database), check the critical queries once on the real engine locally, never against production. Keep that check as a reusable project script and name it in `context.md`, so later changes run it instead of rebuilding it.
 Inside a change folder: derive the coverage matrix from the delta scenarios (each `WHEN/THEN` scenario → at least one automated test or a recorded reason why not). For `Spec impact: none` refactors, the base spec's scenarios are the regression suite. Record results in `tasks.md` → `## Evidence`; move `STATUS.md` to `verifying` → (after release) `shipped` only when the evidence exists.

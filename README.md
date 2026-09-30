@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.8.1
+# AI Product Delivery Kit v0.8.2
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -115,6 +115,10 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.8.2 — Second field change
+- FATAL gates: approving a mitigation (`planned`/`resolved`) no longer asks for a named risk acceptance; that is only for `accepted`.
+- `testing`: keep a reusable real-engine check when tests use a stand-in database.
 
 ## v0.8.1 — Field-test fixes
 - Fifteen findings from the first real-project field test fixed (`07_MEMORY-KNOWLEDGE/FIELD-TEST-01-lessons.md`): gate severity table, light changes and a light decision log to cut ceremony; `aipdk advance` for safe stage changes; `--no-spec-impact`, `--risk`, `--light`; release guidance for signed-in checks and restore points; background-process and owner-language rules.

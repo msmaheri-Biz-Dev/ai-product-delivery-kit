@@ -1,4 +1,4 @@
-# Common Protocol — v0.8.1
+# Common Protocol — v0.8.2
 
 Every skill applies this protocol. Read it **once per session, before the first skill runs**; skills then state only what is specific to them. A skill section that says "Common protocol §N applies" inherits the section below in full; text that follows it in the skill adds to it and never weakens it.
 
@@ -52,7 +52,7 @@ Before completion, verify:
 - [ ] Next action is unambiguous.
 
 ## §9 Gates
-**FATAL protocol:** stop; state the specific risk; require explicit second confirmation naming the accepted risk; record reason and decision-maker in `DECISIONS.md` before proceeding.
+**FATAL protocol:** stop; state the specific risk; then either get explicit approval of a concrete mitigation (gate `planned`/`resolved`, one decision line) or, only if the owner chooses to proceed without full mitigation, an explicit second confirmation naming the accepted risk (gate `accepted`; record reason and decision-maker). Do not ask for a named risk acceptance when the owner is approving a mitigation.
 **QUALITY protocol:** state the trade-off; accept simple approval/revision/rejection; record one decision line.
 
 Decision lines and FATAL acceptances go to the project's light decision log (`SPEC-CHANGE-CONTRACT.md` §12); gate severity follows its §7 table. A gate's severity cannot be downgraded without updating the owning ADR first. Silence or a generic "ok" never satisfies a FATAL gate.

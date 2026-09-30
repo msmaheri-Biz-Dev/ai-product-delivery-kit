@@ -4,7 +4,7 @@ description: "AIPDK VERIFY skill. Design and execute risk-based verification tha
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: testing
 
@@ -124,4 +124,5 @@ GO only if all Critical scenarios pass, no Fatal defect remains, mandatory High 
 Payment retry change: include duplicate request/idempotency, timeout after provider accepted payment, retry after ambiguous response, concurrent retry, and audit consistency—not only a successful payment.
 
 ## 20. Change-Unit Addendum (v0.6.0)
+When automated tests run against a stand-in (a mocked driver or in-memory database), check the critical queries once on the real engine locally, never against production. Keep that check as a reusable project script and name it in `context.md`, so later changes run it instead of rebuilding it.
 Inside a change folder: derive the coverage matrix from the delta scenarios (each `WHEN/THEN` scenario → at least one automated test or a recorded reason why not). For `Spec impact: none` refactors, the base spec's scenarios are the regression suite. Record results in `tasks.md` → `## Evidence`; move `STATUS.md` to `verifying` → (after release) `shipped` only when the evidence exists.

@@ -32,5 +32,13 @@ Ceremony relative to size (17 tasks, full release notes) for a three-query refac
 | 14 | A forgotten dev server locked a folder | COMMON-PROTOCOL §14 background processes; `deliver` handoff |
 | 15 | Owner-facing replies in the wrong language | COMMON-PROTOCOL §7 and `deliver` §9.6 |
 
+## Second change (v0.8.1)
+A 22-query migration ran with no backward moves, every stage change through `aipdk advance`, no empty delta (`--no-spec-impact`), grep before the graph, and no markdownlint warnings; about 90 active minutes to `verifying` against about 115 for the 3-query first change. The severity table kept the gate FATAL, correctly (only-copy user data).
+
+| # | Finding | Fix (v0.8.2) |
+|---|---|---|
+| 16 | The FATAL protocol did not separate agreed handling from risk acceptance, so the owner was asked to accept a risk by name while only approving a mitigation | ORCHESTRATOR step 9, COMMON §9, contract §7, `deliver` §9.4 |
+| 17 | A one-off real-engine database check was rebuilt per change | `testing` §20: reusable project script named in `context.md` |
+
 ## Not measured
 Model token usage (not available inside the agent). Measure on the next change from the account's usage page.

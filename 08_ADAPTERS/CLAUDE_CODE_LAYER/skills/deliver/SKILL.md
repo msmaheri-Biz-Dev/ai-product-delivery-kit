@@ -4,7 +4,7 @@ description: "AIPDK INITIATE skill. Be the single entrypoint to the Kit: take a 
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.8.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.8.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: deliver
 
@@ -72,7 +72,7 @@ Common protocol §4 applies, plus:
    | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | evidence recorded |
    | verified | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
 
-4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly. Never infer approval from silence or a generic "ok" on a FATAL gate.
+4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly: ask for approval of the handling, and ask for a named risk acceptance only when the owner proceeds without full mitigation. Never infer approval from silence or a generic "ok" on a FATAL gate.
 5. **Persist after every step:** change the stage only with `aipdk advance <id> <stage>` (it refuses when the stage being entered is not satisfied); update `Next` and add a `Log` line. Never chain a stage change after a validate that only warned.
 6. **Report** to the owner in 2–4 lines, always in the language the owner writes in: stage reached, what's waiting on them (if anything), next step.
 7. **Session end — handoff:** stop background processes you started, or list them (common protocol §14); derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.

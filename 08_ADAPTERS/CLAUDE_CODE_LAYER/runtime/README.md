@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.9.0
+# AI Product Delivery Kit v0.9.1
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -76,7 +76,7 @@ node <kit>/09_TOOLS/aipdk.mjs list                                   # active ch
 node <kit>/09_TOOLS/aipdk.mjs validate --all                         # contract + traceability checks
 node <kit>/09_TOOLS/aipdk.mjs advance add-2fa planned                # change stage only if its conditions hold
 node <kit>/09_TOOLS/aipdk.mjs archive add-2fa [--apply]              # merge deltas into specs
-node <kit>/09_TOOLS/aipdk.mjs trace --tests src                      # requirements with no test naming them
+node <kit>/09_TOOLS/aipdk.mjs trace --change add-2fa                 # requirements of the change with no test naming them
 node <kit>/09_TOOLS/aipdk.mjs check-commit --message "..."           # commit names its change (optional hook: 09_TOOLS/hooks/commit-msg)
 ```
 In a monorepo, set `AIPDK_ROOT` to the folder that holds `delivery/`.
@@ -120,6 +120,11 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.9.1 — Field fixes after the first v0.9.0 change
+- `aipdk trace --change <id>` checks only the capabilities a change touches; `testing` tags the tests a change adds or touches with requirement ids.
+- The owner-language rule holds to the final ship report.
+- `--root <app>` accepts the app folder and finds `delivery/` inside.
 
 ## v0.9.0 — UI/UX design, system review, security and architecture
 - **UI/UX:** `ux-design` has direction, system and change modes; a design brief (up to 7 questions to the owner before designing); a default modern-minimal visual standard with Persian/RTL rules and a list of AI-default looks to avoid; prototype before code; visual review with screenshots after code. New templates `DESIGN-DIRECTION.md`, `DESIGN-SYSTEM.md`; `UX-SPEC.md` has a lite form.

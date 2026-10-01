@@ -49,7 +49,7 @@ Git, the project's deploy command, HTTP checks, `node <kit>/09_TOOLS/aipdk.mjs a
 7. **Archive each change:** when comparing files (for example a folder brought under version control), normalise line endings for text files and compare binaries byte by byte.
     reconcile deltas with what shipped, `aipdk archive <id>` dry run, then `--apply`, then `aipdk validate --specs`. (details: `references/change-archive.md`)
    If the project keeps a knowledge graph, refresh it after archiving: `graphify <path> --update` (incremental; code needs no LLM).
-8. **Report** to the owner in their language, 2–4 lines: what shipped, where to check, anything they must do.
+8. **Report** to the owner in their language, 2–4 lines: what shipped, where to check, anything they must do. Check the language before sending: after a long session of English artifacts and tool output, the final report is where agents slip back into English.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

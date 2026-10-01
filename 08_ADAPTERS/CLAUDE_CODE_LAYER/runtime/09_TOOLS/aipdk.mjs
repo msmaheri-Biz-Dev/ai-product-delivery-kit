@@ -115,8 +115,9 @@ const isDeliveryRoot = (d) => fs.existsSync(path.join(d, 'changes')) || fs.exist
 export function findRoot(start, explicit, env = process.env) {
   const given = explicit ?? (env.AIPDK_ROOT ? path.resolve(start, env.AIPDK_ROOT) : null);
   if (given) {
-    const r = path.resolve(given);
-    if (!isDeliveryRoot(r)) throw new Error(`not a delivery root: ${r} (expected a folder containing changes/ or specs/, e.g. <app>/delivery)`);
+    let r = path.resolve(given);
+    if (!isDeliveryRoot(r) && isDeliveryRoot(path.join(r, 'delivery'))) r = path.join(r, 'delivery');
+    if (!isDeliveryRoot(r)) throw new Error(`not a delivery root: ${r} (expected a folder containing changes/ or specs/, or an app folder with delivery/ inside)`);
     return r;
   }
   let dir = path.resolve(start);
@@ -323,7 +324,7 @@ function walkFiles(dir, out = [], depth = 0) {
 }
 
 /** Which requirement ids (base specs + active deltas) have no test that names them, and are not exempted. */
-export function traceRequirements(root, { testsDir } = {}) {
+export function traceRequirements(root, { testsDir, change } = {}) {
   const specs = loadBaseSpecs(root);
   const reqs = new Map();
   for (const [cap, s] of Object.entries(specs)) for (const r of s.reqs) reqs.set(r.id, { cap, title: r.title });
@@ -338,7 +339,14 @@ export function traceRequirements(root, { testsDir } = {}) {
     covered.get(m[0]).add(path.relative(path.dirname(root), f));
   }
   const exempt = new Set((read(path.join(root, 'test-exemptions.md')) ?? '').match(/REQ-[A-Z0-9]+-\d{3,}/g) ?? []);
-  const rows = [...reqs].map(([id, r]) => ({ id, ...r, tests: [...(covered.get(id) ?? [])], exempt: exempt.has(id) }));
+  let scope = null;
+  if (change) {
+    const c = loadChange(root, change);
+    if (c.status == null) throw new Error(`no such change: ${change}`);
+    const caps = /^- Capabilities:\s*(.+)$/m.exec(c.proposal ?? '')?.[1] ?? '';
+    scope = new Set([...Object.keys(c.deltas), ...caps.replace(/`/g, '').split(/[,\s]+/).filter(Boolean)]);
+  }
+  const rows = [...reqs].filter(([, r]) => !scope || scope.has(r.cap)).map(([id, r]) => ({ id, ...r, tests: [...(covered.get(id) ?? [])], exempt: exempt.has(id) }));
   return { rows, uncovered: rows.filter((r) => !r.tests.length && !r.exempt), testFiles: files.length };
 }
 
@@ -487,7 +495,7 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -504,8 +512,9 @@ Usage: node aipdk.mjs <command> [options]
   advance <id> <stage> [--reason "…"] [--next "…"]
                                     move STATUS to <stage> only if that stage's conditions hold;
                                     a backward move needs --reason; --next sets STATUS Next
-  trace [--tests <dir>] [--strict] [--json]
+  trace [--change <id>] [--tests <dir>] [--strict] [--json]
                                     requirements with no test naming them (tests default: the app folder);
+                                    --change: only the capabilities that change touches;
                                     exemptions: <delivery-root>/test-exemptions.md
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
@@ -582,7 +591,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       return res.errors.length ? 1 : 0;
     }
     case 'trace': {
-      const t = traceRequirements(root, { testsDir: typeof a.tests === 'string' ? path.resolve(cwd, a.tests) : undefined });
+      const t = traceRequirements(root, { testsDir: typeof a.tests === 'string' ? path.resolve(cwd, a.tests) : undefined, change: typeof a.change === 'string' ? a.change : undefined });
       if (a.json) { out(JSON.stringify(t, null, 2)); return t.uncovered.length && a.strict ? 1 : 0; }
       out(`${t.rows.length} requirements, ${t.testFiles} test files scanned, ${t.rows.length - t.uncovered.length} covered or exempt`);
       t.uncovered.forEach((r) => out(`NO TEST  ${r.id}  ${r.cap}: ${r.title}${r.change ? ` (change ${r.change})` : ''}`));

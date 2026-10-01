@@ -339,3 +339,18 @@ test('v0.9.0: check-commit requires a known change or an allowed no-change reaso
   assert.match(checkCommitMessage(root, 'x\n\nchange: nope\n').reason, /neither active nor archived/);
   assert.equal(main(['check-commit', '--message', 'x\n\nchange: fix-y', '--root', root], root, () => {}), 0);
 });
+
+test('v0.9.1: an app folder is accepted as root; trace --change limits to its capabilities', () => {
+  const root = setup();
+  const app = path.dirname(root);
+  assert.equal(path.basename(root), 'delivery');
+  assert.equal(findRoot(os.tmpdir(), app), root);
+  fs.mkdirSync(path.join(root, 'specs', 'other'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'specs', 'other', 'spec.md'), BASE.replace('# Trips', '# Other').replace('Code: TRIP', 'Code: OTH').replace(/REQ-TRIP-/g, 'REQ-OTH-'));
+  newChange(root, 'touch-trips', { capabilities: ['trips'], noSpecImpact: true });
+  const all = traceRequirements(root);
+  const scoped = traceRequirements(root, { change: 'touch-trips' });
+  assert.ok(all.rows.some((r) => r.cap === 'other'));
+  assert.ok(scoped.rows.length > 0 && scoped.rows.every((r) => r.cap === 'trips'));
+  assert.throws(() => traceRequirements(root, { change: 'nope' }), /no such change/);
+});

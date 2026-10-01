@@ -38,7 +38,7 @@ Common protocol §4 applies.
 6. Assess regression surface and run targeted plus necessary broader suites.
 7. Check NFRs with appropriate measurements rather than functional proxies.
 8. Summarize residual risk, skipped tests, flaky tests, and release recommendation.
-9. **Traceability:** name tests after the requirement they prove (`REQ-<CODE>-<NNN>: …`); run `aipdk trace` and either test every uncovered scenario or record it in `delivery/test-exemptions.md` with a reason.
+9. **Traceability:** name tests after the requirement they prove (`REQ-<CODE>-<NNN>: …`); in an existing codebase, add the ids to every test this change adds or touches (title or a comment beside it), without renaming unrelated tests. Run `aipdk trace --change <id>` and either test every uncovered scenario of the change's capabilities or record it in `delivery/test-exemptions.md` with a reason. A coverage map written only as prose in `tasks.md` does not count.
 10. **Security scans** at the project's baseline level (see `security-review` step 9) run with the other checks; their summary goes to Evidence.
 
 ## 10. Decision Rules

@@ -37,7 +37,7 @@ Use only tools required to obtain authoritative evidence or perform the declared
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
 
 ## §7 Output fields
-Everything addressed to the owner (questions, reports, handoffs) is written in the owner's language, the language they write to you in, even when the artifacts are in English.
+Everything addressed to the owner (questions, reports, handoffs) is written in the owner's language, the language they write to you in, even when the artifacts are in English. This holds to the last message of the session, including the ship report.
 
 Every output also includes, when applicable: status/version; inputs/evidence used; assumptions and unresolved questions; decisions/gate status; risks; recommended next skill.
 

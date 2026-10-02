@@ -40,7 +40,7 @@ Common protocol §4 applies, plus:
 `node <kit>/09_TOOLS/aipdk.mjs list|show|validate`; whatever the routed skill requires.
 
 ## 9. Step-by-Step Execution Protocol
-1. **Locate state.** Run `aipdk list`. If the request says "continue" or matches an active change (by id, scope or branch), select it. If several match, ask which.
+1. **Locate state.** Run `aipdk list`. If the request says "continue" or matches an active change (by id, scope or branch), select it. If several match, ask which. Also run `git status`: uncommitted work on a change means an earlier session stopped mid-step; read its `STATUS.md` log and `tasks.md`, tell the owner in one line where it stopped, and continue from there.
 2. **New request → classify** (ORCHESTRATOR step 3) and choose the workflow:
 
    | Situation | Workflow |
@@ -73,6 +73,7 @@ Common protocol §4 applies, plus:
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
 
+- **Checkpoint after every task group** (and before any long step such as a full test run, a deploy or a probe script): tick the finished tasks, add one `STATUS.md` log line (what is done, what comes next), and commit on the change's branch (`WIP <id>: <group>`) unless the project rules forbid it. If the session stops unexpectedly, the files show where work stood. When the work reaches a stop point (a gate, a question, the end of a stage), always end with a short report to the owner; never end a turn on a tool call alone.
 - Start a fresh session for each new change and resume from the handoff and `STATUS.md`; do not carry one long conversation across changes (in the field, re-reading a long session was about 95% of all tokens).
 - Declare `Size: light` only when contract §11 holds; a change that spans several screens or modules is standard even when its risk is low.
 - Advance at most to the next human gate per turn unless the owner asked to run through (and never through a FATAL gate).

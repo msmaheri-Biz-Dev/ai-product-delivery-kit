@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.9.1
+# AI Product Delivery Kit v0.9.2
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -120,6 +120,11 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.9.2 — Safe install, fresh Next, checkpoints
+- `install.mjs --force` is atomic: a locked folder changes nothing, and short Windows locks are retried.
+- `aipdk advance` without `--next` writes the usual next step; `validate` warns when `tasks.md` has no `trace --change` step.
+- `deliver` checkpoints after every task group and resumes work an interrupted session left behind.
 
 ## v0.9.1 — Field fixes after the first v0.9.0 change
 - `aipdk trace --change <id>` checks only the capabilities a change touches; `testing` tags the tests a change adds or touches with requirement ids.

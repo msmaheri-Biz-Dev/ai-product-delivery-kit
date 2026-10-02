@@ -4,7 +4,7 @@ description: "AIPDK BUILD skill. Implement approved behavior with minimal, maint
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.9.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.9.2. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: coding
 
@@ -45,6 +45,7 @@ Common protocol §4 applies.
 6. Run relevant formatter/linter/typecheck/tests and capture evidence.
 7. Review diff for accidental scope, dead code, sensitive data, debug artifacts, and backward compatibility.
 8. Update docs/ADRs only when behavior or decisions changed; do not create documentation churn.
+9. **Checkpoint** after each task group (`deliver` decision rules): tick the tasks, add a `STATUS.md` log line, commit on the change branch unless project rules forbid it. Temporary probe scripts go in the scratchpad or a temp folder, never in the test or source tree, and are deleted before the commit.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

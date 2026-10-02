@@ -354,3 +354,21 @@ test('v0.9.1: an app folder is accepted as root; trace --change limits to its ca
   assert.ok(scoped.rows.length > 0 && scoped.rows.every((r) => r.cap === 'trips'));
   assert.throws(() => traceRequirements(root, { change: 'nope' }), /no such change/);
 });
+
+test('v0.9.2: advance without --next writes the usual next step; tasks without a trace step warn', () => {
+  const root = setup();
+  newChange(root, 'move-y', { capabilities: ['trips'], noSpecImpact: true, risk: 'low' });
+  write(root, 'move-y', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n\n## Impact\n- Spec impact: none — refactor\n- Security / privacy: none\n');
+  advanceChange(root, 'move-y', 'clarified', { next: 'owner answers Q1' });
+  write(root, 'move-y', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  advanceChange(root, 'move-y', 'approved');
+  const status = fs.readFileSync(path.join(cdir(root, 'move-y'), 'STATUS.md'), 'utf8');
+  assert.match(status, /- Next: write tasks\.md and context\.md/);
+  assert.doesNotMatch(status, /owner answers Q1/);
+  write(root, 'move-y', 'tasks.md', '- [ ] 1.1 move (REQ-TRIP-001)\n\n## Evidence\n');
+  write(root, 'move-y', 'context.md', '# Context\nThe trips route.\n');
+  const w = validateChange(root, 'move-y', { asStage: 'planned' }).warnings.join('\n');
+  assert.match(w, /no `aipdk trace --change <id>` step/);
+  write(root, 'move-y', 'tasks.md', '- [ ] 1.1 move (REQ-TRIP-001)\n- [ ] 1.2 `aipdk trace --change move-y` clean (non-functional)\n\n## Evidence\n');
+  assert.doesNotMatch(validateChange(root, 'move-y', { asStage: 'planned' }).warnings.join('\n'), /trace --change/);
+});

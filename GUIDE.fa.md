@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای استفاده — AI Product Delivery Kit v0.9.1
+# راهنمای استفاده — AI Product Delivery Kit v0.9.2
 
 این کیت به ایجنت‌های کدنویسی (Claude Code و Codex) یک **روش کار منظم** می‌دهد: از ایده تا انتشار، با توقف اجباری در تصمیم‌های پرریسک. نصب: [راهنمای نصب](INSTALL.fa.md).
 
@@ -193,7 +193,7 @@ Source: FACT — src/routes/trips.js:88
 | `… validate --all` | بررسی قرارداد، ارجاع‌ها و شرط‌های هر مرحله |
 | `… advance add-2fa planned` | تغییر مرحله فقط وقتی شرط مرحلهٔ مقصد برقرار باشد |
 | `… archive add-2fa` | پیش‌نمایش ادغام delta در spec (با `--apply` اجرا می‌شود) |
-| `… advance add-2fa planned --next "..."` | تغییر مرحله و ثبت گام بعدی |
+| `… advance add-2fa planned --next "..."` | تغییر مرحله و ثبت گام بعدی (بدون `--next`، گام معمول همان مرحله نوشته می‌شود) |
 | `… trace --change add-2fa` | فهرست requirementهای همین change که هیچ تستی نامشان را نمی‌برد |
 | `… check-commit --message "..."` | بررسی اینکه پیام commit نام change را دارد (hook اختیاری: `09_TOOLS/hooks/commit-msg`) |
 
@@ -236,7 +236,7 @@ Source: FACT — src/routes/trips.js:88
 - **۲۱ از ۲۵ skill** یا audit عمیق شده‌اند، یا از skillهای audit‌شده ادغام شده‌اند (روش کامل آن‌ها در `references/` حفظ شده).
 - **۴ skill** روی پروژهٔ واقعی آزموده شده‌اند: `deliver`، `change-proposal` و `spec-baseline` روی Trip، و حالت change در `ux-design` روی Planner. یافته‌ها در v0.8.1 تا v0.9.0 اصلاح شده‌اند.
 - **حالت‌های جدید v0.9.0** (جهت و سیستم طراحی، `system-review`، ارزیابی امنیت و معماری، `trace`) هنوز در میدان آزموده نشده‌اند.
-- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.9.1.md`.
+- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.9.2.md`.
 
 ## ۱۰. سؤال‌های رایج
 

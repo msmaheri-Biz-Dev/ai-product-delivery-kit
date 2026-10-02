@@ -162,6 +162,10 @@ const t = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'aip
 const tests = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(t.stdout ?? '');
 if (t.status !== 0 || !tests) E(`aipdk CLI tests failed:\n${(t.stdout ?? '') + (t.stderr ?? '')}`.slice(0, 3000));
 else pass.push(`spec/change contract, templates, workflow; aipdk CLI tests ${tests[1]} passed`);
+const ti = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'install.test.mjs')], { encoding: 'utf8' });
+const itests = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(ti.stdout ?? '');
+if (ti.status !== 0 || !itests) E(`installer tests failed:\n${(ti.stdout ?? '') + (ti.stderr ?? '')}`.slice(0, 3000));
+else pass.push(`installer tests ${itests[1]} passed (atomic refresh, retry on a locked folder)`);
 
 // 4b. v0.9.0: UI/UX design, system review, security and architecture depth.
 {

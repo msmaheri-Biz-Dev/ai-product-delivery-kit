@@ -267,6 +267,7 @@ export function validateChange(root, id, { asStage } = {}) {
       const ev = /## Evidence\s*\n([\s\S]*)$/.exec(c.tasks)?.[1] ?? '';
       if (!hasContent(ev)) E('shipped+ requires content under tasks.md "## Evidence"');
     }
+    if (at('planned') && st.size !== 'light' && tasks.length && !/aipdk(\.mjs)?\s+trace|`trace --change/.test(c.tasks)) W('tasks.md has no `aipdk trace --change <id>` step (implementation-planning; contract §13)');
   }
   // token budgets (COMMON-PROTOCOL §13): warnings; --strict turns them into errors
   const budgets = loadBudgets(root);
@@ -291,6 +292,17 @@ export function validateChange(root, id, { asStage } = {}) {
  * Move a change to `stage` only if the change satisfies that stage's conditions.
  * Forward moves are free; a backward move needs a reason (contract §5); `abandoned` goes through archive --abandon.
  */
+/** What normally comes next after entering a stage; used when advance gets no --next, so Next never goes stale. */
+export const DEFAULT_NEXT = {
+  proposed: 'clarify open questions and gates (change-proposal) → clarified',
+  clarified: 'owner approves proposal and gates → approved',
+  approved: 'write tasks.md and context.md (implementation-planning) → planned',
+  planned: 'implement tasks in order (coding) → implementing',
+  implementing: 'finish tasks, record evidence, code-review and testing → verifying',
+  verifying: 'release decision, deploy per project rules, owner check → shipped',
+  shipped: 'archive the change (aipdk archive --apply)',
+};
+
 export function advanceChange(root, id, stage, { reason, next, date = today() } = {}) {
   if (!STAGES.includes(stage) || ['archived', 'abandoned'].includes(stage)) throw new Error(`advance to "${stage}" is not allowed; use one of ${STAGES.slice(0, 7).join('|')} (archive handles archived/abandoned)`);
   const sp = path.join(root, 'changes', id, 'STATUS.md');
@@ -304,7 +316,7 @@ export function advanceChange(root, id, stage, { reason, next, date = today() } 
   if (v.errors.length) throw new Error(`cannot enter "${stage}":\n  ${v.errors.join('\n  ')}`);
   const eol = eolOf(s);
   s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`);
-  if (next) s = s.replace(/^- Next:.*$/m, `- Next: ${next}`);
+  s = s.replace(/^- Next:.*$/m, `- Next: ${next ?? DEFAULT_NEXT[stage]}`);
   s = s.replace(/\s*$/, '') + `${eol}- ${date} ${stage} — ${back ? `moved back: ${reason}` : reason ? reason : `from ${from}`} (aipdk advance)${eol}`;
   fs.writeFileSync(sp, s);
   return { from, to: stage, warnings: v.warnings };
@@ -511,7 +523,7 @@ Usage: node aipdk.mjs <command> [options]
   plan <id>                         add tasks.md (and context.md unless light) templates to a change
   advance <id> <stage> [--reason "…"] [--next "…"]
                                     move STATUS to <stage> only if that stage's conditions hold;
-                                    a backward move needs --reason; --next sets STATUS Next
+                                    a backward move needs --reason; --next sets STATUS Next (default: the usual next step of that stage)
   trace [--change <id>] [--tests <dir>] [--strict] [--json]
                                     requirements with no test naming them (tests default: the app folder);
                                     --change: only the capabilities that change touches;

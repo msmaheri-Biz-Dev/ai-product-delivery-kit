@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای نصب — AI Product Delivery Kit v0.9.1
+# راهنمای نصب — AI Product Delivery Kit v0.9.2
 
 این راهنما کیت را روی **Claude Code** یا **Codex** نصب می‌کند. نصب حدود دو دقیقه طول می‌کشد.
 
@@ -134,6 +134,7 @@ git pull
 | `Node.js 18+ is required` | Node نصب نیست یا در PATH نیست. نصب کنید و ترمینال را دوباره باز کنید. |
 | `existing AIPDK content … use --force` | کیت قبلاً نصب شده. برای به‌روزرسانی از `-Force` یا `--force` استفاده کنید. |
 | `target project does not exist` | مسیر پروژه اشتباه است. مسیر کامل پوشه را بدهید. |
+| `install failed (EPERM …); nothing was changed` | برنامهٔ دیگری (VS Code یا جلسهٔ دیگری از Claude) پوشهٔ `.claude` را باز نگه داشته است. نصب قبلی دست نخورده. آن پنجره را ببندید و دوباره نصب کنید. |
 | اجرای اسکریپت در PowerShell مجاز نیست | یک بار اجرا کنید: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | `/deliver` در Claude Code دیده نمی‌شود | Claude Code را در **همان پوشهٔ پروژه** باز کنید و `/skills` را بزنید. |
 

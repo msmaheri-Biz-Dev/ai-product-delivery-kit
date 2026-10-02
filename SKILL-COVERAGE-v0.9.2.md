@@ -1,4 +1,4 @@
-# Skill Maturity Coverage — v0.9.1
+# Skill Maturity Coverage — v0.9.2
 
 25 skills (unchanged from v0.7.0; v0.8.0 moved shared rules to `05_RULES/COMMON-PROTOCOL.md` without changing any method). Consolidation preserved every audited method verbatim in `references/`; the audit level of a consolidated skill is the lowest of the skills it absorbed.
 

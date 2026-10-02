@@ -47,18 +47,46 @@ export function install({ target, skillsDir, runtimeDir, runtime, force = false 
     const receipt = { layer: `aipdk-${runtime}-layer`, version: v, installed_at: new Date().toISOString(), skills: names.length, skill_names: names, contracts: ['05_RULES/RAG-CROSS-SKILL-CONTRACT.md', '05_RULES/SPEC-CHANGE-CONTRACT.md'] };
     fs.writeFileSync(path.join(stage, 'runtime', 'LAYER-RECEIPT.json'), JSON.stringify(receipt, null, 2) + '\n');
 
-    if (force) {
-      // Remove this version's names and any names a previous install recorded (skills renamed/removed since).
-      const old = new Set([...names, ...(previous?.skill_names ?? [])]);
-      for (const n of old) fs.rmSync(path.join(skillsDir, n), { recursive: true, force: true });
-      fs.rmSync(runtimeDir, { recursive: true, force: true });
-    }
-    for (const n of names) fs.renameSync(path.join(stage, 'skills', n), path.join(skillsDir, n));
-    fs.renameSync(path.join(stage, 'runtime'), runtimeDir);
-  } finally {
-    fs.rmSync(stage, { recursive: true, force: true });
+    swapIn({ stage, names, skillsDir, runtimeDir, old: force ? [...new Set([...names, ...(previous?.skill_names ?? [])])] : [] });
+  } catch (e) {
+    if (!e.keepStage) fs.rmSync(stage, { recursive: true, force: true });
+    throw e;
   }
+  fs.rmSync(stage, { recursive: true, force: true });
   return { version: v, count: names.length, skillsDir, runtimeDir };
+}
+
+// Windows: an editor or indexer watching a folder makes rename fail for a moment (EPERM/EBUSY).
+function renameRetry(from, to) {
+  for (let i = 0; ; i++) {
+    try { return fs.renameSync(from, to); } catch (e) {
+      if (i >= 4 || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200 * (i + 1));
+    }
+  }
+}
+
+/** Move the old install aside, move the new one in; on any failure put everything back. */
+function swapIn({ stage, names, skillsDir, runtimeDir, old }) {
+  const backup = path.join(stage, 'backup');
+  fs.mkdirSync(path.join(backup, 'skills'), { recursive: true });
+  const asideSkills = [], asideRuntime = [], placed = [];
+  try {
+    for (const n of old) if (fs.existsSync(path.join(skillsDir, n))) { renameRetry(path.join(skillsDir, n), path.join(backup, 'skills', n)); asideSkills.push(n); }
+    if (old.length && fs.existsSync(runtimeDir)) { renameRetry(runtimeDir, path.join(backup, 'runtime')); asideRuntime.push(1); }
+    for (const n of names) { renameRetry(path.join(stage, 'skills', n), path.join(skillsDir, n)); placed.push(path.join(skillsDir, n)); }
+    renameRetry(path.join(stage, 'runtime'), runtimeDir); placed.push(runtimeDir);
+  } catch (e) {
+    const problems = [];
+    for (const p of placed.reverse()) try { fs.rmSync(p, { recursive: true, force: true }); } catch (x) { problems.push(`${p}: ${x.code ?? x.message}`); }
+    for (const n of asideSkills) try { renameRetry(path.join(backup, 'skills', n), path.join(skillsDir, n)); } catch (x) { problems.push(`${n}: ${x.code ?? x.message}`); }
+    if (asideRuntime.length) try { renameRetry(path.join(backup, 'runtime'), runtimeDir); } catch (x) { problems.push(`runtime: ${x.code ?? x.message}`); }
+    const err = problems.length
+      ? new Error(`install failed (${e.code ?? e.message}) and could not fully restore the previous install: ${problems.join('; ')}. The previous files are kept in ${backup}; close editors that have the folder open, then copy them back or re-run with --force.`)
+      : new Error(`install failed (${e.code ?? e.message}); nothing was changed. Close editors or terminals that have ${path.dirname(runtimeDir)} open and run the install again.`);
+    err.keepStage = problems.length > 0;
+    throw err;
+  }
 }
 
 export function main(argv = process.argv.slice(2)) {

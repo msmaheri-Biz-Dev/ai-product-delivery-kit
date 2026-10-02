@@ -1,10 +1,11 @@
-# Skill Map — v0.9.2
+# Skill Map — v0.10.0
 
-25 skills grouped by the product lifecycle. Start with `$deliver` (Codex) or `/deliver` (Claude Code); it routes to the others. Code-changing work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`); RAG skills exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`. To assess an existing system, use the `system-review` workflow.
+26 skills grouped by the product lifecycle. Several apps in one workspace: start with `coordinate` instead. Start with `$deliver` (Codex) or `/deliver` (Claude Code); it routes to the others. Code-changing work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`); RAG skills exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`. To assess an existing system, use the `system-review` workflow.
 
 | Family | Skill | Primary purpose |
 |---|---|---|
 | INITIATE | `$deliver` | Single entrypoint: find or create the change, pick the workflow, advance stage by stage, stop at gates, write the session handoff. |
+| INITIATE | `$coordinate` | One agent for a multi-app workspace: split requests per app, order by dependency, run one worker per change in parallel, one owner question queue, ship one app at a time. |
 | INITIATE | `$project-bootstrap` | Adopt the Kit into a new or existing project: map existing files to Kit roles, create delivery roots. |
 | DEFINE | `$discovery` | Establish with evidence whether a problem is worth solving and frame it (frame or full mode). |
 | DEFINE | `$requirements` | Verifiable requirements; for products, a PRD with success metrics (list or prd mode). |

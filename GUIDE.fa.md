@@ -1,13 +1,13 @@
 <div dir="rtl">
 
-# راهنمای استفاده — AI Product Delivery Kit v0.9.2
+# راهنمای استفاده — AI Product Delivery Kit v0.10.0
 
 این کیت به ایجنت‌های کدنویسی (Claude Code و Codex) یک **روش کار منظم** می‌دهد: از ایده تا انتشار، با توقف اجباری در تصمیم‌های پرریسک. نصب: [راهنمای نصب](INSTALL.fa.md).
 
 ## ۱. در یک نگاه
 
 - **فقط یک دستور لازم است:** `/deliver` در Claude Code، یا `$deliver` در Codex.
-- **۲۵ skill** بر اساس **چرخهٔ تولید محصول** در ۹ ایستگاه دسته‌بندی شده‌اند.
+- **۲۶ skill** بر اساس **چرخهٔ تولید محصول** در ۹ ایستگاه دسته‌بندی شده‌اند.
 - هر کاری که کد را تغییر می‌دهد یک **change** است، با پوشهٔ خودش در `delivery/changes/`.
 - **specها** در `delivery/specs/` می‌گویند سیستم **الان** دقیقاً چه رفتاری دارد.
 - کیت در **gateها** می‌ایستد و بدون تأیید شما از تصمیم پرریسک عبور نمی‌کند.
@@ -16,7 +16,7 @@
 
 | ایستگاه | خانواده | چه کاری | skillها |
 |---|---|---|---|
-| 1. شروع و هماهنگی | `INITIATE` | ورودی اصلی و راه‌اندازی پروژه | `deliver`، `project-bootstrap` |
+| 1. شروع و هماهنگی | `INITIATE` | ورودی اصلی، هماهنگی چند اپ و راه‌اندازی پروژه | `deliver`، `coordinate`، `project-bootstrap` |
 | 2. کشف و تعریف | `DEFINE` | مسئله، requirement و PRD، تجربهٔ کاربری، story و اولویت | `discovery`، `requirements`، `ux-design`، `backlog` |
 | 3. طراحی | `DESIGN` | معماری، قرارداد API، مدل داده | `architecture-design`، `api-design`، `database-design` |
 | 4. مشخصات تغییر | `SPECIFY` | رفتار فعلی و تعریف و شفاف‌سازی هر change | `spec-baseline`، `change-proposal` |
@@ -53,7 +53,7 @@
 
 | پرسونا | مأموریت | نقش **اصلی** در | **بازبین** در |
 |---|---|---|---|
-| **مدیر محصول**<br>`product-manager` | تصمیم دربارهٔ مسئله، ارزش و دامنه | `backlog`، `change-proposal`، `decision-management`، `discovery`، `knowledge`، `project-bootstrap`، `release`، `requirements` | `implementation-planning`، `rag-architecture` |
+| **مدیر محصول**<br>`product-manager` | تصمیم دربارهٔ مسئله، ارزش و دامنه | `backlog`، `change-proposal`، `coordinate`، `decision-management`، `discovery`، `knowledge`، `project-bootstrap`، `release`، `requirements` | `implementation-planning`، `rag-architecture` |
 | **تحلیل‌گر کسب‌وکار**<br>`business-analyst` | requirement، قاعده و معیار پذیرش دقیق | `backlog`، `change-proposal`، `knowledge`، `requirements`، `spec-baseline` | `discovery`، `rag-retrieval`، `ux-design` |
 | **معمار راه‌حل**<br>`solution-architect` | مرزهای سیستم، یکپارچه‌سازی و تصمیم‌های معماری | `api-design`، `architecture-design`، `database-design`، `decision-management`، `knowledge`، `project-bootstrap` | `backlog`، `change-proposal`، `implementation-planning`، `rag-architecture`، `rag-indexing`، `requirements`، `security-review` |
 | **مهندس نرم‌افزار**<br>`software-engineer` | پیاده‌سازی قابل‌نگهداری از طراحی تأییدشده | `api-design`، `code-review`، `coding`، `database-design`، `implementation-planning`، `knowledge`، `release` | `architecture-design`، `backlog`، `coding`، `rag-indexing`، `requirements`، `security-review`، `spec-baseline`، `testing` |
@@ -162,7 +162,23 @@ Source: FACT — src/routes/trips.js:88
 
 **اگر پروژه‌تان از قبل HANDOFF، ROADMAP یا CLAUDE.md دارد:** کیت آن‌ها را کپی نمی‌کند، بلکه **از همان‌ها استفاده می‌کند** (skill `project-bootstrap`). قواعد git و deploy که در CLAUDE.md پروژه نوشته‌اید همیشه مقدم‌اند. کیت فقط gateها را به آن‌ها اضافه می‌کند.
 
-## ۶-۱. طراحی رابط کاربری (UI/UX)
+## ۶-۱. چند اپ با یک ایجنت (`coordinate`)
+
+اگر محصول چند اپ دارد و هر اپ در worktree جداگانه توسعه می‌یابد، لازم نیست برای هر اپ یک پنجره و یک ایجنت جدا نگه دارید و دستورها را دستی پخش کنید.
+
+**راه‌اندازی:** یک فایل `aipdk-workspace.json` بالای worktreeها بگذارید (قالب: `04_TEMPLATES/aipdk-workspace.json`). در آن فهرست اپ‌ها، مسیر worktree، مسیر `delivery` و پوشه‌هایی که هر اپ مالک آن است آمده است. کیت را هم در همان پوشه نصب کنید و Claude Code را آنجا باز کنید.
+
+**کار روزانه:** درخواست‌ها را فقط به `/coordinate` بگویید. ایجنت هماهنگ‌کننده:
+1. **تقسیم:** درخواست را بین اپ‌ها تقسیم می‌کند.
+2. **ترتیب:** پیش‌نیازها را مشخص می‌کند. کد مشترک اول، اپ‌هایی که از آن استفاده می‌کنند بعد. پیش‌نیاز در STATUS هر change با `Depends on:` ثبت می‌شود.
+3. **نمایش برنامه:** جدول کار هر اپ و ترتیب اجرا را نشان می‌دهد و منتظر تأیید شما می‌ماند.
+4. **اجرای موازی:** برای هر change یک ایجنت کارگر در worktree همان اپ در پس‌زمینه اجرا می‌کند، در هر worktree فقط یکی و حداکثر ۳ کارگر هم‌زمان.
+5. **یک صف سؤال:** همهٔ سؤال‌ها و دروازه‌ها را جمع می‌کند و در یک پیام، دسته‌بندی‌شده بر اساس اپ، از شما می‌پرسد. جواب هر سؤال به همان کارگری می‌رسد که پرسیده بود.
+6. **ارسال یکی‌یکی:** فقط وقتی شما برای یک اپ مشخص بگویید «تمومش کن و بفرست»، ادغام و deploy می‌کند، آن هم یک اپ در هر بار.
+
+**دیدن وضعیت همه:** دستور `aipdk board` برای هر اپ شاخه، فایل‌های commit‌نشده، فاصله با main، changeهای فعال و changeهایی را که منتظر پیش‌نیازند نشان می‌دهد.
+
+## ۶-۲. طراحی رابط کاربری (UI/UX)
 
 از نسخهٔ v0.9.0، طراحی رابط کاربری سه لایه دارد:
 
@@ -195,6 +211,7 @@ Source: FACT — src/routes/trips.js:88
 | `… archive add-2fa` | پیش‌نمایش ادغام delta در spec (با `--apply` اجرا می‌شود) |
 | `… advance add-2fa planned --next "..."` | تغییر مرحله و ثبت گام بعدی (بدون `--next`، گام معمول همان مرحله نوشته می‌شود) |
 | `… trace --change add-2fa` | فهرست requirementهای همین change که هیچ تستی نامشان را نمی‌برد |
+| `… board` | وضعیت همهٔ اپ‌های یک workspace: changeها، پیش‌نیازهای باز و وضعیت git |
 | `… check-commit --message "..."` | بررسی اینکه پیام commit نام change را دارد (hook اختیاری: `09_TOOLS/hooks/commit-msg`) |
 
 <div dir="rtl">
@@ -233,10 +250,10 @@ Source: FACT — src/routes/trips.js:88
 
 ## ۹. سطح بلوغ (صادقانه)
 
-- **۲۱ از ۲۵ skill** یا audit عمیق شده‌اند، یا از skillهای audit‌شده ادغام شده‌اند (روش کامل آن‌ها در `references/` حفظ شده).
+- **۲۱ از ۲۶ skill** یا audit عمیق شده‌اند، یا از skillهای audit‌شده ادغام شده‌اند (روش کامل آن‌ها در `references/` حفظ شده).
 - **۴ skill** روی پروژهٔ واقعی آزموده شده‌اند: `deliver`، `change-proposal` و `spec-baseline` روی Trip، و حالت change در `ux-design` روی Planner. یافته‌ها در v0.8.1 تا v0.9.0 اصلاح شده‌اند.
 - **حالت‌های جدید v0.9.0** (جهت و سیستم طراحی، `system-review`، ارزیابی امنیت و معماری، `trace`) هنوز در میدان آزموده نشده‌اند.
-- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.9.2.md`.
+- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.10.0.md`.
 
 ## ۱۰. سؤال‌های رایج
 

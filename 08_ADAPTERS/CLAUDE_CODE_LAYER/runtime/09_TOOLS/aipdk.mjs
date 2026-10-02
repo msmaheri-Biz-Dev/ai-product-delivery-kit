@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 export const STAGES = ['proposed', 'clarified', 'approved', 'planned', 'implementing', 'verifying', 'shipped', 'archived', 'abandoned'];
 export const WORKFLOWS = ['change-to-production', 'feature-to-production', 'bug-to-fix', 'idea-to-product', 'idea-to-product-fast', 'knowledge-base-to-rag'];
@@ -101,8 +102,10 @@ export function parseDelta(text) {
 export function parseStatus(text) {
   const c = stripComments(text ?? '');
   const f = (k) => new RegExp(`^- ${k}:\\s*(.+?)\\s*$`, 'm').exec(c)?.[1] ?? null;
-  return { workflow: f('Workflow'), stage: f('Stage'), risk: f('Risk'), size: f('Size') ?? 'standard', owner: f('Owner'), branch: f('Branch'), next: f('Next') };
+  return { workflow: f('Workflow'), stage: f('Stage'), risk: f('Risk'), size: f('Size') ?? 'standard', owner: f('Owner'), branch: f('Branch'), next: f('Next'), dependsOn: parseDeps(f('Depends on')) };
 }
+/** "Depends on: shared/theme-layer, trip/x" → ['shared/theme-layer', 'trip/x']; "none" or missing → []. */
+export const parseDeps = (v) => (!v || /^(none|n\/a|-)$/i.test(v.trim()) ? [] : v.split(/[,\s]+/).map((x) => x.replace(/`/g, '')).filter(Boolean));
 export const parseItems = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
 export const parseTasks = (text) => parseItems(text, /^\s*- \[( |x|X)\] (\S+) (.*)$/).map((m) => ({ done: m[1] !== ' ', num: m[2], text: m[3] }));
 export const parseGates = (text) => parseItems(text, /^- \[(\w+)\] (G\d+) (FATAL|QUALITY):/).map((m) => ({ state: m[1], id: m[2], sev: m[3] }));
@@ -457,7 +460,7 @@ export function initRoot(root) {
   return root;
 }
 
-export function newChange(root, id, { workflow = 'change-to-production', capabilities = [], date = today(), noSpecImpact = false, risk, light = false } = {}) {
+export function newChange(root, id, { workflow = 'change-to-production', capabilities = [], date = today(), noSpecImpact = false, risk, light = false, dependsOn = [] } = {}) {
   if (!KEBAB.test(id)) throw new Error(`change id "${id}" must be kebab-case`);
   if (!WORKFLOWS.includes(workflow)) throw new Error(`unknown workflow "${workflow}"`);
   if (risk && !RISKS.includes(risk)) throw new Error(`risk must be ${RISKS.join('|')}`);
@@ -470,6 +473,7 @@ export function newChange(root, id, { workflow = 'change-to-production', capabil
     if (n === 'STATUS.md') {
       if (risk) t = t.replace(/^- Risk:.*$/m, `- Risk: ${risk}`);
       if (light) t = t.replace(/^- Size:.*$/m, '- Size: light');
+      if (dependsOn.length) t = t.replace(/^- Depends on:.*$/m, `- Depends on: ${dependsOn.join(', ')}`);
     }
     if (n === 'proposal.md') {
       if (noSpecImpact) t = t.replace(/^- Spec impact:.*$/m, '- Spec impact: none — <why observable behavior does not change>');
@@ -507,17 +511,70 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
+}
+
+// ---------- workspace board (SPEC-CHANGE-CONTRACT §14) ----------
+/** Nearest aipdk-workspace.json upward from start, or the explicit file. */
+export function findWorkspace(start, explicit) {
+  if (explicit) { const f = path.resolve(start, explicit); if (!fs.existsSync(f)) throw new Error(`no workspace file: ${f}`); return f; }
+  let dir = path.resolve(start);
+  for (;;) {
+    const f = path.join(dir, 'aipdk-workspace.json');
+    if (fs.existsSync(f)) return f;
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+const git = (cwd, args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+
+/** One row per member: worktree state and its changes; dependencies resolved across members. */
+export function boardWorkspace(file, { gitInfo = true } = {}) {
+  const ws = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const base = path.dirname(file);
+  const members = (ws.members ?? []).map((m) => {
+    const tree = m.worktree ? path.resolve(base, m.worktree) : null;
+    const root = tree && m.root ? path.resolve(tree, m.root) : null;
+    const row = { name: m.name, owns: m.owns ?? [], worktree: tree, root, problems: [], changes: [], archived: [] };
+    if (!tree || !fs.existsSync(tree)) { row.problems.push(tree ? `worktree missing: ${tree}` : 'no worktree configured'); return row; }
+    if (gitInfo) {
+      row.branch = git(tree, ['rev-parse', '--abbrev-ref', 'HEAD']);
+      const dirty = git(tree, ['status', '--porcelain']);
+      row.dirty = dirty == null ? null : dirty.split('\n').filter(Boolean).length;
+      const behind = ws.mainBranch ? git(tree, ['rev-list', '--count', `HEAD..${ws.mainBranch}`]) : null;
+      row.behindMain = behind == null ? null : Number(behind);
+    }
+    if (!root || !isDeliveryRoot(root)) { if (m.root) row.problems.push(`no delivery root at ${m.root} (run aipdk init there)`); return row; }
+    row.archived = listDirs(path.join(root, 'changes', 'archive')).map((d) => d.replace(/^\d{4}-\d{2}-\d{2}-/, ''));
+    row.changes = activeChanges(root).map((id) => {
+      const c = loadChange(root, id); const st = parseStatus(c.status); const t = parseTasks(c.tasks);
+      return { id, stage: st.stage, size: st.size, next: st.next, tasks: `${t.filter((x) => x.done).length}/${t.length}`, dependsOn: st.dependsOn, blockedBy: [] };
+    });
+    return row;
+  });
+  const byName = Object.fromEntries(members.map((m) => [m.name, m]));
+  for (const m of members) for (const c of m.changes) for (const d of c.dependsOn) {
+    const [who, id] = d.includes('/') ? d.split('/') : [m.name, d];
+    const other = byName[who];
+    if (!other) { c.blockedBy.push(`${d} (unknown member)`); continue; }
+    if (other.archived.includes(id)) continue;
+    const open = other.changes.find((x) => x.id === id);
+    c.blockedBy.push(open ? `${d} (${open.stage})` : `${d} (not found)`);
+  }
+  return { name: ws.name ?? path.basename(base), file, mainBranch: ws.mainBranch ?? null, members };
 }
 
 const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
 
 Usage: node aipdk.mjs <command> [options]
   init                              create delivery/{specs,changes/archive}
-  new <id> [--workflow W] [--capability a,b] [--no-spec-impact] [--risk low|medium|high] [--light]
+  new <id> [--workflow W] [--capability a,b] [--no-spec-impact] [--risk low|medium|high] [--light] [--depends m/id,…]
                                     scaffold a change (default workflow: change-to-production);
+                                    --depends: changes (member/id in a workspace) that must be archived first;
                                     --no-spec-impact: behavior-preserving, no delta files;
                                     --light: small low-risk change, context.md optional (contract §11)
   plan <id>                         add tasks.md (and context.md unless light) templates to a change
@@ -531,6 +588,9 @@ Usage: node aipdk.mjs <command> [options]
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
+  board [--workspace <file>] [--json]
+                                    every member of aipdk-workspace.json: branch, uncommitted files, commits
+                                    behind main, active changes, and changes blocked by an unfinished dependency
   show <id>                         print a change's status, gates and tasks
   validate [<id>] [--all] [--specs] [--strict] [--json] [--for <stage>]
                                     check contract conformance (default: --all);
@@ -543,6 +603,24 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
   const a = parseArgs(argv);
   const cmd = a._[0];
   if (!cmd || a.help || cmd === 'help') { out(HELP); return 0; }
+  if (cmd === 'board') {
+    const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+    if (!f) { out('no aipdk-workspace.json found (see 04_TEMPLATES/aipdk-workspace.json)'); return 2; }
+    const b = boardWorkspace(f);
+    if (a.json) { out(JSON.stringify(b, null, 2)); return 0; }
+    out(`${b.name}  (${path.relative(cwd, f) || f})`);
+    for (const m of b.members) {
+      const g = [m.branch, m.dirty ? `${m.dirty} uncommitted` : m.dirty === 0 ? 'clean' : null, m.behindMain ? `${m.behindMain} behind ${b.mainBranch}` : null].filter(Boolean).join(', ');
+      out(`\n${m.name}${g ? `  [${g}]` : ''}`);
+      m.problems.forEach((p) => out(`  !  ${p}`));
+      if (!m.changes.length && !m.problems.length) out('  (no active change)');
+      for (const c of m.changes) {
+        out(`  ${c.id}  ${c.stage}  ${c.tasks}${c.blockedBy.length ? `  BLOCKED by ${c.blockedBy.join(', ')}` : ''}`);
+        if (c.next) out(`     next: ${c.next}`);
+      }
+    }
+    return 0;
+  }
   if (cmd === 'init') { const r = initRoot(path.resolve(cwd, a.root ?? 'delivery')); out(`initialised ${r}`); return 0; }
   const root = findRoot(cwd, a.root && path.resolve(cwd, a.root));
   if (!root) { out('no delivery root found (run "aipdk init" or pass --root)'); return 2; }
@@ -551,7 +629,8 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       const id = a._[1]; if (!id) { out('usage: new <id>'); return 2; }
       const caps = typeof a.capability === 'string' ? a.capability.split(',').map((s) => s.trim()).filter(Boolean) : [];
       const dir = newChange(root, id, { workflow: typeof a.workflow === 'string' ? a.workflow : undefined, capabilities: caps, date: a.date,
-        noSpecImpact: !!a['no-spec-impact'], risk: typeof a.risk === 'string' ? a.risk : undefined, light: !!a.light });
+        noSpecImpact: !!a['no-spec-impact'], risk: typeof a.risk === 'string' ? a.risk : undefined, light: !!a.light,
+        dependsOn: typeof a.depends === 'string' ? parseDeps(a.depends) : [] });
       out(`created ${path.relative(cwd, dir) || dir}`); return 0;
     }
     case 'advance': {

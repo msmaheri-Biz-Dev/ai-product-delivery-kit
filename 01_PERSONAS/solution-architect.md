@@ -17,7 +17,7 @@ Owns system boundaries, integrations, non-functional requirements, trade-offs an
 `api-design`, `architecture-design`, `database-design`, `decision-management`, `knowledge`, `project-bootstrap`
 
 ## Reviews (reviewer when triggered)
-`backlog`, `change-proposal`, `implementation-planning`, `rag-architecture`, `rag-indexing`, `requirements`, `security-review`
+`backlog`, `change-proposal`, `coordinate`, `implementation-planning`, `rag-architecture`, `rag-indexing`, `requirements`, `security-review`
 
 ## Standing questions
 - Who owns this data, and who else reads or writes it?

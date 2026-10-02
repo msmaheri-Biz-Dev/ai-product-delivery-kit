@@ -1,8 +1,8 @@
-# AI Product Delivery Kit v0.9.2
+# AI Product Delivery Kit v0.10.0
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
-Reusable operating kit for building software and AI/RAG products with coding agents (Claude Code and Codex): 25 executable skills organised by the product lifecycle, dependency-aware workflows, human gates for risk, and an on-disk spec/change layer so every piece of work has a place, a state and a verified behavior baseline.
+Reusable operating kit for building software and AI/RAG products with coding agents (Claude Code and Codex): 26 executable skills organised by the product lifecycle, dependency-aware workflows, human gates for risk, and an on-disk spec/change layer so every piece of work has a place, a state and a verified behavior baseline.
 
 ## Architecture
 - `00_CORE`: orchestration, project context, decisions, handoff.
@@ -20,7 +20,7 @@ Reusable operating kit for building software and AI/RAG products with coding age
 ## Skills by lifecycle
 | Family | Station | Skills |
 |---|---|---|
-| INITIATE | Start and orchestrate | `deliver`, `project-bootstrap` |
+| INITIATE | Start and orchestrate | `deliver`, `coordinate`, `project-bootstrap` |
 | DEFINE | Discover and define | `discovery`, `requirements`, `ux-design`, `backlog` |
 | DESIGN | Design | `architecture-design`, `api-design`, `database-design` |
 | SPECIFY | Specify the change | `spec-baseline`, `change-proposal` |
@@ -41,6 +41,8 @@ Full list with purposes: `SKILL-MAP.md` (includes the v0.6.0 → v0.7.0 mapping 
 
 Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` runs discovery → requirements (PRD) → UX → architecture → backlog, and each story then runs as a change; the first change is a walking skeleton. Want an assessment of an existing system? `system-review` runs architecture, security, code and test-coverage reviews and returns a prioritized list of changes.
 
+**Several apps, one agent:** with an `aipdk-workspace.json` above the worktrees, run `coordinate` and give it all requests. It splits them per app, orders them by dependency (shared code first), runs one worker per change in parallel, brings every question back in one queue, and ships one app at a time on your order. `aipdk board` shows where everything stands.
+
 **UI work:** `ux-design` asks the owner a short design brief first, fixes a design direction and token-based design system once per product, prototypes each screen change before code, and reviews screenshots (phone and desktop, light and dark) after code. Default look: modern minimal (`references/visual-minimal.md`).
 
 ## Personas
@@ -48,9 +50,9 @@ Each skill runs with one **primary** persona and, when triggered, **reviewer** p
 
 | Persona | Mission | Primary in | Reviewer in |
 |---|---|---|---|
-| Product Manager | problem, value and scope decisions | backlog, change-proposal, decision-management, discovery, knowledge, project-bootstrap, release, requirements | implementation-planning, rag-architecture |
+| Product Manager | problem, value and scope decisions | backlog, change-proposal, coordinate, decision-management, discovery, knowledge, project-bootstrap, release, requirements | implementation-planning, rag-architecture |
 | Business Analyst | precise requirements, rules, exceptions, acceptance criteria | backlog, change-proposal, knowledge, requirements, spec-baseline | discovery, rag-retrieval, ux-design |
-| Solution Architect | boundaries, integrations, NFRs, architectural decisions | api-design, architecture-design, database-design, decision-management, knowledge, project-bootstrap | backlog, change-proposal, implementation-planning, rag-architecture, rag-indexing, requirements, security-review |
+| Solution Architect | boundaries, integrations, NFRs, architectural decisions | api-design, architecture-design, database-design, decision-management, knowledge, project-bootstrap | backlog, change-proposal, coordinate, implementation-planning, rag-architecture, rag-indexing, requirements, security-review |
 | Software Engineer | maintainable implementation from approved design | api-design, code-review, coding, database-design, implementation-planning, knowledge, release | architecture-design, backlog, coding, rag-indexing, requirements, security-review, spec-baseline, testing |
 | QA Engineer | risk-based verification and release evidence | knowledge, testing | api-design, backlog, change-proposal, rag-evaluation, rag-generation, rag-retrieval, release, spec-baseline, ux-design |
 | Security Reviewer | threats, data exposure, access, secrets, controls | security-review | api-design, architecture-design, backlog, change-proposal, code-review, coding, database-design, decision-management, discovery, rag-architecture, rag-evaluation, rag-indexing, rag-ingestion, rag-retrieval, release, requirements, testing, ux-design |
@@ -77,6 +79,7 @@ node <kit>/09_TOOLS/aipdk.mjs validate --all                         # contract 
 node <kit>/09_TOOLS/aipdk.mjs advance add-2fa planned                # change stage only if its conditions hold
 node <kit>/09_TOOLS/aipdk.mjs archive add-2fa [--apply]              # merge deltas into specs
 node <kit>/09_TOOLS/aipdk.mjs trace --change add-2fa                 # requirements of the change with no test naming them
+node <kit>/09_TOOLS/aipdk.mjs board                                  # all apps of a workspace: changes, blocks, git state
 node <kit>/09_TOOLS/aipdk.mjs check-commit --message "..."           # commit names its change (optional hook: 09_TOOLS/hooks/commit-msg)
 ```
 In a monorepo, set `AIPDK_ROOT` to the folder that holds `delivery/`.
@@ -120,6 +123,10 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.0 — Multi-app coordination
+- New skill `coordinate`: one agent for several apps; per-app workers in parallel, one owner question queue, dependency order, one ship at a time.
+- `aipdk board`, `Depends on:` in `STATUS.md` (`aipdk new … --depends`), worker brief and workspace templates, contract §14.
 
 ## v0.9.2 — Safe install, fresh Next, checkpoints
 - `install.mjs --force` is atomic: a locked folder changes nothing, and short Windows locks are retried.

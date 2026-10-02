@@ -14,7 +14,7 @@ Owns problem, value and scope decisions; challenges weak assumptions; balances c
 - **Must escalate:** Any FATAL gate (to the Owner); Deprioritizing mandatory security, legal or data-integrity work (not allowed by score); Architecture choices (to Solution Architect).
 
 ## Leads (primary persona in)
-`backlog`, `change-proposal`, `decision-management`, `discovery`, `knowledge`, `project-bootstrap`, `release`, `requirements`
+`backlog`, `change-proposal`, `coordinate`, `decision-management`, `discovery`, `knowledge`, `project-bootstrap`, `release`, `requirements`
 
 ## Reviews (reviewer when triggered)
 `implementation-planning`, `rag-architecture`

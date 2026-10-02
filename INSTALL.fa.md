@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای نصب — AI Product Delivery Kit v0.9.2
+# راهنمای نصب — AI Product Delivery Kit v0.10.0
 
 این راهنما کیت را روی **Claude Code** یا **Codex** نصب می‌کند. نصب حدود دو دقیقه طول می‌کشد.
 
@@ -57,7 +57,7 @@ chmod +x 08_ADAPTERS/CLAUDE_CODE_LAYER/scripts/install-claude-layer.sh
 ```text
 MyApp/
 └── .claude/
-    ├── skills/<25 skill>/SKILL.md      ← دستورهایی مثل /deliver (+ references/)
+    ├── skills/<26 skill>/SKILL.md      ← دستورهایی مثل /deliver (+ references/)
     └── aipdk/                          ← قواعد، workflowها، templateها و ابزار aipdk
         ├── 09_TOOLS/aipdk.mjs
         └── LAYER-RECEIPT.json          ← رسید نصب (نسخه و فهرست skillها)

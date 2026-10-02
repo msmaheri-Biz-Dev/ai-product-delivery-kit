@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -371,4 +371,37 @@ test('v0.9.2: advance without --next writes the usual next step; tasks without a
   assert.match(w, /no `aipdk trace --change <id>` step/);
   write(root, 'move-y', 'tasks.md', '- [ ] 1.1 move (REQ-TRIP-001)\n- [ ] 1.2 `aipdk trace --change move-y` clean (non-functional)\n\n## Evidence\n');
   assert.doesNotMatch(validateChange(root, 'move-y', { asStage: 'planned' }).warnings.join('\n'), /trace --change/);
+});
+
+test('v0.10.0: board shows every member, its git state and cross-member blocks', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
+  const mk = (name) => {
+    const tree = path.join(ws, name);
+    fs.mkdirSync(tree);
+    const root = initRoot(path.join(tree, 'app', 'delivery'));
+    return { tree, root };
+  };
+  const shared = mk('shared'), trip = mk('trip');
+  newChange(shared.root, 'theme-layer', { noSpecImpact: true, risk: 'low' });
+  newChange(trip.root, 'use-theme', { noSpecImpact: true, risk: 'low', dependsOn: ['shared/theme-layer'] });
+  newChange(trip.root, 'other', { noSpecImpact: true, risk: 'low', dependsOn: ['movie/x'] });
+  fs.writeFileSync(path.join(ws, 'aipdk-workspace.json'), JSON.stringify({ name: 'Ma', members: [
+    { name: 'shared', worktree: 'shared', root: 'app/delivery' },
+    { name: 'trip', worktree: 'trip', root: 'app/delivery' },
+    { name: 'movie', worktree: 'movie', root: 'app/delivery' },
+  ] }));
+  const f = findWorkspace(path.join(trip.tree, 'app'));
+  assert.equal(f, path.join(ws, 'aipdk-workspace.json'));
+  let b = boardWorkspace(f, { gitInfo: false });
+  const t = b.members.find((m) => m.name === 'trip');
+  assert.deepEqual(t.changes.find((c) => c.id === 'use-theme').blockedBy, ['shared/theme-layer (proposed)']);
+  assert.match(t.changes.find((c) => c.id === 'other').blockedBy[0], /movie\/x \(not found\)/);
+  assert.match(b.members.find((m) => m.name === 'movie').problems[0], /worktree missing/);
+  fs.mkdirSync(path.join(shared.root, 'changes', 'archive', '2026-10-02-theme-layer'), { recursive: true });
+  fs.rmSync(path.join(shared.root, 'changes', 'theme-layer'), { recursive: true });
+  b = boardWorkspace(f, { gitInfo: false });
+  assert.deepEqual(b.members.find((m) => m.name === 'trip').changes.find((c) => c.id === 'use-theme').blockedBy, []);
+  const lines = [];
+  assert.equal(main(['board'], trip.tree, (l) => lines.push(l)), 0);
+  assert.match(lines.join('\n'), /other  proposed  0\/0  BLOCKED by movie\/x/);
 });

@@ -139,3 +139,12 @@ Every QUALITY decision is one line; every FATAL acceptance names the risk and th
 - **Scenario to test:** tests name the requirement they prove (`REQ-<CODE>-<NNN>: …` in the test name or a comment). `aipdk trace` lists requirements with no such test; each is tested or listed in `<delivery-root>/test-exemptions.md` with a reason and who agreed. At `verifying`, the change's own requirements must be covered or exempted.
 - **Commit to change (optional, owner's choice):** every commit that changes code carries `change: <change-id>` (an active or archived change) or `no-change: typo|format|deps|docs`. `aipdk check-commit` checks it; `09_TOOLS/hooks/commit-msg` runs it as a git hook, and the same command can run in CI.
 - **Drift:** `spec-baseline` recheck mode compares a spec with the code changed since its `Baseline:` commit.
+
+## 14. Multi-app workspaces
+
+When a product is several members (apps or modules), each with its own worktree and delivery root:
+
+- `aipdk-workspace.json` (template `04_TEMPLATES/aipdk-workspace.json`) sits above the worktrees and lists each member: name, worktree, delivery root, the paths it owns, plus the main branch and the number of workers that may run at once. Paths are relative to the file.
+- A change that needs another member's change first says so in `STATUS.md`: `- Depends on: <member>/<change-id>` (`aipdk new … --depends`). It is unblocked when that change is archived in its member's root.
+- `aipdk board` shows every member's branch, uncommitted files, commits behind main, active changes and blocked dependencies.
+- `coordinate` is the one agent the owner talks to; it runs one worker per change (brief `04_TEMPLATES/WORKER-BRIEF.md`), one worker per worktree, ships one member at a time and only on the owner's order for that member. Every gate stays with its member's change.

@@ -12,6 +12,7 @@ Be the single entrypoint to the Kit: take a request (or "continue"), find or cre
 - Resuming work after a break or a handoff.
 
 ## 3. When NOT to Use
+- The project has an `aipdk-workspace.json` and the owner gives requests for several members in one place: use `coordinate`, which runs `deliver` once per change through worker agents.
 - The owner explicitly invokes a specific skill for a standalone artifact (e.g. only a PRD) — run that skill directly.
 - Pure questions about the codebase that change nothing.
 
@@ -77,6 +78,7 @@ Common protocol §5 applies, plus:
 - Start a fresh session for each new change and resume from the handoff and `STATUS.md`; do not carry one long conversation across changes (in the field, re-reading a long session was about 95% of all tokens).
 - Declare `Size: light` only when contract §11 holds; a change that spans several screens or modules is standard even when its risk is low.
 - Advance at most to the next human gate per turn unless the owner asked to run through (and never through a FATAL gate).
+- **As a worker of `coordinate`** (a worker brief is your prompt): never ask the owner; at every gate or question, stop and return the brief's report block; ship only when the coordinator says the owner ordered it for your member.
 - Project agent rules (CLAUDE.md/AGENTS.md) override Kit defaults for git, branches, deploy commands and confirmations; Kit gates still apply on top.
 - If a routed skill finds an upstream artifact invalid, move the change backward one stage, log why, and route accordingly.
 

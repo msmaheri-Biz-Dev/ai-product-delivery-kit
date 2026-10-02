@@ -4,7 +4,7 @@ Agents never play these roles. Skills name them where a human must decide, confi
 
 | Role | Who | Decides / provides | Named in |
 |---|---|---|---|
-| **Owner** | the human accountable for the product or project | approves change proposals; every FATAL gate and risk acceptance (by name); every production-data step; final say on scope | all workflows; `ux-design`, `decision-management`, `knowledge`, `project-bootstrap`, `release`, `change-proposal`, `security-review` |
+| **Owner** | the human accountable for the product or project | approves change proposals; every FATAL gate and risk acceptance (by name); every production-data step; final say on scope | all workflows; `ux-design`, `decision-management`, `knowledge`, `coordinate`, `project-bootstrap`, `release`, `change-proposal`, `security-review` |
 | **Domain Expert** | subject-matter authority (editor, legal/editorial reviewer, policy owner) | what is correct in the domain; source authority; gold answers and relevance judgments needing domain knowledge | `discovery`, `rag-architecture`, `rag-evaluation`, `rag-generation`, `rag-ingestion`, `rag-retrieval`, `security-review` |
 | **Data Steward** | whoever is accountable for a data set: production-data owner, rights/licence holder | may data be used, copied, migrated, indexed or deleted; restore points before risky migrations | `database-design`, `rag-ingestion`, `security-review` |
 | **Consumer Owner** | owner of an app, team or client that consumes a contract | sign-off on breaking or behavioral changes to APIs, events or shared packages they use | `api-design` |

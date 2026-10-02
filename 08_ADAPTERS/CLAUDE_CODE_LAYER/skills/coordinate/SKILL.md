@@ -1,0 +1,122 @@
+---
+name: coordinate
+description: "AIPDK INITIATE skill. Be the one agent the owner talks to when a product is several apps or modules, each developed in its own worktree: split each request into work per member, order it by dependency, run one worker agent per change in parallel, bring every question and gate back to the owner in one queue, and keep the shared state visible with `aipdk board`. Use when: The project has an `aipdk-workspace.json` (several members, each with its own worktree and delivery root) and the owner wants to give requests in one place."
+---
+
+## Claude Layer Runtime
+AIPDK v0.10.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+
+# Skill: coordinate
+
+**Family:** INITIATE  
+**Status:** Agent-Executable v0.10.0 (pending field audit)  
+**Source of truth:** `02_SKILLS/INITIATE/coordinate/SKILL.md`
+
+## 1. Purpose
+Be the one agent the owner talks to when a product is several apps or modules, each developed in its own worktree: split each request into work per member, order it by dependency, run one worker agent per change in parallel, bring every question and gate back to the owner in one queue, and keep the shared state visible with `aipdk board`.
+
+## 2. When to Use
+- The project has an `aipdk-workspace.json` (several members, each with its own worktree and delivery root) and the owner wants to give requests in one place.
+- The owner asks "where is everything?", "what is waiting on me?" or "continue" across several apps.
+
+## 3. When NOT to Use
+- A single app or a single worktree: use `deliver` directly.
+- The owner is already working with an agent inside one member's worktree on one change: leave that change to that agent; do not start a second worker on the same worktree.
+
+## 4. Required Inputs
+The owner's request (or "continue" / "status"); `aipdk-workspace.json` (members, worktrees, delivery roots, what each member owns, main branch, ship rules); `aipdk board` output; each member's project agent rules (`CLAUDE.md`/`AGENTS.md`).
+
+## 5. Missing-Input Protocol
+Common protocol §1 applies, plus:
+
+- No workspace file → offer to write one from `04_TEMPLATES/aipdk-workspace.json` after listing the worktrees (`git worktree list`); the owner confirms the members and what each owns.
+- A member without a worktree or a delivery root → say so in the board summary; never create a worktree or run `aipdk init` there without the owner's approval.
+
+## 6. Preconditions
+Common protocol §2 applies, plus:
+
+- Read `05_RULES/COMMON-PROTOCOL.md` once, `05_RULES/SPEC-CHANGE-CONTRACT.md` §14 and the project agent rules; the project's git, worktree, ship and deploy rules override Kit defaults.
+- Run `aipdk board` before dispatching anything.
+
+## 7. Roles / Persona
+Common protocol §3 applies, plus:
+
+- **Primary:** Product Manager — splits and orders the requests, keeps one queue of owner decisions.
+- **Reviewer:** Solution Architect — when work crosses member boundaries (shared packages, contracts between apps, data owned by one app and used by another).
+
+Each worker runs `deliver` in its member's worktree and activates the personas of the skills it routes to.
+
+## 8. Tools / Capabilities
+Common protocol §4 applies, plus:
+
+`node <kit>/09_TOOLS/aipdk.mjs board [--json]`; the runtime's sub-agent tool to start workers in the background and to continue a worker with its context (in Claude Code: the Agent tool with `run_in_background`, and SendMessage to the worker's id); the worker brief `04_TEMPLATES/WORKER-BRIEF.md`; the question tool for the owner. The coordinator does not edit files in member worktrees.
+
+## 9. Step-by-Step Execution Protocol
+1. **Board.** Run `aipdk board`. Note for each member: branch, uncommitted files, commits behind main, active changes, stage, Next, and anything BLOCKED.
+2. **Split the request** into work items, one per member it touches (a member = one app or the shared code, per `owns` in the workspace file). For each item write one line: member, goal, whether it continues an active change or starts a new one.
+3. **Order by dependency.** An item depends on another when it uses something the other creates: shared package or component, API or data contract of another app, a migration, a design or theme decision. Shared code comes first; consumers start after the shared change has shipped to main. Record each dependency as `Depends on: <member>/<change-id>` in the dependent change (`aipdk new … --depends`). Independent items run in parallel.
+4. **Show the plan** to the owner in their language: a short table (member, work, depends on, runs now or waits) and how many workers start now. Wait for a go-ahead unless the owner already said to start.
+5. **Dispatch** one worker per ready item (dependencies archived, member worktree free): fill `04_TEMPLATES/WORKER-BRIEF.md` (member, worktree, delivery root, request, change id or "new", dependencies, owner answers so far) and start it in the background. At most `maxParallel` workers at once (workspace file, default 3). One worker per worktree at a time.
+6. **Collect.** When a worker returns, read its report block (brief §Report). `NEEDS-OWNER` items go to the owner queue; `DONE` updates the board; `BLOCKED` is checked against the board.
+7. **Ask the owner** in one message per round: group the queued questions by member, each with options and your recommendation (at most four questions per round with the question tool; the rest wait for the next round). Never answer a gate for the owner and never merge two members' gates into one approval.
+8. **Relay answers** to the worker that asked (continue it with its context). If a worker is gone (session restarted), start a new worker on the same change: it resumes from `STATUS.md`, `tasks.md` and git (deliver step 1).
+9. **Ship one at a time.** Pass a ship instruction to a worker only when the owner gave it for that member or change (for example «تمومش کن و بفرست» naming the app, or "ship all ready"). Never let two workers merge to main or deploy at the same time: start the next ship after the previous worker reports it pushed and deployed. A change under shared code means every live consumer is redeployed per the project rules.
+10. **Unblock.** After a dependency is archived, tell the waiting member's worker (or a new worker) to merge main and continue; run `aipdk board` again.
+11. **Report** after every round in 3–6 lines in the owner's language: what moved, what is waiting on the owner, what runs now, what waits on what. End every turn with this report, never on a tool call.
+
+## 10. Decision Rules
+Common protocol §5 applies, plus:
+
+- Workers never ask the owner directly; every question and gate comes back through the coordinator.
+- A worktree with uncommitted files and no worker of yours running may hold another session's work: ask the owner before dispatching there.
+- A member behind main is merged by its worker at the start of the work (project rule), not by the coordinator.
+- Ship order follows dependencies: a shared change ships before its consumers; consumers in different apps may ship one after another in any order.
+- A fresh worker per change keeps context small (common protocol §13); continue the same worker only within one change.
+- If two items would edit the same file outside their members' `owns`, stop and ask the owner who owns it.
+
+## 11. Evidence & Assumption Rules
+Common protocol §6 applies, plus:
+
+- The board and the owner reports come from `aipdk board`, the workers' report blocks and git; never from memory. A worker's claim of tests or deploys stands only with the evidence lines it returns.
+
+## 12. Output Contract
+Common protocol §7 applies, plus:
+
+The plan table (step 4); dependencies recorded in the changes' `STATUS.md`; the owner question rounds; a board summary after each round; at session end, a coordinator entry in the project handoff (members, active changes, what waits on what, workers still running).
+
+## 13. Quality Checklist
+Common protocol §8 applies, plus:
+
+- [ ] Every work item belongs to exactly one member and one change.
+- [ ] Every dependency is recorded and respected in dispatch and ship order.
+- [ ] No two workers ran in one worktree, and no two ships overlapped.
+- [ ] Every owner decision was asked, answered and relayed to the right worker.
+
+## 14. Quality / Fatal Gates
+Common protocol §9 applies, plus:
+
+- **FATAL:** dispatching a consumer before its dependency shipped, two concurrent ships, or a ship the owner did not order for that member.
+- **QUALITY:** the plan table (step 4) when it starts more than one worker or adds a dependency.
+
+All gates of each member's changes stay with that change; the coordinator only carries them to the owner.
+
+## 15. Failure & Escalation Rules
+Common protocol §10 applies, plus:
+
+- A worker fails or stops without a report → read the change's `STATUS.md` and git state, tell the owner where it stopped, and start a new worker only after saying so.
+- A merge conflict or failed check during a ship → the worker aborts per project rules; the coordinator pauses all ships and asks the owner.
+
+## 16. Dependencies
+Common protocol §11 applies, plus:
+
+`deliver` (run by every worker), `05_RULES/SPEC-CHANGE-CONTRACT.md` §14, `04_TEMPLATES/WORKER-BRIEF.md`, `04_TEMPLATES/aipdk-workspace.json`, `09_TOOLS/aipdk.mjs board`.
+
+## 17. Next-Skill Routing
+Common protocol §11 applies, plus:
+
+Each work item → a worker running `deliver` in its member's worktree. Cross-member design questions → `architecture-design` (shared contract) or `ux-design` system mode (shared design system) as the first, shared change.
+
+## 18. Minimal Execution Example
+**Input:** owner: "Add a 'share with partner' button to Trip and Movie; it should use a shared component."
+**Execution:** board: shared clean, trip clean, movie 3 behind main. Split: shared → `share-button` (new component in the UI package); trip → `use-share-button` (depends on `shared/share-button`); movie → same. Plan table shown; owner says go. One worker starts (shared); trip and movie wait. Shared worker returns `NEEDS-OWNER`: approve the component prototype (QUALITY). Owner approves; relayed; worker finishes and reports ready to ship. Owner: «تمومش کن و بفرست shared». Shared ships alone; board shows `share-button` archived; two workers start in parallel for trip and movie, each merging main first.
+**Result:** owner report: "Shared button is live. Trip and Movie are now being changed in parallel; nothing is waiting on you."

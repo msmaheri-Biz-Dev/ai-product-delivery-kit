@@ -6,6 +6,7 @@
 - Size: standard
 - Owner: <human owner>
 - Branch: <git branch or n/a>
+- Depends on: none
 - Next: complete proposal.md and spec deltas, then run the clarify step (`change-proposal` §9b)
 
 ## Log

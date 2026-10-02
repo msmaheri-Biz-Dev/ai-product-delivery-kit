@@ -54,3 +54,13 @@ Model token usage (not available inside the agent). Measure on the next change f
 | P6 | The UX spec template was heavy for one screen family, and the owner judged the result by looking, not by reading | lite UX spec form; the prototype is the approval artifact; visual review with screenshots |
 | P7 | Agents' default visual style looked dated to the owner | design brief questions, design direction, modern-minimal default and anti-pattern list |
 | P8 | About 95% of tokens were cache re-reads in long sessions | `deliver` recommends a fresh session per change |
+
+## v0.9.0–v0.9.2 field changes (Trip chat migration, Planner theme migration)
+Fixed in v0.9.1 / v0.9.2: trace per change, owner language to the last message, app folder as root, atomic install, Next refreshed on advance, trace step warning, checkpoints and resume.
+
+First field run of the UI flow (`migrate-theme-layer`, Planner, 2026-10-02): before/after page approved before code (G2), 48 screenshots at 390/1440 in two themes, light and dark, approved after code (G3). Worked as designed.
+
+### Open — for the next version
+| # | Finding | Evidence | Proposed fix |
+|---|---|---|---|
+| O1 | STATUS log lines out of order: an agent wrote a manual `verifying — code done` line before running `aipdk advance … implementing` and `… verifying` | `Prj-planner/delivery/changes/archive/2026-10-02-migrate-theme-layer/STATUS.md` | `aipdk validate` checks that the stage named in each log line never goes backward without a "moved back" reason, and that a manual line names the current stage; `deliver`: write the log line after `advance`, not before |

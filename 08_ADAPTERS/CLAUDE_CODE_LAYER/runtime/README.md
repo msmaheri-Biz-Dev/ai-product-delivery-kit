@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.1
+# AI Product Delivery Kit v0.10.2
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.2 — Parallel by default
+- `coordinate` starts independent members together; an order needs a named dependency, and a pilot-first order is only a second option with its cost stated.
 
 ## v0.10.1 — First coordinator run
 - Workers stop at `READY-TO-DEPLOY`; the coordinator deploys in its own session (background deploys were blocked by the runtime).

@@ -69,4 +69,6 @@ First field run of the UI flow (`migrate-theme-layer`, Planner, 2026-10-02): bef
 | F3 | One round carried 16 decisions (design brief allows 7) | planner round, 22:52 | at most seven owner decisions per round, each item of an "accept all" table counts |
 | F4 | The coordinator ran `git worktree add` and other git commands itself instead of through a worker | 22:12 | the coordinator runs only read-only commands, approved worktree creation and deploys |
 
+| F5 (v0.10.2) | The coordinator recommended "Home first, then Movie and Coach" for three independent theme migrations; two members waited about 20 minutes with no real dependency, and `maxParallel` 3 was partly the cause | coordinator round 2026-10-03 05:59 | parallel is the default; an order needs a named dependency; a pilot-first order is a second option with its cost; slot limits are named as such |
+
 What worked in the first `coordinate` run: independent work ran in parallel (up to three workers), shared code shipped before its consumers, one question queue with recommendations, ships one at a time and only on the owner's order, no lock was worked around, workers checkpointed with WIP commits.

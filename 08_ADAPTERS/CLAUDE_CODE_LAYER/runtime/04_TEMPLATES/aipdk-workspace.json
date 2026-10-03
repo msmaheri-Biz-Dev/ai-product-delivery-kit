@@ -5,6 +5,7 @@
   "rules": "C:/repo/CLAUDE.md",
   "kit": ".claude/aipdk",
   "inbox": "INBOX.md",
+  "staleMinutes": 60,
   "members": [
     { "name": "shared", "worktree": "../repo-wt/shared", "root": "delivery", "owns": ["packages/", "docs/"] },
     { "name": "app-a", "worktree": "../repo-wt/app-a", "root": "app-a/delivery", "owns": ["app-a/"] },

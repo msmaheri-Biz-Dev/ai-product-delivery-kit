@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.7
+# AI Product Delivery Kit v0.10.8
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.8 — Stopped work is visible
+- `aipdk board` prints `STALLED?` with its age when a member's uncommitted work has not moved for `staleMinutes` (default 60), and `shipped but not archived`; `coordinate` reports both and resumes a worker.
 
 ## v0.10.7 — What the owner must see
 - `aipdk board` prints `NO COORDINATOR LOCK` when no session has taken over, and `LATER FOR OWNER`: planned gates the owner still approves or checks later.

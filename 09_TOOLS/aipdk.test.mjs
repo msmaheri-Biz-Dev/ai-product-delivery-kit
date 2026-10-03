@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, coordinatorStart, coordinatorCheck, main } from './aipdk.mjs';
 
@@ -534,4 +535,29 @@ test('v0.10.7: an open MATERIAL question blocks clarified; done tasks at planned
   const r = validateChange(root, 'add-sharing');
   assert.deepEqual(r.errors, []);
   assert.ok(r.warnings.some((w) => /1 task\(s\) done but stage is still planned/.test(w)), r.warnings.join('\n'));
+});
+
+test('v0.10.8: board flags a member whose uncommitted work has stood still, and a shipped change not archived', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
+  const tree = path.join(ws, 'planner');
+  const root = initRoot(path.join(tree, 'delivery'));
+  newChange(root, 'repeat', { noSpecImpact: true, risk: 'low' });
+  setStage(root, 'repeat', 'shipped');
+  const g = (...args) => execFileSync('git', ['-C', tree, ...args], { stdio: 'ignore', env: { ...process.env, GIT_AUTHOR_DATE: '2026-10-03T06:00:00Z', GIT_COMMITTER_DATE: '2026-10-03T06:00:00Z' } });
+  g('init', '-q'); g('add', '-A'); g('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x');
+  const wip = path.join(tree, 'wip.txt');
+  fs.writeFileSync(wip, 'x');
+  const at = new Date('2026-10-03T06:50:00Z');
+  fs.utimesSync(wip, at, at);
+  const f = path.join(ws, 'aipdk-workspace.json');
+  fs.writeFileSync(f, JSON.stringify({ members: [{ name: 'planner', worktree: 'planner', root: 'delivery' }] }));
+  const late = boardWorkspace(f, { now: Date.parse('2026-10-03T13:25:00Z') });
+  assert.equal(late.members[0].idleMinutes, 395);
+  const soon = boardWorkspace(f, { now: Date.parse('2026-10-03T07:10:00Z') });
+  assert.equal(soon.members[0].idleMinutes, 20);
+  const lines = [];
+  main(['board'], ws, (l) => lines.push(l));
+  const t = lines.join('\n');
+  assert.match(t, /STALLED\? 1 uncommitted file\(s\), no activity for \d+h \d+m/);
+  assert.match(t, /shipped but not archived — a worker runs: aipdk archive repeat --apply/);
 });

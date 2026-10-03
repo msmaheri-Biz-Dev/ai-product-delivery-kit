@@ -633,7 +633,7 @@ export function findWorkspace(start, explicit) {
 const git = (cwd, args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 
 /** One row per member: worktree state and its changes; dependencies resolved across members. */
-export function boardWorkspace(file, { gitInfo = true } = {}) {
+export function boardWorkspace(file, { gitInfo = true, now = Date.now() } = {}) {
   const ws = JSON.parse(fs.readFileSync(file, 'utf8'));
   const base = path.dirname(file);
   const members = (ws.members ?? []).map((m) => {
@@ -647,6 +647,14 @@ export function boardWorkspace(file, { gitInfo = true } = {}) {
       row.dirty = dirty == null ? null : dirty.split('\n').filter(Boolean).length;
       const behind = ws.mainBranch ? git(tree, ['rev-list', '--count', `HEAD..${ws.mainBranch}`]) : null;
       row.behindMain = behind == null ? null : Number(behind);
+      // last sign of work: the newest of the last commit and the uncommitted files (a stopped worker leaves both still)
+      const times = [Number(git(tree, ['log', '-1', '--format=%ct']) ?? 0) * 1000];
+      for (const l of (dirty ?? '').split('\n').filter(Boolean)) {
+        const f = path.join(tree, l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop());
+        try { times.push(fs.statSync(f).mtimeMs); } catch { /* deleted file */ }
+      }
+      const last = Math.max(...times);
+      row.idleMinutes = last > 0 ? Math.max(0, Math.floor((now - last) / 60000)) : null;
     }
     if (!root || !isDeliveryRoot(root)) { if (m.root) row.problems.push(`no delivery root at ${m.root} (run aipdk init there)`); return row; }
     row.archived = listDirs(path.join(root, 'changes', 'archive')).map((d) => d.replace(/^\d{4}-\d{2}-\d{2}-/, ''));
@@ -666,8 +674,10 @@ export function boardWorkspace(file, { gitInfo = true } = {}) {
     c.blockedBy.push(open ? `${d} (${open.stage})` : `${d} (not found)`);
   }
   const inbox = readInbox(path.resolve(base, ws.inbox ?? 'INBOX.md'));
-  return { name: ws.name ?? path.basename(base), file, mainBranch: ws.mainBranch ?? null, members, inbox: { new: inbox.New, taken: inbox.Taken.length } };
+  return { name: ws.name ?? path.basename(base), file, mainBranch: ws.mainBranch ?? null, staleMinutes: ws.staleMinutes ?? 60, members, inbox: { new: inbox.New, taken: inbox.Taken.length } };
 }
+
+const age = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`);
 
 const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
 
@@ -726,10 +736,12 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       const g = [m.branch, m.dirty ? `${m.dirty} uncommitted` : m.dirty === 0 ? 'clean' : null, m.behindMain ? `${m.behindMain} behind ${b.mainBranch}` : null].filter(Boolean).join(', ');
       out(`\n${m.name}${g ? `  [${g}]` : ''}`);
       m.problems.forEach((p) => out(`  !  ${p}`));
+      if (m.dirty && m.idleMinutes != null && m.idleMinutes >= b.staleMinutes) out(`  !  STALLED? ${m.dirty} uncommitted file(s), no activity for ${age(m.idleMinutes)} — if no worker of yours runs here, tell the owner and resume a worker on the change (coordinate §15)`);
       if (!m.changes.length && !m.problems.length) out('  (no active change)');
       for (const c of m.changes) {
         out(`  ${c.id}  ${c.stage}  ${c.tasks}${c.blockedBy.length ? `  BLOCKED by ${c.blockedBy.join(', ')}` : ''}`);
         if (c.next) out(`     next: ${c.next}`);
+        if (c.stage === 'shipped') out(`     !  shipped but not archived — a worker runs: aipdk archive ${c.id} --apply`);
         const nq = c.open.questions.length, ng = c.open.gates.length;
         if (nq || ng) {
           out(`     WAITING ON OWNER: ${nq} open question(s), ${ng} open gate(s)${a.questions ? '' : ' — show them with: board --questions'}`);

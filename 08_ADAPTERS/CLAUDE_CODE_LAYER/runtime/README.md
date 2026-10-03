@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.4
+# AI Product Delivery Kit v0.10.5
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.5 — Inbox details
+- A line under an inbox item counts as its detail even without indentation.
 
 ## v0.10.4 — Request inbox
 - `INBOX.md` next to the workspace file: drop bugs, features and changes at any time; `coordinate` picks them up whenever a worker slot is free (`aipdk inbox`, `aipdk inbox take`).

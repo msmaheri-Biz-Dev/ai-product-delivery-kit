@@ -571,7 +571,7 @@ export function readInbox(file) {
     if (/^- \S/.test(l)) {
       const m = /^- (?:\[(bug|feature|change)\]\s*)?(?:([a-z][\w-]*):\s+)?(.*)$/i.exec(l);
       out[sec].push({ type: m[1]?.toLowerCase() ?? null, member: m[2] ?? null, text: m[3], raw: l });
-    } else if (/^\s+\S/.test(l) && out[sec].length) out[sec].at(-1).raw += '\n' + l;
+    } else if (/\S/.test(l) && out[sec].length) out[sec].at(-1).raw += '\n' + l; // any non-empty line continues the item above, indented or not
   }
   return out;
 }

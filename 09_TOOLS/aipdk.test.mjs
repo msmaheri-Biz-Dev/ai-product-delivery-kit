@@ -464,3 +464,15 @@ test('v0.10.4: owner inbox — board shows new requests; take moves one to Taken
   assert.equal(main(['inbox'], ws, (l) => out2.push(l)), 0);
   assert.match(out2.join('\n'), /2 new, 1 taken, 0 done/);
 });
+
+test('v0.10.5: an unindented line under an inbox item is its detail, not lost', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-inbox-'));
+  const f = path.join(dir, 'INBOX.md');
+  fs.writeFileSync(f, '## New\n- [feature] planner: routines\nwhen a task is a routine, show it in its own tab\n\n- [bug] trip: veto\n## Taken\n');
+  const it = readInbox(f);
+  assert.equal(it.New.length, 2);
+  assert.match(it.New[0].raw, /routines\nwhen a task is a routine/);
+  takeInbox(f, 1, { change: 'planner/routines', date: '2026-10-03' });
+  assert.match(readInbox(f).Taken[0].raw, /→ planner\/routines \(2026-10-03\)\nwhen a task is a routine/);
+  assert.doesNotMatch(fs.readFileSync(f, 'utf8').split('## Taken')[0], /when a task is a routine/);
+});

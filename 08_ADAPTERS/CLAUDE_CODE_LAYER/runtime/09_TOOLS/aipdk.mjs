@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 
 export const STAGES = ['proposed', 'clarified', 'approved', 'planned', 'implementing', 'verifying', 'shipped', 'archived', 'abandoned'];
 export const WORKFLOWS = ['change-to-production', 'feature-to-production', 'bug-to-fix', 'idea-to-product', 'idea-to-product-fast', 'knowledge-base-to-rag'];
@@ -554,6 +555,25 @@ export function noteChange(root, id, { next, log, date = today() } = {}) {
 }
 
 // ---------- owner inbox (SPEC-CHANGE-CONTRACT §14) ----------
+// ---------- one coordinator at a time (SPEC-CHANGE-CONTRACT §14) ----------
+const lockFile = (wsFile) => path.join(path.dirname(wsFile), '.aipdk-coordinator.json');
+const readLock = (wsFile) => { try { return JSON.parse(fs.readFileSync(lockFile(wsFile), 'utf8')); } catch { return null; } };
+/** A new coordinator session takes over: newest wins; the previous one retires at its next check. */
+export function coordinatorStart(wsFile, { now = new Date().toISOString() } = {}) {
+  const previous = readLock(wsFile);
+  const lock = { token: randomBytes(6).toString('hex'), since: now, previous: previous ? { token: previous.token, since: previous.since } : null };
+  fs.writeFileSync(lockFile(wsFile), JSON.stringify(lock, null, 2) + '\n');
+  return lock;
+}
+/** Is this session still the coordinator? */
+export function coordinatorCheck(wsFile, token) {
+  const lock = readLock(wsFile);
+  if (!lock) return { current: false, reason: 'no coordinator lock (run: aipdk coordinator start)' };
+  if (lock.token === token) return { current: true, lock };
+  return { current: false, reason: `superseded by coordinator ${lock.token} since ${lock.since}`, lock };
+}
+export const coordinatorInfo = (wsFile) => readLock(wsFile);
+
 const INBOX_SECTIONS = ['New', 'Taken', 'Done'];
 export const inboxPath = (wsFile) => {
   const ws = JSON.parse(fs.readFileSync(wsFile, 'utf8'));
@@ -666,6 +686,9 @@ Usage: node aipdk.mjs <command> [options]
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
+  coordinator start | check <token> | (no argument: show)
+                                    one coordinator per workspace: start takes over (newest wins) and prints
+                                    a token; check exits 3 when another session has taken over
   inbox [take <n> --change m/id] [--json]
                                     the owner's request inbox of a workspace (INBOX.md next to aipdk-workspace.json):
                                     list New items, or move item n to Taken with the change it became
@@ -693,6 +716,8 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
     if (a.json) { out(JSON.stringify(b, null, 2)); return 0; }
     out(`${b.name}  (${path.relative(cwd, f) || f})`);
+    const cl = coordinatorInfo(f);
+    if (cl) out(`coordinator: ${cl.token} since ${cl.since}`);
     for (const m of b.members) {
       const g = [m.branch, m.dirty ? `${m.dirty} uncommitted` : m.dirty === 0 ? 'clean' : null, m.behindMain ? `${m.behindMain} behind ${b.mainBranch}` : null].filter(Boolean).join(', ');
       out(`\n${m.name}${g ? `  [${g}]` : ''}`);
@@ -714,6 +739,24 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     if (b.inbox.new.length) { out(`\nINBOX: ${b.inbox.new.length} new request(s) from the owner — triage them (aipdk inbox):`); b.inbox.new.forEach((it, i) => out(`  ${i + 1}. ${it.raw.split('\n')[0].replace(/^- /, '')}`)); }
     if (waiting) out(`\n${waiting} item(s) wait for the owner. Ask them with their full text, options and recommendation; never only their ids.`);
     return 0;
+  }
+  if (cmd === 'coordinator') {
+    const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+    if (!f) { out('no aipdk-workspace.json found'); return 2; }
+    const sub = a._[1];
+    if (sub === 'start') {
+      const l = coordinatorStart(f);
+      out(`COORDINATOR TOKEN ${l.token} (keep it; pass it to "coordinator check" before every dispatch, relay and ship)`);
+      if (l.previous) out(`took over from ${l.previous.token} (since ${l.previous.since}); that session retires at its next check — the owner can close its window`);
+      return 0;
+    }
+    if (sub === 'check') {
+      const r = coordinatorCheck(f, a._[2]);
+      if (r.current) { out('current coordinator'); return 0; }
+      out(`RETIRE: ${r.reason}. Do not dispatch, relay or ship; tell the owner this session is retired and can be closed.`); return 3;
+    }
+    const l = coordinatorInfo(f);
+    out(l ? `coordinator ${l.token} since ${l.since}` : 'no coordinator lock'); return 0;
   }
   if (cmd === 'inbox') {
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);

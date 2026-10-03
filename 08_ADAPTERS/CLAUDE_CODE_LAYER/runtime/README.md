@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.5
+# AI Product Delivery Kit v0.10.6
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.6 — One coordinator at a time
+- `aipdk coordinator start/check`: a new coordinator session takes over and an older one still open retires at its next step.
 
 ## v0.10.5 — Inbox details
 - A line under an inbox item counts as its detail even without indentation.

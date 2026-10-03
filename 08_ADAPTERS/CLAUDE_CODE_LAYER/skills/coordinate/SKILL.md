@@ -4,7 +4,7 @@ description: "AIPDK INITIATE skill. Be the one agent the owner talks to when a p
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.10.5. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.10.6. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: coordinate
 
@@ -52,6 +52,7 @@ Common protocol §4 applies, plus:
 `node <kit>/09_TOOLS/aipdk.mjs board [--json]`; the runtime's sub-agent tool to start workers in the background and to continue a worker with its context (in Claude Code: the Agent tool with `run_in_background`, and SendMessage to the worker's id); the worker brief `04_TEMPLATES/WORKER-BRIEF.md`; the question tool for the owner. The coordinator does not edit files in member worktrees.
 
 ## 9. Step-by-Step Execution Protocol
+0. **Take over.** At the start of the session (the first `/coordinate` of this conversation, not every loop round), run `aipdk coordinator start` and keep the token it prints for the whole session. It makes this session the only coordinator: an older session still open retires at its next check. Then, **before every dispatch, relay, ship and at the start of every round**, run `aipdk coordinator check <token>`. If it exits 3 (RETIRE), stop at once: no new workers, no relays, no merges or deploys, no questions; tell the owner in one line that a newer coordinator took over and this window can be closed, and end the turn. Workers this session started keep running; their results are in the change files, where the new coordinator finds them.
 1. **Board.** Run `aipdk board --questions`. Note for each member: branch, uncommitted files, commits behind main, active changes, stage, Next, anything BLOCKED, and every open question and open gate (WAITING ON OWNER). **On start and on "continue", every open item that no running worker of yours is about to ask goes into the first owner round** (step 8): questions that an earlier session wrote but never asked are otherwise lost in the files. Trust the open items over the Next line, which can be stale.
 2. **Inbox.** Run `aipdk inbox`. Every New item is a request like one typed in the conversation: classify it (bug, feature, change), find its member(s) and treat it from step 3 on. When an item becomes a change (or several), move it with `aipdk inbox take <n> --change <member>/<change-id>` right away, so it is never picked up twice; an item that is unclear goes to the owner round as a question (with the item's text). Never delete or rewrite inbox lines; move them to Done when the change is archived. **Check the inbox again whenever a worker returns and at the end of every round**, so new requests start as soon as a worker slot is free, without the owner waiting for the current work to finish.
 3. **Split the request** into work items, one per member it touches (a member = one app or the shared code, per `owns` in the workspace file). For each item write one line: member, goal, whether it continues an active change or starts a new one.
@@ -100,6 +101,7 @@ Common protocol §9 applies, plus:
 
 - **FATAL:** dispatching a consumer before its dependency shipped, two concurrent ships, or a ship the owner did not order for that member.
 - **QUALITY:** the plan table (step 5) when it starts more than one worker or adds a dependency.
+- **FATAL:** acting (dispatch, relay, merge, deploy) after `aipdk coordinator check` said RETIRE, or without having taken over with `aipdk coordinator start` (in the field, two coordinator sessions open at once both shipped to main within minutes).
 - **QUALITY:** owner questions or gates that are named in a report but not asked (anti-pattern seen in the field: a resumed session listed "Q1–Q5 and G1/G2 are open" for two apps; the owner never saw the questions).
 - **QUALITY:** an order between items with no named dependency (anti-pattern: making independent members wait for a "first" one without telling the owner the cost).
 

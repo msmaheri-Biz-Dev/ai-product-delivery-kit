@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, coordinatorStart, coordinatorCheck, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -475,4 +475,22 @@ test('v0.10.5: an unindented line under an inbox item is its detail, not lost', 
   takeInbox(f, 1, { change: 'planner/routines', date: '2026-10-03' });
   assert.match(readInbox(f).Taken[0].raw, /→ planner\/routines \(2026-10-03\)\nwhen a task is a routine/);
   assert.doesNotMatch(fs.readFileSync(f, 'utf8').split('## Taken')[0], /when a task is a routine/);
+});
+
+test('v0.10.6: one coordinator per workspace — the newest session takes over, the older one is told to retire', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
+  const f = path.join(ws, 'aipdk-workspace.json');
+  fs.writeFileSync(f, JSON.stringify({ members: [] }));
+  const a = coordinatorStart(f, { now: '2026-10-03T12:00:00Z' });
+  assert.equal(coordinatorCheck(f, a.token).current, true);
+  const b = coordinatorStart(f, { now: '2026-10-03T13:00:00Z' });
+  assert.equal(b.previous.token, a.token);
+  const old = coordinatorCheck(f, a.token);
+  assert.equal(old.current, false);
+  assert.match(old.reason, new RegExp(`superseded by coordinator ${b.token}`));
+  assert.equal(coordinatorCheck(f, b.token).current, true);
+  const lines = [];
+  assert.equal(main(['coordinator', 'check', a.token], ws, (l) => lines.push(l)), 3);
+  assert.match(lines.join('\n'), /RETIRE: superseded/);
+  assert.equal(main(['coordinator', 'check', b.token], ws, () => {}), 0);
 });

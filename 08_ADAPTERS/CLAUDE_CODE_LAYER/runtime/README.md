@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.2
+# AI Product Delivery Kit v0.10.3
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -79,7 +79,7 @@ node <kit>/09_TOOLS/aipdk.mjs validate --all                         # contract 
 node <kit>/09_TOOLS/aipdk.mjs advance add-2fa planned                # change stage only if its conditions hold
 node <kit>/09_TOOLS/aipdk.mjs archive add-2fa [--apply]              # merge deltas into specs
 node <kit>/09_TOOLS/aipdk.mjs trace --change add-2fa                 # requirements of the change with no test naming them
-node <kit>/09_TOOLS/aipdk.mjs board                                  # all apps of a workspace: changes, blocks, git state
+node <kit>/09_TOOLS/aipdk.mjs board --questions                      # all apps of a workspace: changes, blocks, git state, what waits on you
 node <kit>/09_TOOLS/aipdk.mjs check-commit --message "..."           # commit names its change (optional hook: 09_TOOLS/hooks/commit-msg)
 ```
 In a monorepo, set `AIPDK_ROOT` to the folder that holds `delivery/`.
@@ -123,6 +123,10 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.3 — No question left in the background
+- `aipdk board` shows what waits on the owner (`--questions` prints each item in full); `coordinate` asks every open item with its text, options and recommendation, on start and "continue" too.
+- `aipdk note` updates Next after a deploy without a stage change.
 
 ## v0.10.2 — Parallel by default
 - `coordinate` starts independent members together; an order needs a named dependency, and a pilot-first order is only a second option with its cost stated.

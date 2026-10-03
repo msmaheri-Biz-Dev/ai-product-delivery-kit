@@ -27,7 +27,7 @@ REPORT {{member}}/<change-id>
 STAGE: <stage after this turn> (add READY-TO-DEPLOY: <commands> when shipped up to push)
 DONE: <one line per finished step, with evidence: commands and results>
 NEEDS-OWNER:
-- <id>: <question or gate> | options: <a / b / c> | recommend: <x> because <why>
+- <id>: <full question or gate text> | options: <a / b / c> | recommend: <x> because <why>   (the full text, never only the id; also keep it as an `[open]` line in clarifications.md or gates.md)
   (or "none")
 BLOCKED: <member/change it waits for, or "none">
 NEXT: <the next step you will take when continued>

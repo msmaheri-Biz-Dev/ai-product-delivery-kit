@@ -1,4 +1,4 @@
-# Skill Map — v0.10.2
+# Skill Map — v0.10.3
 
 26 skills grouped by the product lifecycle. Several apps in one workspace: start with `coordinate` instead. Start with `$deliver` (Codex) or `/deliver` (Claude Code); it routes to the others. Code-changing work runs inside a change folder (`05_RULES/SPEC-CHANGE-CONTRACT.md`); RAG skills exchange artifacts through `05_RULES/RAG-CROSS-SKILL-CONTRACT.md`. To assess an existing system, use the `system-review` workflow.
 

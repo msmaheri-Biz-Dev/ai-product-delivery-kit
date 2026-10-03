@@ -527,9 +527,30 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
+}
+
+// ---------- open owner items ----------
+/** Open clarifications and open gates of a change, each with its full text (the line as written). */
+export function openItems(c) {
+  const grab = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
+  const questions = grab(c.clar, /^- \[open\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):\s*(.*)$/).map((m) => ({ id: m[1], cls: m[2], text: m[3] }));
+  const gates = grab(c.gates, /^- \[open\] (G\d+) (FATAL|QUALITY):\s*(.*)$/).map((m) => ({ id: m[1], sev: m[2], text: m[3] }));
+  return { questions, gates };
+}
+
+/** Set STATUS Next (and optionally add a log line) without changing the stage. */
+export function noteChange(root, id, { next, log, date = today() } = {}) {
+  const sp = path.join(root, 'changes', id, 'STATUS.md');
+  if (!fs.existsSync(sp)) throw new Error(`no active change "${id}"`);
+  if (!next && !log) throw new Error('note needs --next and/or --log');
+  let s = fs.readFileSync(sp, 'utf8');
+  const eol = eolOf(s);
+  if (next) s = s.replace(/^- Next:.*$/m, `- Next: ${next}`);
+  if (log) s = s.replace(/\s*$/, '') + `${eol}- ${date} ${parseStatus(s).stage} — ${log} (aipdk note)${eol}`;
+  fs.writeFileSync(sp, s);
 }
 
 // ---------- workspace board (SPEC-CHANGE-CONTRACT §14) ----------
@@ -568,7 +589,7 @@ export function boardWorkspace(file, { gitInfo = true } = {}) {
     row.archived = listDirs(path.join(root, 'changes', 'archive')).map((d) => d.replace(/^\d{4}-\d{2}-\d{2}-/, ''));
     row.changes = activeChanges(root).map((id) => {
       const c = loadChange(root, id); const st = parseStatus(c.status); const t = parseTasks(c.tasks);
-      return { id, stage: st.stage, size: st.size, next: st.next, tasks: `${t.filter((x) => x.done).length}/${t.length}`, dependsOn: st.dependsOn, blockedBy: [] };
+      return { id, stage: st.stage, size: st.size, next: st.next, tasks: `${t.filter((x) => x.done).length}/${t.length}`, dependsOn: st.dependsOn, blockedBy: [], open: openItems(c) };
     });
     return row;
   });
@@ -604,9 +625,11 @@ Usage: node aipdk.mjs <command> [options]
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
-  board [--workspace <file>] [--json]
+  note <id> [--next "…"] [--log "…"]   set STATUS Next and/or add a log line without changing the stage
+  board [--workspace <file>] [--questions] [--json]
                                     every member of aipdk-workspace.json: branch, uncommitted files, commits
-                                    behind main, active changes, and changes blocked by an unfinished dependency
+                                    behind main, active changes, changes blocked by an unfinished dependency,
+                                    and what waits on the owner (--questions prints each open question and gate in full)
   show <id>                         print a change's status, gates and tasks
   validate [<id>] [--all] [--specs] [--strict] [--json] [--for <stage>]
                                     check contract conformance (default: --all);
@@ -623,6 +646,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found (see 04_TEMPLATES/aipdk-workspace.json)'); return 2; }
     const b = boardWorkspace(f);
+    const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
     if (a.json) { out(JSON.stringify(b, null, 2)); return 0; }
     out(`${b.name}  (${path.relative(cwd, f) || f})`);
     for (const m of b.members) {
@@ -633,8 +657,17 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       for (const c of m.changes) {
         out(`  ${c.id}  ${c.stage}  ${c.tasks}${c.blockedBy.length ? `  BLOCKED by ${c.blockedBy.join(', ')}` : ''}`);
         if (c.next) out(`     next: ${c.next}`);
+        const nq = c.open.questions.length, ng = c.open.gates.length;
+        if (nq || ng) {
+          out(`     WAITING ON OWNER: ${nq} open question(s), ${ng} open gate(s)${a.questions ? '' : ' — show them with: board --questions'}`);
+          if (a.questions) {
+            c.open.questions.forEach((q) => out(`       ${q.id} (${q.cls}): ${q.text}`));
+            c.open.gates.forEach((g) => out(`       ${g.id} ${g.sev}: ${g.text}`));
+          }
+        }
       }
     }
+    if (waiting) out(`\n${waiting} item(s) wait for the owner. Ask them with their full text, options and recommendation; never only their ids.`);
     return 0;
   }
   if (cmd === 'init') { const r = initRoot(path.resolve(cwd, a.root ?? 'delivery')); out(`initialised ${r}`); return 0; }
@@ -655,6 +688,11 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       const r = advanceChange(root, id, stage, { reason: typeof a.reason === 'string' ? a.reason : undefined, next: typeof a.next === 'string' ? a.next : undefined, date: a.date });
       r.warnings.forEach((w) => out(`WARN  ${w}`));
       out(`${id}: ${r.from} → ${r.to}`); return 0;
+    }
+    case 'note': {
+      const id = a._[1]; if (!id) { out('usage: note <id> [--next "…"] [--log "…"]'); return 2; }
+      noteChange(root, id, { next: typeof a.next === 'string' ? a.next : undefined, log: typeof a.log === 'string' ? a.log : undefined, date: a.date });
+      out(`${id}: STATUS updated`); return 0;
     }
     case 'plan': { const made = planFiles(root, a._[1], a.date); out(made.length ? `added ${made.join(', ')}` : 'tasks.md and context.md already exist'); return 0; }
     case 'list': {

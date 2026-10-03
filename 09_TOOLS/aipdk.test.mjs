@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -416,4 +416,25 @@ test('v0.10.1: a STATUS log that goes back in stage without "moved back" warns',
   const sp = path.join(cdir(root, 'x-y'), 'STATUS.md');
   fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/## Log[\s\S]*$/, bad));
   assert.match(validateChange(root, 'x-y').warnings.join('\n'), /log goes back in stage/);
+});
+
+test('v0.10.3: board lists what waits on the owner in full; note updates Next without a stage change', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
+  const root = initRoot(path.join(ws, 'coach', 'delivery'));
+  newChange(root, 'theme', { noSpecImpact: true, risk: 'low' });
+  write(root, 'theme', 'clarifications.md', '# Clarifications\n- [open] Q1 (MATERIAL): Where does the picker go? Options: a) settings; b) header. Recommend a.\n- [resolved] Q2 (NON-BLOCKING): old\n  - Assumption: x\n');
+  fs.writeFileSync(path.join(ws, 'aipdk-workspace.json'), JSON.stringify({ members: [{ name: 'coach', worktree: 'coach', root: 'delivery' }] }));
+  const lines = [];
+  main(['board', '--questions'], ws, (l) => lines.push(l));
+  const outText = lines.join('\n');
+  assert.match(outText, /WAITING ON OWNER: 1 open question\(s\), 1 open gate\(s\)/);
+  assert.match(outText, /Q1 \(MATERIAL\): Where does the picker go\? Options: a\) settings; b\) header\. Recommend a\./);
+  assert.match(outText, /G1 QUALITY: proposal and spec deltas approved by owner/);
+  assert.doesNotMatch(outText, /Q2/);
+  assert.match(outText, /2 item\(s\) wait for the owner/);
+  noteChange(root, 'theme', { next: 'deployed v1; owner check pending', log: 'deployed v1', date: '2026-10-03' });
+  const st = fs.readFileSync(path.join(cdir(root, 'theme'), 'STATUS.md'), 'utf8');
+  assert.match(st, /- Stage: proposed/);
+  assert.match(st, /- Next: deployed v1; owner check pending/);
+  assert.match(st, /- 2026-10-03 proposed — deployed v1 \(aipdk note\)/);
 });

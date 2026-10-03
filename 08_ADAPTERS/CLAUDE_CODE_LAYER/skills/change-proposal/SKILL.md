@@ -4,7 +4,7 @@ description: "AIPDK SPECIFY skill. Turn a requested change into one on-disk work
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.10.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.10.1. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: change-proposal
 
@@ -68,6 +68,8 @@ Common protocol §4 applies, plus:
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
+
+- Resolve every MATERIAL question that changes scope (split, in or out, which variant) before asking for proposal approval (G1); an approval given while scope was open is void when the scope changes.
 
 - One change = one coherent, independently shippable behavior shift. If the what-changes list has unrelated bullets, split into multiple changes.
 - A change that alters a shared contract (package, API used by another app) must list the consumer and add a QUALITY gate for its owner.

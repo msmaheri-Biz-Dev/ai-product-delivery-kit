@@ -61,6 +61,8 @@ Common protocol §4 applies, plus:
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
 
+- Resolve every MATERIAL question that changes scope (split, in or out, which variant) before asking for proposal approval (G1); an approval given while scope was open is void when the scope changes.
+
 - One change = one coherent, independently shippable behavior shift. If the what-changes list has unrelated bullets, split into multiple changes.
 - A change that alters a shared contract (package, API used by another app) must list the consumer and add a QUALITY gate for its owner.
 - Never MODIFY a requirement to match new code "because the code does it now"; state the behavior change explicitly in the proposal.

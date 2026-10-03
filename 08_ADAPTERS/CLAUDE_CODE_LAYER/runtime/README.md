@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.0
+# AI Product Delivery Kit v0.10.1
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,11 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.1 — First coordinator run
+- Workers stop at `READY-TO-DEPLOY`; the coordinator deploys in its own session (background deploys were blocked by the runtime).
+- Scope questions before approval gates; at most seven owner decisions per round; the coordinator runs only read-only commands, approved worktree creation and deploys.
+- `aipdk validate` warns when a STATUS log goes back in stage.
 
 ## v0.10.0 — Multi-app coordination
 - New skill `coordinate`: one agent for several apps; per-app workers in parallel, one owner question queue, dependency order, one ship at a time.

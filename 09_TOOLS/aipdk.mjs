@@ -32,6 +32,21 @@ export function loadBudgets(root) {
   } catch { return { ...DEFAULT_BUDGETS }; }
 }
 const statusLogLines = (status) => (/## Log\s*\n([\s\S]*)$/.exec(stripComments(status ?? ''))?.[1] ?? '').split('\n').filter((l) => /^\s*- /.test(l)).length;
+/** Log lines whose stage goes backward without "moved back" (a manual line written before `aipdk advance`). */
+export function logOrderProblems(status) {
+  const log = (/## Log\s*\n([\s\S]*)$/.exec(stripComments(status ?? ''))?.[1] ?? '').split('\n');
+  const out = [];
+  let prev = -1, prevStage = null;
+  for (const l of log) {
+    const m = /^\s*- \d{4}-\d{2}-\d{2} (\S+)\s+—\s*(.*)$/.exec(l);
+    if (!m) continue;
+    const i = STAGES.indexOf(m[1]);
+    if (i < 0) continue; // "(none)" and other notes
+    if (i < prev && !/moved back/i.test(m[2])) out.push(`"${m[1]}" after "${prevStage}"`);
+    prev = i; prevStage = m[1];
+  }
+  return out;
+}
 
 // ---------- spec parsing ----------
 /** Split a spec (or delta section) into ordered segments: text runs and requirement blocks. */
@@ -285,6 +300,7 @@ export function validateChange(root, id, { asStage } = {}) {
   }
   const sec = /^- Security \/ privacy:\s*(.*)$/m.exec(prop)?.[1]?.trim() ?? '';
   if (sec && !/^(none|n\/a|no\b|-)/i.test(sec) && c.gates != null && !/security/i.test(stripComments(c.gates))) W('proposal names a security/privacy impact but gates.md has no security gate (security-review §2)');
+  for (const p of logOrderProblems(c.status)) W(`STATUS.md log goes back in stage: ${p} without "moved back" — write the log line after aipdk advance, not before`);
   const logLines = statusLogLines(c.status);
   if (logLines > budgets.statusLogLines) W(`STATUS.md log has ${logLines} lines (budget ${budgets.statusLogLines}) — move older lines to STATUS-HISTORY.md`);
   return { errors, warnings, change: c, status: st };

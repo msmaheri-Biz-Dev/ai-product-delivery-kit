@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -404,4 +404,16 @@ test('v0.10.0: board shows every member, its git state and cross-member blocks',
   const lines = [];
   assert.equal(main(['board'], trip.tree, (l) => lines.push(l)), 0);
   assert.match(lines.join('\n'), /other  proposed  0\/0  BLOCKED by movie\/x/);
+});
+
+test('v0.10.1: a STATUS log that goes back in stage without "moved back" warns', () => {
+  const ok = '## Log\n\n- 2026-10-02 proposed — scaffolded\n- 2026-10-02 (none) — baseline\n- 2026-10-02 planned — from approved (aipdk advance)\n- 2026-10-02 implementing — from planned (aipdk advance)\n- 2026-10-02 planned — moved back: plan was wrong (aipdk advance)\n';
+  assert.deepEqual(logOrderProblems(ok), []);
+  const bad = '## Log\n\n- 2026-10-02 planned — from approved (aipdk advance)\n- 2026-10-02 verifying — code done (coding)\n- 2026-10-02 implementing — from planned (aipdk advance)\n- 2026-10-02 verifying — from implementing (aipdk advance)\n';
+  assert.deepEqual(logOrderProblems(bad), ['"implementing" after "verifying"']);
+  const root = setup();
+  newChange(root, 'x-y', { noSpecImpact: true, risk: 'low' });
+  const sp = path.join(cdir(root, 'x-y'), 'STATUS.md');
+  fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/## Log[\s\S]*$/, bad));
+  assert.match(validateChange(root, 'x-y').warnings.join('\n'), /log goes back in stage/);
 });

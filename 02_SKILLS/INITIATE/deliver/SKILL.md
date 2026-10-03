@@ -67,7 +67,7 @@ Common protocol §4 applies, plus:
    | verified | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
 
 4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly: ask for approval of the handling, and ask for a named risk acceptance only when the owner proceeds without full mitigation. Never infer approval from silence or a generic "ok" on a FATAL gate.
-5. **Persist after every step:** change the stage only with `aipdk advance <id> <stage>` (it refuses when the stage being entered is not satisfied); update `Next` and add a `Log` line. Never chain a stage change after a validate that only warned.
+5. **Persist after every step:** change the stage only with `aipdk advance <id> <stage>` (it refuses when the stage being entered is not satisfied); update `Next` and add a `Log` line **after** the advance, never before it (a manual line naming a later stage than the change has reached makes the log go backward; `aipdk validate` warns). Never chain a stage change after a validate that only warned.
 6. **Report** to the owner in 2–4 lines, always in the language the owner writes in: stage reached, what's waiting on them (if anything), next step.
 7. **Session end — handoff:** stop background processes you started, or list them (common protocol §14); derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.
 
@@ -78,7 +78,7 @@ Common protocol §5 applies, plus:
 - Start a fresh session for each new change and resume from the handoff and `STATUS.md`; do not carry one long conversation across changes (in the field, re-reading a long session was about 95% of all tokens).
 - Declare `Size: light` only when contract §11 holds; a change that spans several screens or modules is standard even when its risk is low.
 - Advance at most to the next human gate per turn unless the owner asked to run through (and never through a FATAL gate).
-- **As a worker of `coordinate`** (a worker brief is your prompt): never ask the owner; at every gate or question, stop and return the brief's report block; ship only when the coordinator says the owner ordered it for your member.
+- **As a worker of `coordinate`** (a worker brief is your prompt): never ask the owner; at every gate or question, stop and return the brief's report block; ship only when the coordinator says the owner ordered it for your member, and stop before the deploy: report `READY-TO-DEPLOY` with the exact commands; the coordinator deploys.
 - Project agent rules (CLAUDE.md/AGENTS.md) override Kit defaults for git, branches, deploy commands and confirmations; Kit gates still apply on top.
 - If a routed skill finds an upstream artifact invalid, move the change backward one stage, log why, and route accordingly.
 

@@ -1,6 +1,6 @@
-# Skill Maturity Coverage — v0.10.0
+# Skill Maturity Coverage — v0.10.1
 
-26 skills (v0.10.0 adds `coordinate`, new and not yet field-tested; the other 25 unchanged from v0.7.0; v0.8.0 moved shared rules to `05_RULES/COMMON-PROTOCOL.md` without changing any method). Consolidation preserved every audited method verbatim in `references/`; the audit level of a consolidated skill is the lowest of the skills it absorbed.
+26 skills (v0.10.0 adds `coordinate`, one real run on a five-app suite (v0.10.1 fixes its findings); the other 25 unchanged from v0.7.0; v0.8.0 moved shared rules to `05_RULES/COMMON-PROTOCOL.md` without changing any method). Consolidation preserved every audited method verbatim in `references/`; the audit level of a consolidated skill is the lowest of the skills it absorbed.
 
 ## Audited or consolidated from audited skills — 21/25 (plus 3 field-tested below)
 - DEFINE: `discovery` (v0.4.1 + v0.6.0), `requirements` (v0.4.1 + v0.4.2 + v0.6.0), `backlog` (v0.6.0)

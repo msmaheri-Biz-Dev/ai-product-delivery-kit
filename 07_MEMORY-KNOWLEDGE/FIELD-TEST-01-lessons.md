@@ -60,7 +60,13 @@ Fixed in v0.9.1 / v0.9.2: trace per change, owner language to the last message, 
 
 First field run of the UI flow (`migrate-theme-layer`, Planner, 2026-10-02): before/after page approved before code (G2), 48 screenshots at 390/1440 in two themes, light and dark, approved after code (G3). Worked as designed.
 
-### Open — for the next version
+### Fixed in v0.10.1 (O1 and the first `coordinate` run, Ma suite, 2026-10-02)
 | # | Finding | Evidence | Proposed fix |
 |---|---|---|---|
-| O1 | STATUS log lines out of order: an agent wrote a manual `verifying — code done` line before running `aipdk advance … implementing` and `… verifying` | `Prj-planner/delivery/changes/archive/2026-10-02-migrate-theme-layer/STATUS.md` | `aipdk validate` checks that the stage named in each log line never goes backward without a "moved back" reason, and that a manual line names the current stage; `deliver`: write the log line after `advance`, not before |
+| O1 | STATUS log lines out of order: an agent wrote a manual `verifying — code done` line before running `aipdk advance … implementing` and `… verifying` | `Prj-planner/delivery/changes/archive/2026-10-02-migrate-theme-layer/STATUS.md` | `aipdk validate` warns when the log goes back in stage without "moved back"; `deliver` writes the log line after `advance` |
+| F1 | Claude Code's auto mode blocked both production deploys run by background workers ("Production Deploy"); a deploy run in the coordinator's own session after the owner's direct message went through | coordinator transcript 2026-10-02 22:18 and 23:01 | workers stop at READY-TO-DEPLOY; the coordinator deploys in its own session; if blocked, the owner orders it directly or allows the exact commands |
+| F2 | The coordinator asked the owner to approve a proposal (G1) before asking whether to split the change | trip round, 22:41 | scope questions go in an earlier round than the approval gate; `change-proposal`: G1 only after scope is settled |
+| F3 | One round carried 16 decisions (design brief allows 7) | planner round, 22:52 | at most seven owner decisions per round, each item of an "accept all" table counts |
+| F4 | The coordinator ran `git worktree add` and other git commands itself instead of through a worker | 22:12 | the coordinator runs only read-only commands, approved worktree creation and deploys |
+
+What worked in the first `coordinate` run: independent work ran in parallel (up to three workers), shared code shipped before its consumers, one question queue with recommendations, ships one at a time and only on the owner's order, no lock was worked around, workers checkpointed with WIP commits.

@@ -256,7 +256,7 @@ export function validateChange(root, id, { asStage } = {}) {
 
   // clarifications & gates
   const clar = parseClarifications(c.clar);
-  if (at('clarified')) clar.filter((q) => q.cls === 'BLOCKING' && q.state === 'open').forEach((q) => E(`clarified+ with open BLOCKING ${q.id}`));
+  if (at('clarified')) clar.filter((q) => q.cls !== 'NON-BLOCKING' && q.state === 'open').forEach((q) => E(`clarified+ with open ${q.cls} ${q.id}`));
   clar.filter((q) => !['open', 'resolved'].includes(q.state)).forEach((q) => E(`${q.id}: state must be open|resolved`));
   const gates = parseGates(c.gates);
   gates.filter((g) => !['open', 'planned', 'resolved', 'accepted'].includes(g.state)).forEach((g) => E(`${g.id}: state must be open|planned|resolved|accepted`));
@@ -282,6 +282,7 @@ export function validateChange(root, id, { asStage } = {}) {
       ids.filter((x) => !known.has(x)).forEach((x) => E(`task ${t.num}: unknown requirement ${x}`));
     }
     if (at('verifying')) tasks.filter((t) => !t.done).forEach((t) => E(`verifying+ with unchecked task ${t.num}`));
+    if (!asStage && st.stage === 'planned' && tasks.some((t) => t.done)) W(`${tasks.filter((t) => t.done).length} task(s) done but stage is still planned — run: aipdk advance ${id} implementing`);
     if (at('shipped')) {
       const ev = /## Evidence\s*\n([\s\S]*)$/.exec(c.tasks)?.[1] ?? '';
       if (!hasContent(ev)) E('shipped+ requires content under tasks.md "## Evidence"');
@@ -539,7 +540,9 @@ export function openItems(c) {
   const grab = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
   const questions = grab(c.clar, /^- \[open\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):\s*(.*)$/).map((m) => ({ id: m[1], cls: m[2], text: m[3] }));
   const gates = grab(c.gates, /^- \[open\] (G\d+) (FATAL|QUALITY):\s*(.*)$/).map((m) => ({ id: m[1], sev: m[2], text: m[3] }));
-  return { questions, gates };
+  // planned gates the owner still has to approve or check later (screenshots after code, SQL before a migration)
+  const later = grab(c.gates, /^- \[planned\] (G\d+) (FATAL|QUALITY):\s*(.*)$/).filter((m) => /\bowner\b/i.test(m[3]) && /approv|check|confirm|sees|runs/i.test(m[3])).map((m) => ({ id: m[1], sev: m[2], text: m[3] }));
+  return { questions, gates, later };
 }
 
 /** Set STATUS Next (and optionally add a log line) without changing the stage. */
@@ -718,6 +721,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     out(`${b.name}  (${path.relative(cwd, f) || f})`);
     const cl = coordinatorInfo(f);
     if (cl) out(`coordinator: ${cl.token} since ${cl.since}`);
+    else out('NO COORDINATOR LOCK — a coordinator session must run "aipdk coordinator start" now, before any dispatch, relay, merge or deploy (coordinate step 0)');
     for (const m of b.members) {
       const g = [m.branch, m.dirty ? `${m.dirty} uncommitted` : m.dirty === 0 ? 'clean' : null, m.behindMain ? `${m.behindMain} behind ${b.mainBranch}` : null].filter(Boolean).join(', ');
       out(`\n${m.name}${g ? `  [${g}]` : ''}`);
@@ -733,6 +737,10 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
             c.open.questions.forEach((q) => out(`       ${q.id} (${q.cls}): ${q.text}`));
             c.open.gates.forEach((g) => out(`       ${g.id} ${g.sev}: ${g.text}`));
           }
+        }
+        if (c.open.later?.length) {
+          out(`     LATER FOR OWNER (planned): ${c.open.later.map((g) => g.id).join(', ')}${a.questions ? '' : ' — show them with: board --questions'}`);
+          if (a.questions) c.open.later.forEach((g) => out(`       ${g.id} ${g.sev}: ${g.text}`));
         }
       }
     }

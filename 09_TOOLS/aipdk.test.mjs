@@ -494,3 +494,44 @@ test('v0.10.6: one coordinator per workspace — the newest session takes over, 
   assert.match(lines.join('\n'), /RETIRE: superseded/);
   assert.equal(main(['coordinator', 'check', b.token], ws, () => {}), 0);
 });
+
+test('v0.10.7: board warns without a coordinator lock and lists planned gates the owner still has to approve', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
+  const root = initRoot(path.join(ws, 'planner', 'delivery'));
+  newChange(root, 'repeat', { noSpecImpact: true, risk: 'low' });
+  write(root, 'repeat', 'gates.md', '- [resolved] G1 QUALITY: proposal approved by owner\n- [planned] G2 QUALITY: post-code screenshots approved by owner before ship\n- [planned] G3 FATAL: regression test before deploy\n');
+  const f = path.join(ws, 'aipdk-workspace.json');
+  fs.writeFileSync(f, JSON.stringify({ members: [{ name: 'planner', worktree: 'planner', root: 'delivery' }] }));
+  let lines = [];
+  main(['board', '--questions'], ws, (l) => lines.push(l));
+  let t = lines.join('\n');
+  assert.match(t, /NO COORDINATOR LOCK/);
+  assert.match(t, /LATER FOR OWNER \(planned\): G2\n/);
+  assert.match(t, /G2 QUALITY: post-code screenshots approved by owner before ship/);
+  assert.doesNotMatch(t, /G3 FATAL/);
+  coordinatorStart(f, { now: '2026-10-03T12:00:00Z' });
+  lines = [];
+  main(['board'], ws, (l) => lines.push(l));
+  t = lines.join('\n');
+  assert.doesNotMatch(t, /NO COORDINATOR LOCK/);
+  assert.match(t, /LATER FOR OWNER \(planned\): G2 — show them with: board --questions/);
+});
+
+test('v0.10.7: an open MATERIAL question blocks clarified; done tasks at planned warn', () => {
+  const root = setup();
+  newChange(root, 'add-sharing', { capabilities: ['trips'] });
+  fs.writeFileSync(path.join(cdir(root, 'add-sharing'), 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'clarifications.md', '- [open] Q8 (MATERIAL): login name of the admin?\n');
+  setStage(root, 'add-sharing', 'clarified');
+  assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open MATERIAL Q8/.test(e)));
+  write(root, 'add-sharing', 'clarifications.md', '- [resolved] Q8 (MATERIAL): login name of the admin?\n  - Answer: admin — owner, 2026-10-03\n');
+  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  setStage(root, 'add-sharing', 'planned');
+  planFiles(root, 'add-sharing');
+  write(root, 'add-sharing', 'tasks.md', '## 1. Build\n- [x] 1.1 share endpoint (REQ-TRIP-004)\n- [ ] 1.2 path guard (REQ-TRIP-002)\n\n## Evidence\n');
+  write(root, 'add-sharing', 'context.md', '# Context\n\n## Relevant code\n- src/routes/trips.js — routes\n');
+  const r = validateChange(root, 'add-sharing');
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => /1 task\(s\) done but stage is still planned/.test(w)), r.warnings.join('\n'));
+});

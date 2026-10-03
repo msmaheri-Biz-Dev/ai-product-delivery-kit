@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.6
+# AI Product Delivery Kit v0.10.7
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,11 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.7 — What the owner must see
+- `aipdk board` prints `NO COORDINATOR LOCK` when no session has taken over, and `LATER FOR OWNER`: planned gates the owner still approves or checks later.
+- `coordinate`: links for a decision go in the message text (clickable) and the artifact is opened; standing ship orders count only when written in the handoff; "verified" before the next ship means the post-deploy smoke passed; ff-only updates and its own handoff entries are allowed to the coordinator.
+- `clarified` refuses an open MATERIAL question; validate warns when tasks are done but the stage is still `planned`.
 
 ## v0.10.6 — One coordinator at a time
 - `aipdk coordinator start/check`: a new coordinator session takes over and an older one still open retires at its next step.

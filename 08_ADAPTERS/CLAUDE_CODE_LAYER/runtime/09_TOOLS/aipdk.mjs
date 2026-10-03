@@ -553,6 +553,46 @@ export function noteChange(root, id, { next, log, date = today() } = {}) {
   fs.writeFileSync(sp, s);
 }
 
+// ---------- owner inbox (SPEC-CHANGE-CONTRACT §14) ----------
+const INBOX_SECTIONS = ['New', 'Taken', 'Done'];
+export const inboxPath = (wsFile) => {
+  const ws = JSON.parse(fs.readFileSync(wsFile, 'utf8'));
+  return path.resolve(path.dirname(wsFile), ws.inbox ?? 'INBOX.md');
+};
+/** Items per section; an item is a "- " line, continuation lines are indented. */
+export function readInbox(file) {
+  const out = { New: [], Taken: [], Done: [] };
+  if (!fs.existsSync(file)) return out;
+  let sec = null;
+  for (const l of lines(stripComments(fs.readFileSync(file, 'utf8')))) {
+    const h = /^##\s+(\S+)/.exec(l);
+    if (h) { sec = INBOX_SECTIONS.includes(h[1]) ? h[1] : null; continue; }
+    if (!sec) continue;
+    if (/^- \S/.test(l)) {
+      const m = /^- (?:\[(bug|feature|change)\]\s*)?(?:([a-z][\w-]*):\s+)?(.*)$/i.exec(l);
+      out[sec].push({ type: m[1]?.toLowerCase() ?? null, member: m[2] ?? null, text: m[3], raw: l });
+    } else if (/^\s+\S/.test(l) && out[sec].length) out[sec].at(-1).raw += '\n' + l;
+  }
+  return out;
+}
+/** Move a New item (1-based) to Taken with the change it became; re-reads the file right before writing. */
+export function takeInbox(file, n, { change, date = today() } = {}) {
+  if (!change) throw new Error('inbox take needs --change <member>/<change-id> (or "several: a/x, b/y")');
+  const text = fs.readFileSync(file, 'utf8');
+  const items = readInbox(file);
+  const it = items.New[n - 1];
+  if (!it) throw new Error(`no New item #${n} (there are ${items.New.length})`);
+  const eol = eolOf(text);
+  let t = text.replace(it.raw.split('\n').join(eol) + eol, '');
+  if (t === text) t = text.replace(it.raw.split('\n').join(eol), '');
+  const [first, ...rest] = it.raw.split('\n');
+  const taken = [`${first} → ${change} (${date})`, ...rest].join(eol);
+  if (/^## Taken\s*$/m.test(t)) t = t.replace(/^## Taken\s*$/m, (h) => `${h}${eol}${taken}`);
+  else t = t.replace(/\s*$/, '') + `${eol}${eol}## Taken${eol}${taken}${eol}`;
+  fs.writeFileSync(file, t);
+  return taken;
+}
+
 // ---------- workspace board (SPEC-CHANGE-CONTRACT §14) ----------
 /** Nearest aipdk-workspace.json upward from start, or the explicit file. */
 export function findWorkspace(start, explicit) {
@@ -602,7 +642,8 @@ export function boardWorkspace(file, { gitInfo = true } = {}) {
     const open = other.changes.find((x) => x.id === id);
     c.blockedBy.push(open ? `${d} (${open.stage})` : `${d} (not found)`);
   }
-  return { name: ws.name ?? path.basename(base), file, mainBranch: ws.mainBranch ?? null, members };
+  const inbox = readInbox(path.resolve(base, ws.inbox ?? 'INBOX.md'));
+  return { name: ws.name ?? path.basename(base), file, mainBranch: ws.mainBranch ?? null, members, inbox: { new: inbox.New, taken: inbox.Taken.length } };
 }
 
 const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
@@ -625,6 +666,9 @@ Usage: node aipdk.mjs <command> [options]
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
+  inbox [take <n> --change m/id] [--json]
+                                    the owner's request inbox of a workspace (INBOX.md next to aipdk-workspace.json):
+                                    list New items, or move item n to Taken with the change it became
   note <id> [--next "…"] [--log "…"]   set STATUS Next and/or add a log line without changing the stage
   board [--workspace <file>] [--questions] [--json]
                                     every member of aipdk-workspace.json: branch, uncommitted files, commits
@@ -667,7 +711,19 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
         }
       }
     }
+    if (b.inbox.new.length) { out(`\nINBOX: ${b.inbox.new.length} new request(s) from the owner — triage them (aipdk inbox):`); b.inbox.new.forEach((it, i) => out(`  ${i + 1}. ${it.raw.split('\n')[0].replace(/^- /, '')}`)); }
     if (waiting) out(`\n${waiting} item(s) wait for the owner. Ask them with their full text, options and recommendation; never only their ids.`);
+    return 0;
+  }
+  if (cmd === 'inbox') {
+    const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+    if (!f) { out('no aipdk-workspace.json found'); return 2; }
+    const file = inboxPath(f);
+    if (a._[1] === 'take') { out(`taken: ${takeInbox(file, Number(a._[2]), { change: typeof a.change === 'string' ? a.change : undefined, date: a.date })}`); return 0; }
+    const items = readInbox(file);
+    if (a.json) { out(JSON.stringify(items, null, 2)); return 0; }
+    out(`${path.relative(cwd, file) || file}: ${items.New.length} new, ${items.Taken.length} taken, ${items.Done.length} done`);
+    items.New.forEach((it, i) => out(`  ${i + 1}. ${it.raw.replace(/^- /, '')}`));
     return 0;
   }
   if (cmd === 'init') { const r = initRoot(path.resolve(cwd, a.root ?? 'delivery')); out(`initialised ${r}`); return 0; }

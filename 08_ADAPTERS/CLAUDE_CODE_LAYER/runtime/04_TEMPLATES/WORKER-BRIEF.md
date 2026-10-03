@@ -1,5 +1,5 @@
 # Worker brief — {{member}}
-<!-- Filled by `coordinate` (step 5) and passed as the whole prompt to one background worker. One worker per change, one per worktree. -->
+<!-- Filled by `coordinate` (step 6) and passed as the whole prompt to one background worker. One worker per change, one per worktree. -->
 
 You are the delivery agent for **{{member}}** in a multi-app workspace. A coordinator agent talks to the owner; you do not.
 

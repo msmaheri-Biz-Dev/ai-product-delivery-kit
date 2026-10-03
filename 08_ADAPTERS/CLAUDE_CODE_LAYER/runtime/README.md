@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.3
+# AI Product Delivery Kit v0.10.4
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -41,7 +41,7 @@ Full list with purposes: `SKILL-MAP.md` (includes the v0.6.0 → v0.7.0 mapping 
 
 Existing codebase? Use `change-to-production`; `spec-baseline` captures a capability's current behavior only when a change first touches it. New product? `idea-to-product` runs discovery → requirements (PRD) → UX → architecture → backlog, and each story then runs as a change; the first change is a walking skeleton. Want an assessment of an existing system? `system-review` runs architecture, security, code and test-coverage reviews and returns a prioritized list of changes.
 
-**Several apps, one agent:** with an `aipdk-workspace.json` above the worktrees, run `coordinate` and give it all requests. It splits them per app, orders them by dependency (shared code first), runs one worker per change in parallel, brings every question back in one queue, and ships one app at a time on your order. `aipdk board` shows where everything stands.
+**Several apps, one agent:** with an `aipdk-workspace.json` above the worktrees, run `coordinate` and give it all requests. You can also drop requests into `INBOX.md` at any time; the coordinator picks them up as soon as a worker is free. It splits them per app, orders them by dependency (shared code first), runs one worker per change in parallel, brings every question back in one queue, and ships one app at a time on your order. `aipdk board` shows where everything stands.
 
 **UI work:** `ux-design` asks the owner a short design brief first, fixes a design direction and token-based design system once per product, prototypes each screen change before code, and reviews screenshots (phone and desktop, light and dark) after code. Default look: modern minimal (`references/visual-minimal.md`).
 
@@ -123,6 +123,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.10.4 — Request inbox
+- `INBOX.md` next to the workspace file: drop bugs, features and changes at any time; `coordinate` picks them up whenever a worker slot is free (`aipdk inbox`, `aipdk inbox take`).
 
 ## v0.10.3 — No question left in the background
 - `aipdk board` shows what waits on the owner (`--questions` prints each item in full); `coordinate` asks every open item with its text, options and recommendation, on start and "continue" too.

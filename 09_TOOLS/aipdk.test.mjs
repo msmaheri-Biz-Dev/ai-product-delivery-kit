@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -437,4 +437,30 @@ test('v0.10.3: board lists what waits on the owner in full; note updates Next wi
   assert.match(st, /- Stage: proposed/);
   assert.match(st, /- Next: deployed v1; owner check pending/);
   assert.match(st, /- 2026-10-03 proposed — deployed v1 \(aipdk note\)/);
+});
+
+test('v0.10.4: owner inbox — board shows new requests; take moves one to Taken with its change', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
+  initRoot(path.join(ws, 'trip', 'delivery'));
+  fs.writeFileSync(path.join(ws, 'aipdk-workspace.json'), JSON.stringify({ members: [{ name: 'trip', worktree: 'trip', root: 'delivery' }] }));
+  const inbox = path.join(ws, 'INBOX.md');
+  fs.writeFileSync(inbox, '# Inbox\n<!-- format -->\n\n## New\n- [bug] trip: veto is ignored when a trip is created\n  seen on 2026-10-03 on the phone\n- [feature] planner: weekly summary\n- make the login page faster\n\n## Taken\n\n## Done\n');
+  let it = readInbox(inbox);
+  assert.equal(it.New.length, 3);
+  assert.deepEqual([it.New[0].type, it.New[0].member, it.New[1].member, it.New[2].member], ['bug', 'trip', 'planner', null]);
+  assert.match(it.New[0].raw, /seen on 2026-10-03/);
+  const lines = [];
+  main(['board'], ws, (l) => lines.push(l));
+  assert.match(lines.join('\n'), /INBOX: 3 new request\(s\)/);
+  takeInbox(inbox, 1, { change: 'trip/fix-veto-ignored', date: '2026-10-03' });
+  it = readInbox(inbox);
+  assert.equal(it.New.length, 2);
+  assert.equal(it.Taken.length, 1);
+  assert.match(it.Taken[0].raw, /veto is ignored when a trip is created → trip\/fix-veto-ignored \(2026-10-03\)/);
+  assert.match(it.Taken[0].raw, /\n  seen on 2026-10-03 on the phone/, 'details move with the item');
+  assert.equal(fs.readFileSync(inbox, 'utf8').match(/seen on 2026-10-03/g).length, 1);
+  assert.throws(() => takeInbox(inbox, 5, { change: 'x/y' }), /no New item #5/);
+  const out2 = [];
+  assert.equal(main(['inbox'], ws, (l) => out2.push(l)), 0);
+  assert.match(out2.join('\n'), /2 new, 1 taken, 0 done/);
 });

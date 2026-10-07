@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Bash", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/aipdk/09_TOOLS/hooks/aipdk-hook.mjs\" pre-bash" }] },
+      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/aipdk/09_TOOLS/hooks/aipdk-hook.mjs\" pre-edit" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/aipdk/09_TOOLS/hooks/aipdk-hook.mjs\" stop" }] }
+    ]
+  }
+}

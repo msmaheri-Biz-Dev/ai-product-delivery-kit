@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای نصب — AI Product Delivery Kit v0.10.10
+# راهنمای نصب — AI Product Delivery Kit v0.11.0
 
 این راهنما کیت را روی **Claude Code** یا **Codex** نصب می‌کند. نصب حدود دو دقیقه طول می‌کشد.
 

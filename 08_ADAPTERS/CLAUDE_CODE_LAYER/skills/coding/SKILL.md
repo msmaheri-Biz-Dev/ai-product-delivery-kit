@@ -4,7 +4,7 @@ description: "AIPDK BUILD skill. Implement approved behavior with minimal, maint
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.10.10. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.11.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: coding
 
@@ -39,7 +39,7 @@ Common protocol §4 applies.
 ## 9. Step-by-Step Execution Protocol
 1. Read local project instructions and relevant code before editing. Identify affected contracts, tests, and data paths.
 2. Restate implementation intent and verify no unresolved Fatal Gate blocks the change.
-3. Make the smallest coherent change; reuse existing abstractions before introducing new ones.
+3. Make the smallest coherent change. Before writing new code, climb the **build-less ladder** and stop at the first rung that holds: (1) is it needed at all for the approved behavior? (2) does the codebase already do it? reuse it; (3) does the language's standard library do it? (4) does the platform do it (browser, runtime, database, framework)? (5) does a dependency the project already has do it? (6) is it one expression? (7) only then write the least code that works. Read the relevant code first; the ladder makes the solution small, not the reading. Never cut input validation at trust boundaries, data-loss handling, security or accessibility. A shortcut taken on purpose is marked in the code with `deferred:` and a reason, so it can be found later.
 4. Handle validation, authorization, errors, concurrency, secrets, and logging according to project rules.
 5. Add/update automated tests alongside behavior; include regression case for bugs.
 6. Run relevant formatter/linter/typecheck/tests and capture evidence.

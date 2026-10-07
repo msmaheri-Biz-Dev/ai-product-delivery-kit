@@ -4,7 +4,7 @@ description: "AIPDK INITIATE skill. Initialize a project so subsequent skills op
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.10.10. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.11.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: project-bootstrap
 
@@ -109,6 +109,7 @@ See §19 Worked Example.
 6. Record open unknowns that block safe work (production data locations, deploy ownership) and ask only for those.
 7. **Security baseline.** Agree the OWASP ASVS level with the owner (L1 small internal tools; L2 anything with accounts, personal data or a public API; L3 highly sensitive data or money) and which scanners the project will run; record both in the project's agent rules.
 8. **Design direction.** For a product with a user interface, run `ux-design` direction mode, or record that the owner chose the default standard (the `ux-design` visual-minimal reference). Link `DESIGN-DIRECTION.md` from the agent rules.
+9. **Rule hooks (Claude Code).** Offer the owner the Kit hooks (`04_TEMPLATES/claude-hooks.json`): production database commands always ask, skipped git hooks and force-push are refused, the inbox is changed only through `aipdk inbox`, and a turn does not end while a changed delivery root fails `aipdk validate`. The owner enables them (`install.mjs claude <project> --force --hooks`, then restart); an agent cannot change its own permission settings.
 
 ### Mandatory Output Schema
 ```markdown

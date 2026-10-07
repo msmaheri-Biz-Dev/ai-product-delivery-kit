@@ -39,6 +39,7 @@ Common protocol §4 applies.
 7. Classify findings by severity: BLOCKER, MAJOR, MINOR, NIT. Explain impact and evidence.
 8. Re-review resolved blockers and verify fixes rather than trusting description.
 9. **UI changes:** no literal colors, sizes, radii, durations or easings outside the design tokens; no animation of layout properties (width, height, top, left, margin, box-shadow) where transform or opacity would do; components reused from the design system; the visual-review evidence exists (`ux-design` visual-review reference). A missing visual review is a MAJOR finding for a change that restyles screens.
+10. **Excess code:** list what the diff could lose without losing approved behavior: code the codebase, the standard library, the platform or an existing dependency already provides; abstractions with one use; options nobody asked for; dead branches. One line per finding: where, what to remove, what replaces it. A diff that gets shorter is the best outcome; never propose cutting validation, error handling for data loss, security or accessibility. The review lists; it does not edit.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

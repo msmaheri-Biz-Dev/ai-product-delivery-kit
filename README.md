@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.10.10
+# AI Product Delivery Kit v0.11.0
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,10 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.11.0 — Rules enforced by hooks
+- Claude Code hooks for the non-negotiable rules (production D1 asks, no skipped git hooks or force-push, inbox via CLI, no finishing on validate errors); enable with `install.mjs claude <project> --force --hooks`.
+- `aipdk-worker` agent definition for coordinator workers; build-less ladder in `coding`; excess-code check in `code-review`; `aipdk inbox add`.
 
 ## v0.10.10 — Inbox done
 - `aipdk inbox done` moves finished requests to Done; the coordinator never edits the inbox by hand.

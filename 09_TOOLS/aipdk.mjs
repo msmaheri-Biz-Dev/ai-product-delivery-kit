@@ -616,6 +616,17 @@ export function takeInbox(file, n, { change, date = today() } = {}) {
   return taken;
 }
 
+/** Add an item under New (the owner's words, or a request an agent writes down for the owner). */
+export function addInbox(file, text) {
+  if (!text || !String(text).trim()) throw new Error('inbox add needs the request text');
+  const line = String(text).trim().startsWith('- ') ? String(text).trim() : `- ${String(text).trim()}`;
+  const t = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '# Inbox\n\n## New\n\n## Taken\n\n## Done\n';
+  const eol = eolOf(t);
+  const out = /^## New\s*$/m.test(t) ? t.replace(/^## New\s*$/m, (h) => `${h}${eol}${line}`) : t.replace(/\s*$/, '') + `${eol}${eol}## New${eol}${line}${eol}`;
+  fs.writeFileSync(file, out);
+  return line;
+}
+
 /** Move Taken items to Done: by 1-based index, or every item whose change list names <member>/<change-id>. */
 export function doneInbox(file, which, { note, date = today() } = {}) {
   if (!which) throw new Error('inbox done needs <n> or <member>/<change-id>');
@@ -726,7 +737,7 @@ Usage: node aipdk.mjs <command> [options]
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
-  inbox [take <n> --change m/id | done <n|m/id> [--note "…"]] [--json]
+  inbox [add "<request>" | take <n> --change m/id | done <n|m/id> [--note "…"]] [--json]
                                     the owner's request inbox of a workspace (INBOX.md next to aipdk-workspace.json):
                                     list New items; take: move item n to Taken with the change it became;
                                     done: move a Taken item (by number, or every item naming m/id) to Done
@@ -807,6 +818,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(f);
+    if (a._[1] === 'add') { out(`added: ${addInbox(file, a._.slice(2).join(' '))}`); return 0; }
     if (a._[1] === 'done') { doneInbox(file, a._[2], { note: typeof a.note === 'string' ? a.note : undefined, date: a.date }).forEach((m) => out('done: ' + m.split(String.fromCharCode(10))[0].trim())); return 0; }
     if (a._[1] === 'take') { out(`taken: ${takeInbox(file, Number(a._[2]), { change: typeof a.change === 'string' ? a.change : undefined, date: a.date })}`); return 0; }
     const items = readInbox(file);

@@ -151,3 +151,11 @@ When a product is several members (apps or modules), each with its own worktree 
 - **One coordinator:** `aipdk coordinator start` makes a session the coordinator (newest wins, token in `.aipdk-coordinator.json` next to the workspace file); `aipdk coordinator check <token>` before every dispatch, relay and ship tells an older session to retire. A session that sees `NO COORDINATOR LOCK` on the board takes over at once.
 - **Inbox:** `INBOX.md` next to the workspace file (template `04_TEMPLATES/INBOX.md`) is where the owner drops requests at any time. The coordinator checks it at start, whenever a worker returns and at the end of every round; it moves each item to Taken with the change it became (`aipdk inbox take`) and to Done when that change is archived (`aipdk inbox done`), never deleting lines or editing the file by hand.
 - `coordinate` is the one agent the owner talks to; it runs one worker per change (brief `04_TEMPLATES/WORKER-BRIEF.md`), one worker per worktree, ships one member at a time and only on the owner's order for that member (a standing order counts only when written in the handoff under `## Standing orders`, with its date). The next ship starts when the previous deploy's smoke passed and is recorded. Workers go up to merge and push; the coordinator runs deploys in its own session, because runtimes may block production actions from background sub-agents. Every gate stays with its member's change.
+
+## 15. Rules enforced by hooks
+Some rules are too important to rely on an agent remembering them. In Claude Code the Kit provides hooks (`09_TOOLS/hooks/aipdk-hook.mjs`, settings in `04_TEMPLATES/claude-hooks.json`), enabled by the owner with `install.mjs claude <project> --hooks`:
+- a Bash command on a production D1 database (`--remote`) always asks the owner;
+- `--no-verify`, an empty `core.hooksPath` and force-push are refused;
+- `INBOX.md` is edited only through `aipdk inbox add|take|done`;
+- a turn cannot end while a delivery root with uncommitted changes fails `aipdk validate` (errors only; blocks once per turn).
+Where hooks are not enabled, the same rules hold as written rules.

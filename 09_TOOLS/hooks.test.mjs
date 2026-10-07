@@ -1,0 +1,75 @@
+// Tests for the Kit's Claude Code hooks and their installation: node --test 09_TOOLS/hooks.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { preBash, preEdit, stop, validationErrors } from './hooks/aipdk-hook.mjs';
+import { initRoot, newChange, addInbox, readInbox } from './aipdk.mjs';
+import { mergeHooks, installAgents } from './install.mjs';
+
+const bash = (command) => preBash({ tool_input: { command } });
+
+test('pre-bash: production D1 asks the owner; skipped hooks and force-push are denied; normal work passes', () => {
+  assert.equal(bash('npx wrangler d1 execute trip-planner --remote --command "select 1"').hookSpecificOutput.permissionDecision, 'ask');
+  assert.equal(bash('pnpm exec wrangler d1 migrations apply ma-planner --remote').hookSpecificOutput.permissionDecision, 'ask');
+  assert.equal(bash('wrangler d1 execute trip-planner --local --command "select 1"'), null);
+  assert.equal(bash('git commit --no-verify -m x').hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(bash('git -c core.hooksPath= commit -m x').hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(bash('git push --force origin main').hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(bash('git push -f').hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(bash('git push origin main && pnpm -C Prj-trip run deploy'), null);
+  assert.equal(bash('pnpm check'), null);
+});
+
+test('pre-edit: INBOX.md only through the CLI', () => {
+  assert.equal(preEdit({ tool_input: { file_path: 'C:/Prj/Prj-Ma-wt/INBOX.md' } }).hookSpecificOutput.permissionDecision, 'deny');
+  assert.equal(preEdit({ tool_input: { file_path: 'C:/x/README.md' } }), null);
+});
+
+test('stop: blocks once when a changed delivery root fails validate, never twice in a row', () => {
+  const root = initRoot(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-hk-')), 'delivery'));
+  newChange(root, 'bad-one', { noSpecImpact: true, risk: 'low' });
+  const sp = path.join(root, 'changes', 'bad-one', 'STATUS.md');
+  fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/^- Stage:.*$/m, '- Stage: planned'));
+  assert.ok(validationErrors([root]).length > 0);
+  const r = stop({ stop_hook_active: false }, { roots: [root] });
+  assert.equal(r.decision, 'block');
+  assert.match(r.reason, /bad-one/);
+  assert.equal(stop({ stop_hook_active: true }, { roots: [root] }), null);
+  assert.equal(stop({}, { roots: [] }), null);
+});
+
+test('hook script runs end to end on stdin and never fails the session on bad input', () => {
+  const script = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), 'hooks', 'aipdk-hook.mjs');
+  const run = (mode, input) => execFileSync(process.execPath, [script, mode], { input, encoding: 'utf8' });
+  assert.match(run('pre-bash', JSON.stringify({ tool_input: { command: 'wrangler d1 execute x --remote' } })), /"permissionDecision":"ask"/);
+  assert.equal(run('pre-bash', 'not json'), '');
+  assert.equal(run('unknown', '{}'), '');
+});
+
+test('inbox add puts the request under New', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ib-')), 'INBOX.md');
+  fs.writeFileSync(f, '# Inbox\n<!-- guide -->\n\n## New\n- [bug] a: old\n\n## Taken\n\n## Done\n');
+  addInbox(f, '[change] shared: update the kit');
+  const it = readInbox(f);
+  assert.equal(it.New.length, 2);
+  assert.equal(it.New[0].raw, '- [change] shared: update the kit');
+  assert.throws(() => addInbox(f, '  '), /needs the request text/);
+});
+
+test('install: worker agent copied; hooks merged once, other settings kept', () => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-inst-'));
+  fs.mkdirSync(path.join(target, '.claude'));
+  fs.writeFileSync(path.join(target, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(pnpm check)'] }, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
+  assert.deepEqual(installAgents(target), ['aipdk-worker.md']);
+  assert.match(fs.readFileSync(path.join(target, '.claude', 'agents', 'aipdk-worker.md'), 'utf8'), /^---\nname: aipdk-worker/);
+  assert.deepEqual(installAgents(target), [], 'kept without --force');
+  assert.equal(mergeHooks(target).added, 3);
+  assert.equal(mergeHooks(target).added, 0, 'idempotent');
+  const s = JSON.parse(fs.readFileSync(path.join(target, '.claude', 'settings.json'), 'utf8'));
+  assert.deepEqual(s.permissions.allow, ['Bash(pnpm check)']);
+  assert.equal(s.hooks.Stop.length, 2);
+  assert.equal(s.hooks.PreToolUse.length, 2);
+});

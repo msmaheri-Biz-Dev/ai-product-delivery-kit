@@ -10,7 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAYER = path.join(KIT, '08_ADAPTERS', 'CLAUDE_CODE_LAYER');
 export const RUNTIME_DIRS = ['00_CORE', '01_PERSONAS', '03_WORKFLOWS', '04_TEMPLATES', '05_RULES'];
-export const RUNTIME_TOOLS = ['09_TOOLS/aipdk.mjs', '09_TOOLS/hooks/commit-msg'];
+export const RUNTIME_TOOLS = ['09_TOOLS/aipdk.mjs', '09_TOOLS/hooks/commit-msg', '09_TOOLS/hooks/aipdk-hook.mjs'];
+export const AGENTS = ['aipdk-worker.md'];
 
 export const lf = (s) => s.replace(/\r\n/g, '\n');
 export const version = () => fs.readFileSync(path.join(KIT, 'VERSION'), 'utf8').trim();
@@ -88,6 +89,7 @@ export function expectedLayer(kit = KIT) {
     for (const r of s.references) out[`skills/${s.name}/references/${r}`] = fs.readFileSync(path.join(s.dir, 'references', r));
   }
   for (const [r, c] of Object.entries(runtimeFiles(kit, v))) out[`runtime/${r}`] = c;
+  for (const a of AGENTS) out[`agents/${a}`] = fs.readFileSync(path.join(kit, '04_TEMPLATES', 'agents', a));
   const manifest = JSON.parse(fs.readFileSync(path.join(LAYER, '.claude-plugin', 'plugin.json'), 'utf8'));
   manifest.version = v;
   manifest.description = `Claude Code layer for the ${skills.length}-skill AI Product Delivery Kit: delivery workflows with human gates, spec/change work units, and the deep-audited RAG family.`;
@@ -95,7 +97,7 @@ export function expectedLayer(kit = KIT) {
   return out;
 }
 
-const GENERATED_ROOTS = ['generated', 'skills', 'runtime'];
+const GENERATED_ROOTS = ['generated', 'skills', 'runtime', 'agents'];
 function listFiles(dir, base = dir, acc = []) {
   if (!fs.existsSync(dir)) return acc;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

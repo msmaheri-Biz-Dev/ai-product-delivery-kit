@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Install the Kit into a Claude Code project or a Codex home, straight from canonical sources.
-//   node 09_TOOLS/install.mjs claude <project-dir> [--force]
+//   node 09_TOOLS/install.mjs claude <project-dir> [--force] [--hooks]   (--hooks: merge 04_TEMPLATES/claude-hooks.json into .claude/settings.json)
 //   node 09_TOOLS/install.mjs codex [--home <codex-home>] [--force]
 // Collision-safe: refuses to overwrite without --force; stages first, then moves into place.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { discoverSkills, renderSkill, runtimeFiles, version } from './build.mjs';
+import { discoverSkills, renderSkill, runtimeFiles, version, AGENTS, KIT } from './build.mjs';
 
 function readReceipt(p) {
   try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
@@ -89,17 +89,55 @@ function swapIn({ stage, names, skillsDir, runtimeDir, old }) {
   }
 }
 
+/** Copy the Kit's agent definitions (Claude Code) into <project>/.claude/agents/. */
+export function installAgents(target, { force = false } = {}) {
+  const dir = path.join(target, '.claude', 'agents');
+  fs.mkdirSync(dir, { recursive: true });
+  const done = [];
+  for (const a of AGENTS) {
+    const dest = path.join(dir, a);
+    if (fs.existsSync(dest) && !force) continue;
+    fs.copyFileSync(path.join(KIT, '04_TEMPLATES', 'agents', a), dest);
+    done.push(a);
+  }
+  return done;
+}
+
+/** Merge the Kit hooks (04_TEMPLATES/claude-hooks.json) into <project>/.claude/settings.json without touching other settings. */
+export function mergeHooks(target) {
+  const file = path.join(target, '.claude', 'settings.json');
+  const kitHooks = JSON.parse(fs.readFileSync(path.join(KIT, '04_TEMPLATES', 'claude-hooks.json'), 'utf8')).hooks;
+  let settings = {};
+  if (fs.existsSync(file)) settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+  settings.hooks ??= {};
+  let added = 0;
+  for (const [event, groups] of Object.entries(kitHooks)) {
+    settings.hooks[event] ??= [];
+    for (const g of groups) {
+      const cmd = g.hooks[0].command;
+      const has = settings.hooks[event].some((x) => (x.hooks ?? []).some((h) => h.command === cmd));
+      if (!has) { settings.hooks[event].push(g); added++; }
+    }
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
+  return { file, added };
+}
+
 export function main(argv = process.argv.slice(2)) {
   const [mode, ...rest] = argv;
   const force = rest.includes('--force');
   const positional = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--home');
   if (mode === 'claude') {
     const project = positional[0];
-    if (!project) throw new Error('usage: install.mjs claude <project-dir> [--force]');
+    if (!project) throw new Error('usage: install.mjs claude <project-dir> [--force] [--hooks]');
     const target = path.resolve(project);
     if (!fs.existsSync(target) || !fs.statSync(target).isDirectory()) throw new Error(`target project does not exist: ${target}`);
     const r = install({ target, skillsDir: path.join(target, '.claude', 'skills'), runtimeDir: path.join(target, '.claude', 'aipdk'), runtime: 'claude', force });
     console.log(`Installed AIPDK Claude layer v${r.version}: ${r.count} skills -> ${r.skillsDir}`);
+    const ag = installAgents(target, { force });
+    if (ag.length) console.log(`Agents: ${ag.join(', ')} -> ${path.join(target, '.claude', 'agents')}`);
+    if (rest.includes('--hooks')) { const h = mergeHooks(target); console.log(`Hooks: ${h.added} added -> ${h.file} (restart Claude Code to load them)`); }
     console.log('Open the project in Claude Code and run /deliver (or /skills to list them).');
     return 0;
   }

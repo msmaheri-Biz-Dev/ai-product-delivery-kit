@@ -1,0 +1,116 @@
+// Tests for Telegram notifications and usage limits: node --test 09_TOOLS/notify.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks } from './notify.mjs';
+import { asyncCommand } from './aipdk.mjs';
+
+const H = 3600e3;
+const env = { AIPDK_TELEGRAM_TOKEN: 'TEST-TOKEN', AIPDK_TELEGRAM_CHAT: '42' };
+function fakeTelegram(updates = []) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const method = url.split('/').pop();
+    const body = JSON.parse(init.body);
+    calls.push({ method, body, url });
+    const result = method === 'getUpdates' ? updates.filter((u) => u.update_id >= (body.offset ?? 0)) : { message_id: 1 };
+    return { status: 200, json: async () => ({ ok: true, result }) };
+  };
+  return { calls, fetchImpl };
+}
+
+test('send: a no-op without configuration; sends to the owner chat otherwise; errors never show the token', async () => {
+  assert.equal((await sendTelegram('hi', { env: {} })).sent, false);
+  const t = fakeTelegram();
+  assert.equal((await sendTelegram('سلام', { env, fetchImpl: t.fetchImpl })).sent, true);
+  assert.deepEqual([t.calls[0].method, t.calls[0].body.chat_id, t.calls[0].body.text], ['sendMessage', '42', 'سلام']);
+  const failing = async () => ({ status: 401, json: async () => ({ ok: false, description: 'Unauthorized' }) });
+  await assert.rejects(sendTelegram('x', { env, fetchImpl: failing }), (e) => /Unauthorized/.test(e.message) && !e.message.includes('TEST-TOKEN'));
+});
+
+test('pull: only the owner chat; text to the inbox; /status and /limits answered; offset remembered', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-tg-'));
+  const updates = [
+    { update_id: 10, message: { chat: { id: 42 }, text: '/start' } },
+    { update_id: 11, message: { chat: { id: 42 }, text: '[bug] trip: veto is lost' } },
+    { update_id: 12, message: { chat: { id: 999 }, text: 'spam from someone else' } },
+    { update_id: 13, message: { chat: { id: 42 }, text: '/status' } },
+    { update_id: 14, message: { chat: { id: 42 }, text: '/limits' } },
+  ];
+  const t = fakeTelegram(updates);
+  const added = [];
+  const r = await pullTelegram({ dir, addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => 'STATUS', limits: () => 'LIMITS', env, fetchImpl: t.fetchImpl });
+  assert.deepEqual(added, ['[bug] trip: veto is lost']);
+  assert.equal(r.replies, 2);
+  const sent = t.calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text);
+  assert.ok(sent.some((x) => x.startsWith('ثبت شد')) && sent.includes('STATUS') && sent.includes('LIMITS'));
+  assert.ok(!sent.some((x) => x.includes('spam')));
+  const t2 = fakeTelegram(updates);
+  await pullTelegram({ dir, addInbox: (x) => { added.push(x); return x; }, status: () => '', limits: () => '', env, fetchImpl: t2.fetchImpl });
+  assert.equal(t2.calls[0].body.offset, 15, 'next pull starts after the last update');
+  assert.equal(added.length, 1, 'nothing added twice');
+});
+
+test('whoami lists the chats that wrote to the bot', async () => {
+  const t = fakeTelegram([{ update_id: 1, message: { chat: { id: 42, first_name: 'Owner' }, text: 'hi' } }]);
+  const w = await whoami({ env: { AIPDK_TELEGRAM_TOKEN: 'x' }, fetchImpl: t.fetchImpl });
+  assert.deepEqual(w.chats, [{ id: '42', name: 'Owner' }]);
+});
+
+test('reset times are read in the reset time zone', () => {
+  assert.equal(new Date(parseReset('Oct 7, 9am (America/Los_Angeles)', Date.parse('2026-10-05T15:42:00Z'))).toISOString(), '2026-10-07T16:00:00.000Z');
+  assert.equal(new Date(parseReset('3:30am (America/Los_Angeles)', Date.parse('2026-10-03T06:21:00Z'))).toISOString(), '2026-10-03T10:30:00.000Z');
+});
+
+function transcript(dir, rows) {
+  const f = path.join(dir, `${Math.random().toString(36).slice(2)}.jsonl`);
+  fs.writeFileSync(f, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  return f;
+}
+const call = (t, n, id) => ({ type: 'assistant', timestamp: new Date(t).toISOString(), message: { id, model: 'claude-x', usage: { input_tokens: n, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } });
+const hit = (t, text) => ({ type: 'assistant', isApiErrorMessage: true, error: 'rate_limit', timestamp: new Date(t).toISOString(), message: { model: '<synthetic>', content: [{ type: 'text', text }] } });
+const quote = (t, text) => ({ type: 'user', timestamp: new Date(t).toISOString(), message: { content: text } });
+
+test('limits: budget from blocks that ended in a hit; quotes of a hit are not hits; levels and alerts', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-lim-'));
+  const day0 = Date.parse('2026-10-01T00:00:00Z');
+  const rows = [];
+  let id = 0;
+  for (const d of [0, 1]) { // two earlier blocks, each 10M, each ending in a hit
+    for (let i = 0; i < 10; i++) rows.push(call(day0 + d * 24 * H + i * 10 * 60e3, 1_000_000, `c${id++}`));
+    rows.push(hit(day0 + d * 24 * H + 2 * H, "You've hit your session limit · resets 5pm (America/Los_Angeles)"));
+  }
+  const now = day0 + 3 * 24 * H + H;
+  for (let i = 0; i < 8; i++) rows.push(call(day0 + 3 * 24 * H + i * 60e3, 1_000_000, `n${id++}`)); // 8M in the current block
+  rows.push(quote(now - 60e3, "You've hit your session limit · resets 8:30am (America/Los_Angeles)")); // a quote, not a hit
+  const u = readUsage([transcript(dir, rows)]);
+  assert.equal(u.hits.length, 2);
+  assert.equal(sessionBlocks(u.calls).length, 3);
+  const st = limitStatus(u, { now });
+  assert.equal(st.session.budget, 10_000_000);
+  assert.equal(st.session.level, 'warn'); // 8M of about 10M
+  assert.match(limitReport(st), /^وضعیت مصرف توکن/);
+  assert.match(limitReport(st), /پنجرهٔ ۵ ساعته: نزدیک سقف، حدود 80٪/);
+  // alerts: once when it gets worse, not again at the same level
+  const first = limitAlert(st, {});
+  assert.equal(first.send, true);
+  assert.equal(limitAlert(st, first.next).send, false);
+  // a real hit inside the current block, before its reset: level "hit"
+  const rows2 = [...rows, hit(now - 30e3, "You've hit your session limit · resets 11pm (America/Los_Angeles)")];
+  const st2 = limitStatus(readUsage([transcript(dir, rows2)]), { now });
+  assert.equal(st2.session.level, 'hit');
+  assert.match(limitReport(st2), /به سقف خورده/);
+  assert.equal(limitAlert(st2, first.next).send, true);
+});
+
+test('CLI: limits prints a report; notify is a no-op without configuration', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-cli-'));
+  const lines = [];
+  assert.equal(await asyncCommand('limits', { _: ['limits'] }, dir, (l) => lines.push(l), { projectsDir: dir, env: {} }), 0);
+  assert.match(lines.join('\n'), /پنجرهٔ ۵ ساعته: نامعلوم/);
+  const out2 = [];
+  assert.equal(await asyncCommand('notify', { _: ['notify', 'hello'] }, dir, (l) => out2.push(l), { env: {} }), 0);
+  assert.match(out2.join('\n'), /not configured/);
+});

@@ -1,0 +1,236 @@
+// Telegram notifications, a phone inbox, and usage-limit status for the coordinator (SPEC-CHANGE-CONTRACT §16).
+// Zero dependencies; Node >= 18 (global fetch). The bot token and chat id come only from the environment:
+//   AIPDK_TELEGRAM_TOKEN   bot token from BotFather (set by the owner; never read, printed or stored by an agent)
+//   AIPDK_TELEGRAM_CHAT    the owner's chat id (from `aipdk notify whoami`)
+// Without them every command is a no-op that says so, so nothing breaks where Telegram is not set up.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// ---------- Telegram ----------
+export const telegramConfig = (env = process.env) => ({ token: env.AIPDK_TELEGRAM_TOKEN || null, chat: env.AIPDK_TELEGRAM_CHAT || null });
+
+async function tg(cfg, method, body, fetchImpl = fetch) {
+  const res = await fetchImpl(`https://api.telegram.org/bot${cfg.token}/${method}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}),
+  });
+  const json = await res.json().catch(() => ({ ok: false, description: `HTTP ${res.status}` }));
+  if (!json.ok) throw new Error(`telegram ${method} failed: ${json.description ?? 'unknown error'}`); // never echoes the token
+  return json.result;
+}
+
+/** Send a message to the owner. Long texts are cut to Telegram's limit. */
+export async function sendTelegram(text, { env = process.env, fetchImpl = fetch } = {}) {
+  const cfg = telegramConfig(env);
+  if (!cfg.token || !cfg.chat) return { sent: false, reason: 'telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)' };
+  await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: String(text).slice(0, 4000), disable_web_page_preview: true }, fetchImpl);
+  return { sent: true };
+}
+
+/** Recent chats that wrote to the bot, so the owner can find their chat id. */
+export async function whoami({ env = process.env, fetchImpl = fetch } = {}) {
+  const cfg = telegramConfig(env);
+  if (!cfg.token) return { configured: false, chats: [] };
+  const updates = await tg(cfg, 'getUpdates', { timeout: 0 }, fetchImpl);
+  const chats = new Map();
+  for (const u of updates) { const m = u.message ?? u.edited_message; if (m?.chat) chats.set(String(m.chat.id), m.chat.first_name ?? m.chat.title ?? ''); }
+  return { configured: true, chats: [...chats].map(([id, name]) => ({ id, name })) };
+}
+
+const stateFile = (dir) => path.join(dir, '.aipdk-telegram.json');
+const readState = (dir) => { try { return JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')); } catch { return {}; } };
+const writeState = (dir, s) => fs.writeFileSync(stateFile(dir), JSON.stringify(s, null, 2) + '\n');
+
+/**
+ * New messages from the owner's chat only. Plain text becomes an inbox request (via addInbox);
+ * "/status" and "/limits" return a reply; everything from other chats is ignored.
+ */
+export async function pullTelegram({ dir, addInbox, status, limits, env = process.env, fetchImpl = fetch }) {
+  const cfg = telegramConfig(env);
+  if (!cfg.token || !cfg.chat) return { configured: false, added: [], replies: 0 };
+  const st = readState(dir);
+  const updates = await tg(cfg, 'getUpdates', { offset: (st.offset ?? 0), timeout: 0 }, fetchImpl);
+  const added = [];
+  let replies = 0;
+  for (const u of updates) {
+    st.offset = u.update_id + 1;
+    const m = u.message;
+    if (!m || String(m.chat?.id) !== String(cfg.chat) || typeof m.text !== 'string') continue;
+    const text = m.text.trim();
+    if (!text) continue;
+    if (text === '/start') continue;
+    if (text === '/status' || text === '/limits') {
+      const reply = text === '/status' ? status() : limits();
+      await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: reply.slice(0, 4000) }, fetchImpl);
+      replies++;
+      continue;
+    }
+    const line = addInbox(text);
+    added.push(line);
+    await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: `ثبت شد در صندوق درخواست‌ها:\n${line}` }, fetchImpl);
+  }
+  writeState(dir, st);
+  return { configured: true, added, replies };
+}
+
+// ---------- usage and limits ----------
+const HOUR = 3600e3;
+export const SESSION_WINDOW = 5 * HOUR;
+export const WEEK_WINDOW = 7 * 24 * HOUR;
+const LIMIT_RE = /hit your (session|weekly|usage|opus|5-hour) limit[^"\\\n]*?resets ([^"\\\n()]+?)(?:\s*\(|["\\\n]|$)/i;
+
+/** All Claude Code transcripts (main and sub-agent) touched in the last `days`. */
+export function transcriptFiles(projectsDir = path.join(os.homedir(), '.claude', 'projects'), { days = 16, now = Date.now() } = {}) {
+  const out = [];
+  const walk = (d, depth) => {
+    if (depth > 4 || !fs.existsSync(d)) return;
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p, depth + 1);
+      else if (e.name.endsWith('.jsonl')) { try { if (now - fs.statSync(p).mtimeMs <= days * 24 * HOUR) out.push(p); } catch { /* gone */ } }
+    }
+  };
+  walk(projectsDir, 0);
+  return out;
+}
+
+/** Usage events (one per model response) and limit-hit events, from transcripts. Numbers and times only. */
+export function readUsage(files) {
+  const calls = [], hits = [], seen = new Set();
+  for (const f of files) {
+    let text;
+    try { text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      if (line.includes('limit') && LIMIT_RE.test(line)) {
+        let r; try { r = JSON.parse(line); } catch { r = null; }
+        const m = LIMIT_RE.exec(line);
+        const t = Date.parse(r?.timestamp ?? '');
+        // only the API's own rate-limit error is a hit; quotes of it in notifications and summaries are not
+        const real = r?.type === 'assistant' && (r.isApiErrorMessage === true || r.error === 'rate_limit');
+        if (real && m && !Number.isNaN(t)) hits.push({ t, kind: /weekly/i.test(m[1]) ? 'weekly' : 'session', resets: m[2].trim() });
+        continue;
+      }
+      if (!line.includes('"usage"')) continue;
+      let r; try { r = JSON.parse(line); } catch { continue; }
+      const u = r?.message?.usage;
+      if (r?.type !== 'assistant' || !u || r.message.model === '<synthetic>') continue;
+      const id = r.message.id ?? r.uuid;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const t = Date.parse(r.timestamp ?? '');
+      if (Number.isNaN(t)) continue;
+      calls.push({ t, input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0 });
+    }
+  }
+  // the same hit is repeated in several places of a transcript: keep one per kind per 10 minutes
+  hits.sort((a, b) => a.t - b.t);
+  const uniq = [];
+  for (const h of hits) if (!uniq.some((x) => x.kind === h.kind && Math.abs(x.t - h.t) < 10 * 60e3)) uniq.push(h);
+  return { calls: calls.sort((a, b) => a.t - b.t), hits: uniq };
+}
+
+/** A rough "cost-like" weight: new tokens count fully, cache reads at a tenth (they are much cheaper). */
+export const weight = (c) => c.input + c.output + c.cacheWrite + c.cacheRead / 10;
+const median = (xs) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+
+/** Session blocks: a block starts with the first call after the previous block ended and lasts 5 hours. */
+export function sessionBlocks(calls, size = SESSION_WINDOW) {
+  const blocks = [];
+  for (const c of calls) {
+    const b = blocks[blocks.length - 1];
+    if (!b || c.t >= b.start + size) blocks.push({ start: c.t, end: c.t + size, used: weight(c) });
+    else b.used += weight(c);
+  }
+  return blocks;
+}
+
+// "Oct 7, 9am" / "9am" / "3:30pm" in a named time zone -> epoch ms (the first such moment after `after`)
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function zoneOffsetMin(tz, t) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(t)).find((x) => x.type === 'timeZoneName')?.value ?? 'GMT';
+  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(p);
+  return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+}
+export function parseReset(text, after) {
+  const tz = /\(([A-Za-z_]+\/[A-Za-z_]+)\)/.exec(text)?.[1] ?? 'America/Los_Angeles';
+  const m = /(?:([A-Za-z]{3})[a-z]*\s+(\d{1,2}),?\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i.exec(text);
+  if (!m) return null;
+  let h = Number(m[3]) % 12; if (/pm/i.test(m[5])) h += 12;
+  const min = Number(m[4] ?? 0);
+  const local = new Date(after + zoneOffsetMin(tz, after) * 60e3); // wall clock in tz, as UTC fields
+  let y = local.getUTCFullYear(), mo = local.getUTCMonth(), d = local.getUTCDate();
+  if (m[1]) { mo = MONTHS.indexOf(m[1].toLowerCase()); d = Number(m[2]); }
+  for (let i = 0; i < 400; i++) {
+    const guess = Date.UTC(y, mo, d + i, h, min);
+    const t = guess - zoneOffsetMin(tz, guess) * 60e3;
+    if (t > after - 60e3) return t;
+    if (m[1] && i === 0) { y += 1; i = -1; } // a dated reset in the past means next year
+  }
+  return null;
+}
+
+/**
+ * Where usage stands in the current 5-hour block and the current weekly period. The budgets are not published,
+ * so each is ESTIMATED as the median usage of earlier blocks that ended in a limit hit; with fewer than two such
+ * blocks there is no percentage. Hits are deduplicated by kind and reset time (the same hit appears in many transcripts).
+ */
+export function limitStatus({ calls, hits }, { now = Date.now(), warnAt = 0.75, criticalAt = 0.9 } = {}) {
+  const uniq = [];
+  for (const h of hits) if (!uniq.some((x) => x.kind === h.kind && x.resets === h.resets && Math.abs(x.t - h.t) < 6 * HOUR)) uniq.push(h);
+  for (const h of uniq) h.resetAt = parseReset(h.resets, h.t);
+  const level = (pct, active) => (active ? 'hit' : pct == null ? 'unknown' : pct >= criticalAt ? 'critical' : pct >= warnAt ? 'warn' : 'ok');
+
+  // session: 5-hour blocks
+  const blocks = sessionBlocks(calls.filter((c) => c.t <= now));
+  const sHits = uniq.filter((h) => h.kind === 'session');
+  const sSamples = sHits.map((h) => blocks.find((b) => h.t >= b.start && h.t <= b.end + HOUR)?.used).filter((x) => x > 0);
+  const sBudget = sSamples.length >= 2 ? median(sSamples) : null;
+  const cur = blocks.length && now < blocks[blocks.length - 1].end ? blocks[blocks.length - 1] : null;
+  const sLast = sHits[sHits.length - 1] ?? null;
+  const sActive = sLast && sLast.resetAt && now < sLast.resetAt ? sLast : null;
+  const sUsed = cur ? cur.used : 0;
+  const sPct = sBudget ? sUsed / sBudget : null;
+
+  // weekly: periods end at the weekly reset (learned from the last weekly hit), one week long
+  const wHits = uniq.filter((h) => h.kind === 'weekly' && h.resetAt);
+  const wLast = wHits[wHits.length - 1] ?? null;
+  let wEnd = wLast ? wLast.resetAt : null;
+  while (wEnd && wEnd <= now) wEnd += WEEK_WINDOW;
+  const wStart = wEnd ? wEnd - WEEK_WINDOW : now - WEEK_WINDOW;
+  const sum = (a, b) => calls.reduce((acc, c) => (c.t > a && c.t <= b ? acc + weight(c) : acc), 0);
+  const wUsed = sum(wStart, now);
+  const wSamples = wHits.map((h) => sum(h.resetAt - WEEK_WINDOW, h.t)).filter((x) => x > 0);
+  const wBudget = wSamples.length ? median(wSamples) : null; // weekly hits are rare: one sample is accepted
+  const wActive = wLast && now < wLast.resetAt ? wLast : null;
+  const wPct = wBudget ? wUsed / wBudget : null;
+
+  return {
+    session: { used: Math.round(sUsed), budget: sBudget && Math.round(sBudget), pct: sPct, level: level(sPct, sActive), activeHit: sActive, blockEnds: cur?.end ?? null, samples: sSamples.length },
+    weekly: { used: Math.round(wUsed), budget: wBudget && Math.round(wBudget), pct: wPct, level: level(wPct, wActive), activeHit: wActive, periodEnds: wEnd, samples: wSamples.length },
+  };
+}
+
+const fmt = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
+const LEVEL_FA = { ok: 'عادی', warn: 'نزدیک سقف', critical: 'خیلی نزدیک سقف', hit: 'به سقف خورده', unknown: 'نامعلوم (هنوز سقفی ثبت نشده)' };
+
+/** A short Persian report; every line starts with a Persian word (RTL in chat apps). */
+export function limitReport(s) {
+  const line = (name, w) => {
+    const pct = w.pct == null ? '' : `، حدود ${Math.round(w.pct * 100)}٪ (${fmt(w.used)} از حدود ${fmt(w.budget)})`;
+    const hit = w.activeHit ? `، باز می‌شود: ${w.activeHit.resets}` : '';
+    return `${name}: ${LEVEL_FA[w.level]}${pct}${hit}`;
+  };
+  return ['وضعیت مصرف توکن (برآورد از روی سقف‌های قبلی)', line('پنجرهٔ ۵ ساعته', s.session), line('سقف هفتگی', s.weekly)].join('\n');
+}
+
+/** Notify only when a window's level gets worse than what was last sent (no repeated alarms). */
+export function limitAlert(s, last = {}) {
+  const rank = { unknown: 0, ok: 0, warn: 1, critical: 2, hit: 3 };
+  const worse = ['session', 'weekly'].filter((k) => rank[s[k].level] > (rank[last[k]] ?? 0));
+  const next = { session: s.session.level, weekly: s.weekly.level };
+  return { send: worse.length > 0, next };
+}
+
+export function limitState(dir) { return readState(dir).limits ?? {}; }
+export function saveLimitState(dir, levels) { const st = readState(dir); st.limits = levels; writeState(dir, st); }

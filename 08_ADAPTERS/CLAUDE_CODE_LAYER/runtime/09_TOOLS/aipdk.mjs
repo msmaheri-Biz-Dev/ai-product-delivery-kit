@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import * as notify from './notify.mjs';
 
 export const STAGES = ['proposed', 'clarified', 'approved', 'planned', 'implementing', 'verifying', 'shipped', 'archived', 'abandoned'];
 export const WORKFLOWS = ['change-to-production', 'feature-to-production', 'bug-to-fix', 'idea-to-product', 'idea-to-product-fast', 'knowledge-base-to-rag'];
@@ -734,6 +735,13 @@ Usage: node aipdk.mjs <command> [options]
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
+  notify "<message>" | notify whoami | notify pull
+                                    Telegram (env AIPDK_TELEGRAM_TOKEN, AIPDK_TELEGRAM_CHAT): send a message to the
+                                    owner; list chat ids that wrote to the bot; pull the owner's messages into the
+                                    inbox (/status and /limits get a reply). A no-op when not configured.
+  limits [--notify] [--json]        usage in the 5-hour and weekly windows from local transcripts, limit hits with
+                                    reset time, and an ESTIMATED percentage (calibrated on earlier hits); --notify
+                                    sends it to Telegram only when a window gets worse than last sent
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
@@ -796,6 +804,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     if (waiting) out(`\n${waiting} item(s) wait for the owner. Ask them with their full text, options and recommendation; never only their ids.`);
     return 0;
   }
+  if (cmd === 'notify' || cmd === 'limits') return asyncCommand(cmd, a, cwd, out);
   if (cmd === 'coordinator') {
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
@@ -915,6 +924,56 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
   }
 }
 
+/** notify / limits: they talk to Telegram, so they return a Promise of the exit code. Never throw for a missing setup. */
+export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchImpl = fetch, projectsDir, now } = {}) {
+  const ws = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+  const dir = ws ? path.dirname(ws) : cwd;
+  const usage = () => notify.limitStatus(notify.readUsage(notify.transcriptFiles(projectsDir, { now })), { now });
+  if (cmd === 'limits') {
+    const st = usage();
+    if (a.json) { out(JSON.stringify(st, null, 2)); return 0; }
+    const report = notify.limitReport(st);
+    out(report);
+    if (a.notify) {
+      const al = notify.limitAlert(st, notify.limitState(dir));
+      if (al.send) { const r = await notify.sendTelegram(report, { env, fetchImpl }); out(r.sent ? 'sent to Telegram' : r.reason); }
+      notify.saveLimitState(dir, al.next);
+    }
+    return 0;
+  }
+  const sub = a._[1];
+  if (sub === 'whoami') {
+    const w = await notify.whoami({ env, fetchImpl });
+    if (!w.configured) { out('AIPDK_TELEGRAM_TOKEN is not set'); return 0; }
+    if (!w.chats.length) out('no messages yet: send any message to your bot in Telegram, then run this again');
+    w.chats.forEach((c) => out(`chat id ${c.id}  ${c.name}`));
+    return 0;
+  }
+  if (sub === 'pull') {
+    if (!ws) { out('no aipdk-workspace.json found'); return 2; }
+    const file = inboxPath(ws);
+    const statusText = () => {
+      const b = boardWorkspace(ws);
+      const lines = ['وضعیت اپ‌ها'];
+      for (const m of b.members) lines.push(`- ${m.name}: ${m.changes.length ? m.changes.map((c) => `${c.id} (${c.stage})`).join('، ') : 'بدون کار فعال'}`);
+      const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
+      lines.push(`منتظر شما: ${waiting} سؤال یا دروازه`, `صندوق: ${b.inbox.new.length} درخواست تازه`);
+      return lines.join('\n');
+    };
+    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), env, fetchImpl });
+    if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
+    out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);
+    return 0;
+  }
+  const text = a._.slice(1).join(' ').trim();
+  if (!text) { out('usage: notify "<message>" | notify whoami | notify pull'); return 2; }
+  const r = await notify.sendTelegram(text, { env, fetchImpl });
+  out(r.sent ? 'sent' : r.reason);
+  return 0;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  try { process.exitCode = main(); } catch (e) { console.error(`error: ${e.message}`); process.exitCode = 1; }
+  Promise.resolve().then(() => main())
+    .then((code) => { process.exitCode = code; })
+    .catch((e) => { console.error(`error: ${e.message}`); process.exitCode = 1; });
 }

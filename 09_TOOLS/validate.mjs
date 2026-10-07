@@ -162,6 +162,9 @@ const t = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'aip
 const tests = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(t.stdout ?? '');
 if (t.status !== 0 || !tests) E(`aipdk CLI tests failed:\n${(t.stdout ?? '') + (t.stderr ?? '')}`.slice(0, 3000));
 else pass.push(`spec/change contract, templates, workflow; aipdk CLI tests ${tests[1]} passed`);
+const tn = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'notify.test.mjs')], { encoding: 'utf8' });
+if (tn.status !== 0) E(`notify tests failed:\n${(tn.stdout ?? '') + (tn.stderr ?? '')}`.slice(0, 3000));
+else pass.push('notify tests passed (Telegram send and pull, owner chat only, usage limits and alerts)');
 const th = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'hooks.test.mjs')], { encoding: 'utf8' });
 if (th.status !== 0) E(`hook tests failed:\n${(th.stdout ?? '') + (th.stderr ?? '')}`.slice(0, 3000));
 else pass.push('hook tests passed (production D1 asks, skipped hooks and force-push refused, inbox via CLI, stop on validate errors)');

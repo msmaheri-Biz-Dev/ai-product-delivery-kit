@@ -159,3 +159,8 @@ Some rules are too important to rely on an agent remembering them. In Claude Cod
 - `INBOX.md` is edited only through `aipdk inbox add|take|done`;
 - a turn cannot end while a delivery root with uncommitted changes fails `aipdk validate` (errors only; blocks once per turn).
 Where hooks are not enabled, the same rules hold as written rules.
+
+## 16. Telegram and usage limits
+- `aipdk notify "<text>"`, `notify whoami`, `notify pull` (`09_TOOLS/notify.mjs`): the bot token and the owner's chat id come only from the environment (`AIPDK_TELEGRAM_TOKEN`, `AIPDK_TELEGRAM_CHAT`), set by the owner; agents never read, print or store the token. Only messages from the owner's chat are accepted; plain text becomes an inbox request, `/status` and `/limits` get a reply. Without the variables every command is a no-op.
+- `aipdk limits [--notify]`: usage of the current 5-hour block and weekly period from local transcripts, real limit hits (the API's rate-limit errors, not quotes of them) with their reset time, and an **estimated** percentage: the budget of each window is the median usage of earlier blocks that ended in a hit. `--notify` alerts only when a window gets worse than last sent.
+- A scheduled task outside Claude Code can run `aipdk limits --notify` and `aipdk notify pull`, so alerts and the phone inbox keep working while every session is stopped at a limit.

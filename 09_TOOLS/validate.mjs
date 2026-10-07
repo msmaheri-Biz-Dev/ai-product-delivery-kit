@@ -171,7 +171,7 @@ else pass.push(`installer tests ${itests[1]} passed (atomic refresh, retry on a 
 {
   for (const f of ['04_TEMPLATES/DESIGN-DIRECTION.md', '04_TEMPLATES/DESIGN-SYSTEM.md', '04_TEMPLATES/ARCHITECTURE.md', '04_TEMPLATES/SYSTEM-REVIEW.md', '03_WORKFLOWS/system-review.md', '09_TOOLS/hooks/commit-msg']) if (!exists(f)) E(`missing ${f}`);
   const ux = byName['ux-design'];
-  for (const r of ['design-brief.md', 'visual-minimal.md', 'design-direction.md', 'design-system.md', 'visual-review.md']) if (!ux?.references.includes(r)) E(`ux-design: missing references/${r}`);
+  for (const r of ['design-brief.md', 'visual-minimal.md', 'design-direction.md', 'design-system.md', 'visual-review.md', 'motion.md']) if (!ux?.references.includes(r)) E(`ux-design: missing references/${r}`);
   for (const t of ['Design brief', 'direction mode', 'system mode', 'Change mode', 'Prototype before code', 'Visual review after code']) if (!ux?.body.includes(t)) E(`ux-design: missing "${t}"`);
   if (!read('04_TEMPLATES/UX-SPEC.md').includes('## 0. Design brief')) E('UX-SPEC template has no design brief section');
   if (!byName['deliver']?.body.includes('`system-review`')) E('deliver does not route to system-review');

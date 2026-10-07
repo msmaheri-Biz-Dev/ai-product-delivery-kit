@@ -4,7 +4,7 @@ description: "AIPDK BUILD skill. Evaluate a change for correctness, security, ma
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.10.8. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.10.9. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: code-review
 
@@ -46,7 +46,7 @@ Common protocol §4 applies.
 6. Review maintainability: duplication, unnecessary abstraction, coupling, naming, ownership boundaries.
 7. Classify findings by severity: BLOCKER, MAJOR, MINOR, NIT. Explain impact and evidence.
 8. Re-review resolved blockers and verify fixes rather than trusting description.
-9. **UI changes:** no literal colors, sizes or radii outside the design tokens; components reused from the design system; the visual-review evidence exists (`ux-design` visual-review reference). A missing visual review is a MAJOR finding for a change that restyles screens.
+9. **UI changes:** no literal colors, sizes, radii, durations or easings outside the design tokens; no animation of layout properties (width, height, top, left, margin, box-shadow) where transform or opacity would do; components reused from the design system; the visual-review evidence exists (`ux-design` visual-review reference). A missing visual review is a MAJOR finding for a change that restyles screens.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

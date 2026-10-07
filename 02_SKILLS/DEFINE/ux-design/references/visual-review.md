@@ -18,6 +18,7 @@ A visual claim without a screenshot is an assumption. This review runs before de
 - **Dark mode:** every surface and text readable; no light-only colors left behind.
 - **States:** empty, loading, error look designed, not default.
 - **Accessibility:** focus ring visible; touch targets ≥ 44px on phone; contrast; icon-only buttons have names.
+- **Motion:** every changed interaction recorded on a phone viewport; each animation has a job; durations and easing from tokens; only transform and opacity animate; press answers at once; reduced motion honored (`motion.md` §9).
 - **Anti-patterns:** none from `visual-minimal.md` §6.
 
 ## 3. Record

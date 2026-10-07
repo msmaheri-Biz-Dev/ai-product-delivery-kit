@@ -4,7 +4,7 @@ description: "AIPDK DEFINE skill. Design how a product works **and how it looks*
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.10.8. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
+AIPDK v0.10.9. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs`.
 
 # Skill: ux-design
 
@@ -61,16 +61,16 @@ Choose the mode first; a change may need direction or system mode before it can 
 3. Write `DESIGN-DIRECTION.md` (`04_TEMPLATES/DESIGN-DIRECTION.md`) and one sample screen prototype in that direction; QUALITY gate: owner approval. Without a direction, `references/visual-minimal.md` is the default.
 
 **System mode** (details: `references/design-system.md`)
-4. Put every visual decision in tokens (spacing, type, color, radius, border, elevation, motion); inventory the core components with all their states; add a component to the shared design system when a second screen or app needs it. Output: `DESIGN-SYSTEM.md` (`04_TEMPLATES/DESIGN-SYSTEM.md`) plus the token and component code.
+4. Put every visual decision in tokens (spacing, type, color, radius, border, elevation, motion durations and easings per `references/motion.md` §8); inventory the core components with all their states; add a component to the shared design system when a second screen or app needs it. Output: `DESIGN-SYSTEM.md` (`04_TEMPLATES/DESIGN-SYSTEM.md`) plus the token and component code.
 
 **Change mode** (every UI change)
 5. **Tasks and flows:** top tasks per actor; happy path, alternatives and failures (invalid input, no permission, network failure, timeout).
 6. **States:** for every screen: empty, loading, partial, success, error, permission-denied, offline/stale, plus long content and many items.
-7. **Interaction and content:** controls, validation timing, confirmation or undo for destructive actions, focus movement; final microcopy for every error and empty state in the product's language; RTL rules and mixed-direction text.
+7. **Interaction and content:** controls, validation timing, confirmation or undo for destructive actions, focus movement; how each interaction moves and answers touch, from `references/motion.md` (every animation has a job, durations and easing from motion tokens, press feedback at once, optimistic update or undo where safe, skeletons for loading); final microcopy for every error and empty state in the product's language; RTL rules and mixed-direction text.
 8. **Visual design:** compose from the design system and direction; apply `references/visual-minimal.md` (spacing and type scales, one accent, borders over shadows, flat surfaces, one icon set, mobile and desktop layouts, dark mode designed rather than inverted).
 9. **Prototype before code:** for any change that alters layout or visual style, build a clickable single-file prototype (or a design-canvas mockup) at phone and desktop width, in the product's language and direction, with the key states; link it in the UX spec. QUALITY gate: owner approval of the prototype. A change that only adds a field or state may skip the prototype and state why.
 10. **Accessibility:** WCAG 2.2 AA as testable checks: contrast, keyboard path, visible focus, labels, touch target at least 44px, not colour alone, reduced motion.
-11. **Visual review after code:** screenshots at 390px and 1440px, light and dark, of every changed screen and state; check against `references/visual-review.md` and fix defects before `verifying`; record in Evidence. For a large visual change, show the screenshots to the owner (QUALITY).
+11. **Visual review after code:** screenshots at 390px and 1440px, light and dark, of every changed screen and state, plus a short recording or frame sequence of every changed interaction on a phone viewport, also with reduced motion on (`references/motion.md` §9); check against `references/visual-review.md` and fix defects before `verifying`; record in Evidence. For a large visual change, show the screenshots to the owner (QUALITY).
 12. **Traceability:** each flow step and state maps to a requirement id and becomes a scenario in the delta.
 
 ## 10. Decision Rules
@@ -116,7 +116,7 @@ Common protocol §10 applies.
 ## 16. Dependencies
 Common protocol §11 applies, plus:
 
-Upstream: `requirements` or `backlog`; inside a change, `change-proposal` (after its clarify step). References: `references/design-brief.md`, `references/visual-minimal.md`, `references/design-direction.md`, `references/design-system.md`, `references/visual-review.md`. Templates: `UX-SPEC.md`, `DESIGN-DIRECTION.md`, `DESIGN-SYSTEM.md`.
+Upstream: `requirements` or `backlog`; inside a change, `change-proposal` (after its clarify step). References: `references/design-brief.md`, `references/visual-minimal.md`, `references/motion.md`, `references/design-direction.md`, `references/design-system.md`, `references/visual-review.md`. Templates: `UX-SPEC.md`, `DESIGN-DIRECTION.md`, `DESIGN-SYSTEM.md`.
 
 ## 17. Next-Skill Routing
 Common protocol §11 applies, plus:

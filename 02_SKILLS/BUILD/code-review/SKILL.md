@@ -38,7 +38,7 @@ Common protocol §4 applies.
 6. Review maintainability: duplication, unnecessary abstraction, coupling, naming, ownership boundaries.
 7. Classify findings by severity: BLOCKER, MAJOR, MINOR, NIT. Explain impact and evidence.
 8. Re-review resolved blockers and verify fixes rather than trusting description.
-9. **UI changes:** no literal colors, sizes or radii outside the design tokens; components reused from the design system; the visual-review evidence exists (`ux-design` visual-review reference). A missing visual review is a MAJOR finding for a change that restyles screens.
+9. **UI changes:** no literal colors, sizes, radii, durations or easings outside the design tokens; no animation of layout properties (width, height, top, left, margin, box-shadow) where transform or opacity would do; components reused from the design system; the visual-review evidence exists (`ux-design` visual-review reference). A missing visual review is a MAJOR finding for a change that restyles screens.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:

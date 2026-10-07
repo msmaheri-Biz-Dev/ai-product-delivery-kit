@@ -26,7 +26,7 @@ Use this when the product has no `DESIGN-DIRECTION.md`, and as the base a direct
 | Borders | 1px hairline (neutral-200) to separate; not a thick border around every block |
 | Elevation | No shadow on flat content. One soft shadow level for overlays only (menus, dialogs, toasts, sheets) |
 | Icons | One stroke set (1.5–2px stroke) at 20px (dense) or 24px (touch); same size in the same context |
-| Motion | 120–200ms ease-out for state changes; no decorative animation; honor `prefers-reduced-motion` |
+| Motion | 120–200ms ease-out for state changes; no decorative animation; honor `prefers-reduced-motion`; full rules in `motion.md` |
 | Dark mode | Designed, not inverted: surfaces around #111–#1c, raise with lighter surfaces instead of shadows, accent desaturated slightly, same contrast rules |
 
 ## 3. Layout

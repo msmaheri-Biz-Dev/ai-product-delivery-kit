@@ -14,7 +14,7 @@
 | Color (neutrals, accent, semantic, surfaces, text) | | |
 | Radius | | |
 | Border / elevation | | |
-| Motion | | |
+| Motion (durations fast/base/slow, easings in/out/in-out, reduced-motion block; `ux-design` motion reference §8) | | |
 | Breakpoints | | |
 
 ## 2. Component inventory

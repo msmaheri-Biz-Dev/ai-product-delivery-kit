@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, coordinatorStart, coordinatorCheck, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -560,4 +560,19 @@ test('v0.10.8: board flags a member whose uncommitted work has stood still, and 
   const t = lines.join('\n');
   assert.match(t, /STALLED\? 1 uncommitted file\(s\), no activity for \d+h \d+m/);
   assert.match(t, /shipped but not archived — a worker runs: aipdk archive repeat --apply/);
+});
+
+test('v0.10.10: inbox done moves Taken items to the real Done heading, never into the guide comment', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-inbox-'));
+  const f = path.join(dir, 'INBOX.md');
+  fs.writeFileSync(f, '# Inbox\n<!-- items go to Taken and then to Done when archived -->\n\n## New\n\n## Taken\n- [bug] trip: veto → trip/fix-veto (2026-10-03)\n  detail line\n- [feature] a: x → several: a/one, b/two (2026-10-03)\n\n## Done\n- [change] old → x/y (2026-10-01) — archived 2026-10-02\n');
+  doneInbox(f, 'trip/fix-veto', { date: '2026-10-07' });
+  doneInbox(f, 'b/two', { note: 'archived 2026-10-07 (deployed b 123)' });
+  const it = readInbox(f);
+  assert.equal(it.Taken.length, 0);
+  assert.equal(it.Done.length, 3);
+  assert.match(it.Done.map((d) => d.raw).join('\n'), /fix-veto \(2026-10-03\) — archived 2026-10-07\n  detail line/);
+  assert.match(it.Done.map((d) => d.raw).join('\n'), /b\/two \(2026-10-03\) — archived 2026-10-07 \(deployed b 123\)/);
+  assert.match(fs.readFileSync(f, 'utf8'), /<!-- items go to Taken and then to Done when archived -->/, 'guide comment untouched');
+  assert.throws(() => doneInbox(f, 'nope/none'), /no Taken item matches/);
 });

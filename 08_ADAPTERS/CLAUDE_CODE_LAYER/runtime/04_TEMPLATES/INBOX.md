@@ -3,7 +3,7 @@
      Add a line under "New" at any time, even while agents are working:
        - [bug|feature|change] <app>: <what you want, in your own words>
      The type and the app are optional; the coordinator asks when it cannot tell. Lines under an item (indented or not) are its details.
-     The coordinator moves items to "Taken" (with the change they became) and to "Done"; it never deletes them. -->
+     The coordinator moves items with `aipdk inbox take` and `aipdk inbox done`, never by hand, and never deletes them. -->
 
 ## New
 

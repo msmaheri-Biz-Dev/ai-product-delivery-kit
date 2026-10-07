@@ -529,7 +529,7 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -614,6 +614,30 @@ export function takeInbox(file, n, { change, date = today() } = {}) {
   else t = t.replace(/\s*$/, '') + `${eol}${eol}## Taken${eol}${taken}${eol}`;
   fs.writeFileSync(file, t);
   return taken;
+}
+
+/** Move Taken items to Done: by 1-based index, or every item whose change list names <member>/<change-id>. */
+export function doneInbox(file, which, { note, date = today() } = {}) {
+  if (!which) throw new Error('inbox done needs <n> or <member>/<change-id>');
+  const text = fs.readFileSync(file, 'utf8');
+  const eol = eolOf(text);
+  const taken = readInbox(file).Taken;
+  const picked = /^\d+$/.test(String(which))
+    ? [taken[Number(which) - 1]].filter(Boolean)
+    : taken.filter((it) => (it.raw.split('\n')[0].split('→')[1] ?? '').split(/[\s,()]+/).includes(which));
+  if (!picked.length) throw new Error(`no Taken item matches ${which} (there are ${taken.length})`);
+  let t = text;
+  const moved = [];
+  for (const it of picked) {
+    const raw = it.raw.split('\n').join(eol);
+    t = t.includes(raw + eol) ? t.replace(raw + eol, '') : t.replace(raw, '');
+    const [first, ...rest] = it.raw.split('\n');
+    moved.push([`${first} — ${note ?? `archived ${date}`}`, ...rest].join(eol));
+  }
+  if (/^## Done\s*$/m.test(t)) t = t.replace(/^## Done\s*$/m, (h) => `${h}${eol}${moved.join(eol)}`);
+  else t = t.replace(/\s*$/, '') + `${eol}${eol}## Done${eol}${moved.join(eol)}${eol}`;
+  fs.writeFileSync(file, t);
+  return moved;
 }
 
 // ---------- workspace board (SPEC-CHANGE-CONTRACT §14) ----------
@@ -702,9 +726,10 @@ Usage: node aipdk.mjs <command> [options]
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
-  inbox [take <n> --change m/id] [--json]
+  inbox [take <n> --change m/id | done <n|m/id> [--note "…"]] [--json]
                                     the owner's request inbox of a workspace (INBOX.md next to aipdk-workspace.json):
-                                    list New items, or move item n to Taken with the change it became
+                                    list New items; take: move item n to Taken with the change it became;
+                                    done: move a Taken item (by number, or every item naming m/id) to Done
   note <id> [--next "…"] [--log "…"]   set STATUS Next and/or add a log line without changing the stage
   board [--workspace <file>] [--questions] [--json]
                                     every member of aipdk-workspace.json: branch, uncommitted files, commits
@@ -782,6 +807,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(f);
+    if (a._[1] === 'done') { doneInbox(file, a._[2], { note: typeof a.note === 'string' ? a.note : undefined, date: a.date }).forEach((m) => out('done: ' + m.split(String.fromCharCode(10))[0].trim())); return 0; }
     if (a._[1] === 'take') { out(`taken: ${takeInbox(file, Number(a._[2]), { change: typeof a.change === 'string' ? a.change : undefined, date: a.date })}`); return 0; }
     const items = readInbox(file);
     if (a.json) { out(JSON.stringify(items, null, 2)); return 0; }

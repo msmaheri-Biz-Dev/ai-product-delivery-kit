@@ -3,7 +3,7 @@
   "mainBranch": "main",
   "maxParallel": 3,
   "rules": "C:/repo/CLAUDE.md",
-  "kit": ".claude/aipdk",
+  "kit": "plugin",
   "inbox": "INBOX.md",
   "staleMinutes": 60,
   "members": [

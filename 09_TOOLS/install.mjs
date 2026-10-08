@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Install the Kit into a Claude Code project or a Codex home, straight from canonical sources.
+//   node 09_TOOLS/install.mjs uninstall-claude <project-dir>   (remove a copied install, e.g. before using the plugin)
 //   node 09_TOOLS/install.mjs claude <project-dir> [--force] [--hooks]   (--hooks: merge 04_TEMPLATES/claude-hooks.json into .claude/settings.json)
 //   node 09_TOOLS/install.mjs codex [--home <codex-home>] [--force]
 // Collision-safe: refuses to overwrite without --force; stages first, then moves into place.
@@ -124,10 +125,49 @@ export function mergeHooks(target) {
   return { file, added };
 }
 
+/**
+ * Remove a copied Claude install (for example before switching the project to the plugin): the skills the receipt
+ * names, the runtime folder, the Kit's agents, and the Kit's hook entries in .claude/settings.json. Nothing else.
+ */
+export function uninstallClaude(target) {
+  const claude = path.join(target, '.claude');
+  const runtimeDir = path.join(claude, 'aipdk');
+  const receipt = readReceipt(path.join(runtimeDir, 'LAYER-RECEIPT.json'));
+  if (!receipt) throw new Error(`no AIPDK copy installed in ${target} (no .claude/aipdk/LAYER-RECEIPT.json)`);
+  const removed = { skills: 0, agents: 0, hooks: 0 };
+  for (const n of receipt.skill_names ?? []) {
+    const d = path.join(claude, 'skills', n);
+    if (fs.existsSync(d)) { fs.rmSync(d, { recursive: true, force: true }); removed.skills++; }
+  }
+  for (const a of AGENTS) {
+    const f = path.join(claude, 'agents', a);
+    if (fs.existsSync(f)) { fs.rmSync(f); removed.agents++; }
+  }
+  const sf = path.join(claude, 'settings.json');
+  if (fs.existsSync(sf)) {
+    const s = JSON.parse(fs.readFileSync(sf, 'utf8'));
+    const isKit = (h) => /\.claude\/aipdk\/09_TOOLS\/hooks\/aipdk-hook\.mjs/.test(h.command ?? '');
+    for (const [event, groups] of Object.entries(s.hooks ?? {})) {
+      const kept = groups.map((g) => ({ ...g, hooks: (g.hooks ?? []).filter((h) => { if (isKit(h)) { removed.hooks++; return false; } return true; }) })).filter((g) => g.hooks.length);
+      if (kept.length) s.hooks[event] = kept; else delete s.hooks[event];
+    }
+    if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks;
+    fs.writeFileSync(sf, JSON.stringify(s, null, 2) + '\n');
+  }
+  fs.rmSync(runtimeDir, { recursive: true, force: true });
+  return { version: receipt.version, ...removed };
+}
+
 export function main(argv = process.argv.slice(2)) {
   const [mode, ...rest] = argv;
   const force = rest.includes('--force');
   const positional = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--home');
+  if (mode === 'uninstall-claude') {
+    const target = path.resolve(positional[0] ?? '');
+    const r = uninstallClaude(target);
+    console.log(`Removed AIPDK copy v${r.version} from ${target}: ${r.skills} skills, ${r.agents} agent(s), ${r.hooks} hook entr(ies), runtime folder`);
+    return 0;
+  }
   if (mode === 'claude') {
     const project = positional[0];
     if (!project) throw new Error('usage: install.mjs claude <project-dir> [--force] [--hooks]');

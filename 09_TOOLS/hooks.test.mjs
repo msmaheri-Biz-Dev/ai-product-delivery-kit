@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { preBash, preEdit, stop, validationErrors, sessionStart } from './hooks/aipdk-hook.mjs';
 import { pluginHooks, expectedLayer, PLUGIN, MARKETPLACE } from './build.mjs';
 import { initRoot, newChange, addInbox, readInbox } from './aipdk.mjs';
-import { mergeHooks, installAgents } from './install.mjs';
+import { mergeHooks, installAgents, install, uninstallClaude } from './install.mjs';
 
 const bash = (command) => preBash({ tool_input: { command } });
 
@@ -93,4 +93,23 @@ test('plugin: hooks use the plugin root; session start tells where the runtime a
   assert.equal(market.name, MARKETPLACE);
   assert.deepEqual([market.plugins[0].name, market.plugins[0].source, market.plugins[0].version], [PLUGIN, './08_ADAPTERS/CLAUDE_CODE_LAYER', manifest.version]);
   assert.ok(layer['hooks/hooks.json'] && layer['agents/aipdk-worker.md']);
+});
+
+test('uninstall-claude removes only the Kit copy: its skills, runtime, agent and hook entries', () => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-un-'));
+  fs.mkdirSync(path.join(target, '.claude', 'skills', 'my-own-skill'), { recursive: true });
+  fs.writeFileSync(path.join(target, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash(pnpm check)'] }, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] } }));
+  const r0 = install({ target, skillsDir: path.join(target, '.claude', 'skills'), runtimeDir: path.join(target, '.claude', 'aipdk'), runtime: 'claude' });
+  installAgents(target);
+  mergeHooks(target);
+  const r = uninstallClaude(target);
+  assert.equal(r.skills, r0.count);
+  assert.equal(r.agents, 1);
+  assert.equal(r.hooks, 3);
+  assert.deepEqual(fs.readdirSync(path.join(target, '.claude', 'skills')), ['my-own-skill']);
+  assert.equal(fs.existsSync(path.join(target, '.claude', 'aipdk')), false);
+  const s = JSON.parse(fs.readFileSync(path.join(target, '.claude', 'settings.json'), 'utf8'));
+  assert.deepEqual(s.permissions.allow, ['Bash(pnpm check)']);
+  assert.deepEqual(s.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] });
+  assert.throws(() => uninstallClaude(target), /no AIPDK copy installed/);
 });

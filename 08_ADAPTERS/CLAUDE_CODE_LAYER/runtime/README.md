@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.0
+# AI Product Delivery Kit v0.12.1
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -90,7 +90,7 @@ In an installed Claude Code project, `<kit>` is `.claude/aipdk`. Zero dependenci
 /plugin marketplace add msmaheri-Biz-Dev/ai-product-delivery-kit
 /plugin install aipdk@aipdk-kit
 ```
-Skills become `/aipdk:<name>` (`/aipdk:deliver`, `/aipdk:coordinate`); the rule hooks and the `aipdk-worker` agent come with the plugin; `/plugin update aipdk` brings a new version to every project. Use `--scope project` to enable it for one project only.
+Skills become `/aipdk:<name>` (`/aipdk:deliver`, `/aipdk:coordinate`); the rule hooks and the `aipdk-worker` agent come with the plugin; `/plugin update aipdk` brings a new version to every project. Use `--scope project` to enable it for one project only. A project that has the copied install: run `node 09_TOOLS/install.mjs uninstall-claude <project>` first, so skills are not listed twice.
 
 ## Easy installation
 You need Git, Node.js 18+, and the selected application installed and signed in.
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.1 — Moving to the plugin
+- `install.mjs uninstall-claude <project>` removes a copied install; `"kit": "plugin"` in the workspace file.
 
 ## v0.12.0 — Plugin
 - Marketplace `aipdk-kit` with plugin `aipdk`: skills, worker agent, runtime and rule hooks in one install; a session-start hook tells the agent where the Kit is.

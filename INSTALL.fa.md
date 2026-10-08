@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای نصب — AI Product Delivery Kit v0.12.2
+# راهنمای نصب — AI Product Delivery Kit v0.12.3
 
 این راهنما کیت را روی **Claude Code** یا **Codex** نصب می‌کند. نصب حدود دو دقیقه طول می‌کشد.
 
@@ -11,8 +11,10 @@
 
 ```
 /plugin marketplace add msmaheri-Biz-Dev/ai-product-delivery-kit
-/plugin install aipdk@aipdk-kit
+/plugin install aipdk@aipdk-kit --scope user
 ```
+
+نصب را با `--scope user` انجام دهید: در یک مورد VS Code نصبِ مخصوص پروژه را برای همان پوشه بارگذاری نکرد. اگر در نشستی پیام «Unknown skill: aipdk:…» آمد، plugin بارگذاری نشده است؛ نشست را ببندید و پس از نصب با scope user نشست تازه باز کنید.
 
 - دستورها با پیشوند `aipdk:` می‌آیند: `/aipdk:deliver`، `/aipdk:coordinate`.
 - hookهای قاعده‌ها و تعریف کارگر همراه plugin نصب می‌شوند؛ لازم نیست جدا فعالشان کنید.

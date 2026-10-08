@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { preBash, preEdit, stop, validationErrors, sessionStart } from './hooks/aipdk-hook.mjs';
 import { pluginHooks, expectedLayer, PLUGIN, MARKETPLACE } from './build.mjs';
 import { initRoot, newChange, addInbox, readInbox } from './aipdk.mjs';
-import { mergeHooks, installAgents, install, uninstallClaude } from './install.mjs';
+import { mergeHooks, installAgents, install, uninstallClaude, main as installMain } from './install.mjs';
 
 const bash = (command) => preBash({ tool_input: { command } });
 
@@ -93,6 +93,14 @@ test('plugin: hooks use the plugin root; session start tells where the runtime a
   assert.equal(market.name, MARKETPLACE);
   assert.deepEqual([market.plugins[0].name, market.plugins[0].source, market.plugins[0].version], [PLUGIN, './08_ADAPTERS/CLAUDE_CODE_LAYER', manifest.version]);
   assert.ok(layer['hooks/hooks.json'] && layer['agents/aipdk-worker.md']);
+});
+
+test('install agents mode copies only the worker agent', () => {
+  const target = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ag-'));
+  const log = console.log; console.log = () => {};
+  try { assert.equal(installMain(['agents', target]), 0); } finally { console.log = log; }
+  assert.deepEqual(fs.readdirSync(path.join(target, '.claude', 'agents')), ['aipdk-worker.md']);
+  assert.equal(fs.existsSync(path.join(target, '.claude', 'skills')), false);
 });
 
 test('uninstall-claude removes only the Kit copy: its skills, runtime, agent and hook entries', () => {

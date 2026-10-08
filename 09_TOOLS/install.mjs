@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Install the Kit into a Claude Code project or a Codex home, straight from canonical sources.
+//   node 09_TOOLS/install.mjs agents <project-dir> [--force]   (only the worker agent, for hosts that do not load plugin agents)
 //   node 09_TOOLS/install.mjs uninstall-claude <project-dir>   (remove a copied install, e.g. before using the plugin)
 //   node 09_TOOLS/install.mjs claude <project-dir> [--force] [--hooks]   (--hooks: merge 04_TEMPLATES/claude-hooks.json into .claude/settings.json)
 //   node 09_TOOLS/install.mjs codex [--home <codex-home>] [--force]
@@ -162,6 +163,13 @@ export function main(argv = process.argv.slice(2)) {
   const [mode, ...rest] = argv;
   const force = rest.includes('--force');
   const positional = rest.filter((a, i) => !a.startsWith('--') && rest[i - 1] !== '--home');
+  if (mode === 'agents') {
+    const target = path.resolve(positional[0] ?? '');
+    if (!positional[0] || !fs.existsSync(target)) throw new Error('usage: install.mjs agents <project-dir> [--force]');
+    const ag = installAgents(target, { force });
+    console.log(ag.length ? `Agents: ${ag.join(', ')} -> ${path.join(target, '.claude', 'agents')} (start a new session to load them)` : 'Agents already installed (use --force to replace)');
+    return 0;
+  }
   if (mode === 'uninstall-claude') {
     const target = path.resolve(positional[0] ?? '');
     const r = uninstallClaude(target);

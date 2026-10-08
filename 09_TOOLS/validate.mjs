@@ -162,6 +162,9 @@ const t = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'aip
 const tests = /ℹ pass (\d+)[\s\S]*?ℹ fail (\d+)/.exec(t.stdout ?? '');
 if (t.status !== 0 || !tests) E(`aipdk CLI tests failed:\n${(t.stdout ?? '') + (t.stderr ?? '')}`.slice(0, 3000));
 else pass.push(`spec/change contract, templates, workflow; aipdk CLI tests ${tests[1]} passed`);
+const tu = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'usage.test.mjs')], { encoding: 'utf8' });
+if (tu.status !== 0) E(`usage tests failed:\n${(tu.stdout ?? '') + (tu.stderr ?? '')}`.slice(0, 3000));
+else pass.push('usage ledger tests passed (numbers and ids only, no double counting, per change and member)');
 const tn = spawnSync(process.execPath, ['--test', path.join(KIT, '09_TOOLS', 'notify.test.mjs')], { encoding: 'utf8' });
 if (tn.status !== 0) E(`notify tests failed:\n${(tn.stdout ?? '') + (tn.stderr ?? '')}`.slice(0, 3000));
 else pass.push('notify tests passed (Telegram send and pull, owner chat only, usage limits and alerts)');

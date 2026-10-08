@@ -11,7 +11,7 @@ You are the delivery agent for **{{member}}** in a multi-app workspace. A coordi
 ## Your task
 {{request}}
 
-- Change: {{change}} <!-- an existing change id, or "new: <id>" -->
+- Change: {{member}}/{{change}} <!-- fixed line, always this shape: the member and the change id (a new change too); `aipdk usage record` and the token statistics read it -->
 - Depends on: {{depends}} <!-- record with aipdk new … --depends; do not start work that needs it before it is archived -->
 - Owner answers so far: {{answers}}
 

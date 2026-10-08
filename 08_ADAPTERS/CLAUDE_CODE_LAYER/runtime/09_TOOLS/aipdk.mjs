@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import * as notify from './notify.mjs';
+import { usageMain, loadWorkspace, boardLines } from './usage.mjs';
 
 export const STAGES = ['proposed', 'clarified', 'approved', 'planned', 'implementing', 'verifying', 'shipped', 'archived', 'abandoned'];
 export const WORKFLOWS = ['change-to-production', 'feature-to-production', 'bug-to-fix', 'idea-to-product', 'idea-to-product-fast', 'knowledge-base-to-rag'];
@@ -530,7 +531,7 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -735,6 +736,11 @@ Usage: node aipdk.mjs <command> [options]
   check-commit (--file <msgfile> | --message "…")
                                     commit must say "change: <id>" or "no-change: typo|format|deps|docs"
   list [--json]                     active changes with stage and task progress
+  usage [record --agent <id> [--change m/id] | record --coordinator | backfill [--apply]] [--change m/id] [--member m] [--all] [--json]
+                                    token ledger (numbers and ids only): record a returned worker (or the coordinator's
+                                    sessions) from the Claude Code transcripts into <change>/USAGE.jsonl; report per change,
+                                    member, model; TOTAL = input + output + cache-write, cache-read shown apart;
+                                    cost estimate only when <workspace>/usage-prices.json exists; --projects <dir> overrides ~/.claude/projects
   notify "<message>" | notify whoami | notify pull
                                     Telegram (env AIPDK_TELEGRAM_TOKEN, AIPDK_TELEGRAM_CHAT): send a message to the
                                     owner; list chat ids that wrote to the bot; pull the owner's messages into the
@@ -772,6 +778,8 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found (see 04_TEMPLATES/aipdk-workspace.json)'); return 2; }
     const b = boardWorkspace(f);
+    const tok = boardLines(loadWorkspace(f));
+    if (a.json) b.usage = tok;
     const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
     if (a.json) { out(JSON.stringify(b, null, 2)); return 0; }
     out(`${b.name}  (${path.relative(cwd, f) || f})`);
@@ -782,6 +790,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       const g = [m.branch, m.dirty ? `${m.dirty} uncommitted` : m.dirty === 0 ? 'clean' : null, m.behindMain ? `${m.behindMain} behind ${b.mainBranch}` : null].filter(Boolean).join(', ');
       out(`\n${m.name}${g ? `  [${g}]` : ''}`);
       m.problems.forEach((p) => out(`  !  ${p}`));
+      if (tok[m.name]) out(`  ${tok[m.name]}`);
       if (m.dirty && m.idleMinutes != null && m.idleMinutes >= b.staleMinutes) out(`  !  STALLED? ${m.dirty} uncommitted file(s), no activity for ${age(m.idleMinutes)} — if no worker of yours runs here, tell the owner and resume a worker on the change (coordinate §15)`);
       if (!m.changes.length && !m.problems.length) out('  (no active change)');
       for (const c of m.changes) {
@@ -802,6 +811,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
         }
       }
     }
+    if (tok['(coordinator)']) out(`\n${tok['(coordinator)']}`);
     if (b.inbox.new.length) { out(`\nINBOX: ${b.inbox.new.length} new request(s) from the owner — triage them (aipdk inbox):`); b.inbox.new.forEach((it, i) => out(`  ${i + 1}. ${it.raw.split('\n')[0].replace(/^- /, '')}`)); }
     if (waiting) out(`\n${waiting} item(s) wait for the owner. Ask them with their full text, options and recommendation; never only their ids.`);
     return 0;
@@ -837,6 +847,11 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     out(`${path.relative(cwd, file) || file}: ${items.New.length} new, ${items.Taken.length} taken, ${items.Done.length} done`);
     items.New.forEach((it, i) => out(`  ${i + 1}. ${it.raw.replace(/^- /, '')}`));
     return 0;
+  }
+  if (cmd === 'usage') {
+    const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+    if (!f) { out('no aipdk-workspace.json found'); return 2; }
+    return usageMain(a, f, out, cwd);
   }
   if (cmd === 'init') { const r = initRoot(path.resolve(cwd, a.root ?? 'delivery')); out(`initialised ${r}`); return 0; }
   const root = findRoot(cwd, a.root && path.resolve(cwd, a.root));

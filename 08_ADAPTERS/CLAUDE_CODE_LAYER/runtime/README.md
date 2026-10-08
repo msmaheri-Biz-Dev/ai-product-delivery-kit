@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.1
+# AI Product Delivery Kit v0.12.2
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.2 — Token usage ledger
+- `aipdk usage` (record per worker and change, report per change, member and model; numbers and ids only) and a tokens line in `aipdk board`, moved into the Kit from a project patch.
 
 ## v0.12.1 — Moving to the plugin
 - `install.mjs uninstall-claude <project>` removes a copied install; `"kit": "plugin"` in the workspace file.

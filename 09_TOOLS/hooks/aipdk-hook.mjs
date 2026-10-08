@@ -4,10 +4,11 @@
 //   node aipdk-hook.mjs pre-bash   PreToolUse on Bash: production D1 needs the owner; no skipped git hooks; no force-push
 //   node aipdk-hook.mjs pre-edit   PreToolUse on Edit/Write/MultiEdit: INBOX.md only through `aipdk inbox`
 //   node aipdk-hook.mjs stop       Stop: no finishing a turn while a changed delivery root fails `aipdk validate`
+//   node aipdk-hook.mjs session-start   SessionStart (plugin): tell the agent where the Kit runtime and CLI are
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange, activeChanges } from '../aipdk.mjs';
 
 const ask = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } });
@@ -57,6 +58,22 @@ export function validationErrors(roots) {
   return errors;
 }
 
+/** Plugin mode: the runtime folder is two levels above this file (runtime/09_TOOLS/hooks/). */
+export function sessionStart(input, { hookFile = fileURLToPath(import.meta.url) } = {}) {
+  const runtime = path.resolve(path.dirname(hookFile), '..', '..');
+  const cli = path.join(runtime, '09_TOOLS', 'aipdk.mjs');
+  const local = input?.cwd && fs.existsSync(path.join(input.cwd, '.claude', 'aipdk', 'VERSION'));
+  let version = '';
+  try { version = fs.readFileSync(path.join(runtime, 'VERSION'), 'utf8').trim(); } catch { /* unknown */ }
+  const lines = [
+    `AIPDK v${version} is installed as a plugin. Its runtime folder is ${runtime}: kit-relative paths (00_CORE/, 03_WORKFLOWS/, 04_TEMPLATES/, 05_RULES/, 09_TOOLS/) resolve there.`,
+    `The spec/change CLI is: node "${cli}"`,
+    'Skills are invoked as /aipdk:<name> (for example /aipdk:deliver, /aipdk:coordinate); the worker agent is aipdk:aipdk-worker.',
+  ];
+  if (local) lines.push('This project also has a copied install in .claude/aipdk; the plugin is the current one, the copy may be older.');
+  return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: lines.join('\n') } };
+}
+
 export function stop(input, { roots } = {}) {
   if (input?.stop_hook_active) return null; // already blocked once this turn: let it finish
   const errors = validationErrors(roots ?? changedRoots(input?.cwd ?? process.cwd()));
@@ -71,7 +88,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     try { input = JSON.parse(raw || '{}'); } catch { /* malformed input: allow */ }
     const mode = process.argv[2];
     let res = null;
-    try { res = mode === 'pre-bash' ? preBash(input) : mode === 'pre-edit' ? preEdit(input) : mode === 'stop' ? stop(input) : null; }
+    try { res = mode === 'pre-bash' ? preBash(input) : mode === 'pre-edit' ? preEdit(input) : mode === 'stop' ? stop(input) : mode === 'session-start' ? sessionStart(input) : null; }
     catch { res = null; } // a hook must never break the session
     if (res) process.stdout.write(JSON.stringify(res));
   });

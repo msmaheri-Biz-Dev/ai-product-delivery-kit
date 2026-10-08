@@ -6,7 +6,9 @@ Runnable Claude Code distribution of the AI Product Delivery Kit. **Everything u
 - `skills/<name>/SKILL.md` — self-contained skills (frontmatter + runtime prelude + canonical body) for plugin mode.
 - `generated/<name>/SKILL.md` — thin wrappers pointing at the canonical file, for use with the kit in the same workspace.
 - `runtime/` — core, personas, workflows, templates, rules, the `aipdk` spec/change CLI and release records.
-- `.claude-plugin/plugin.json` — plugin identity; version follows `VERSION`.
+- `.claude-plugin/plugin.json` — plugin identity (`aipdk`); version follows `VERSION`. The marketplace is `.claude-plugin/marketplace.json` at the repository root.
+- `agents/aipdk-worker.md` — the coordinator's worker agent.
+- `hooks/hooks.json` — the rule hooks and a session-start hook, with `${CLAUDE_PLUGIN_ROOT}` paths.
 
 ## Install into a project
 ```powershell

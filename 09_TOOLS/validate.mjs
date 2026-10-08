@@ -203,7 +203,7 @@ const drift = checkLayer();
 if (drift.length) E(`Claude layer out of date (${drift.length}): ${drift.slice(0, 10).join('; ')} — run node 09_TOOLS/build.mjs`);
 else pass.push('generated Claude layer matches canonical sources');
 const plugin = JSON.parse(fs.readFileSync(path.join(LAYER, '.claude-plugin', 'plugin.json'), 'utf8'));
-if (plugin.name !== 'ai-product-delivery-kit' || plugin.version !== v) E(`plugin.json identity/version mismatch (${plugin.name} ${plugin.version})`);
+if (plugin.name !== 'aipdk' || plugin.version !== v) E(`plugin.json identity/version mismatch (${plugin.name} ${plugin.version})`);
 
 // 7. Release documents for the current version.
 for (const f of [...runtimeDocs(v), 'GUIDE.fa.md', 'INSTALL.fa.md', '.gitattributes']) if (!exists(f)) E(`missing release document ${f}`);

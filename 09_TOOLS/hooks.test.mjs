@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { preBash, preEdit, stop, validationErrors } from './hooks/aipdk-hook.mjs';
+import { preBash, preEdit, stop, validationErrors, sessionStart } from './hooks/aipdk-hook.mjs';
+import { pluginHooks, expectedLayer, PLUGIN, MARKETPLACE } from './build.mjs';
 import { initRoot, newChange, addInbox, readInbox } from './aipdk.mjs';
 import { mergeHooks, installAgents } from './install.mjs';
 
@@ -72,4 +73,24 @@ test('install: worker agent copied; hooks merged once, other settings kept', () 
   assert.deepEqual(s.permissions.allow, ['Bash(pnpm check)']);
   assert.equal(s.hooks.Stop.length, 2);
   assert.equal(s.hooks.PreToolUse.length, 2);
+});
+
+test('plugin: hooks use the plugin root; session start tells where the runtime and CLI are; marketplace points at the layer', () => {
+  const h = pluginHooks().hooks;
+  const cmds = Object.values(h).flat().flatMap((g) => g.hooks.map((x) => x.command));
+  assert.ok(cmds.length === 4 && cmds.every((c) => c.includes('${CLAUDE_PLUGIN_ROOT}/runtime/09_TOOLS/hooks/aipdk-hook.mjs')));
+  assert.ok(!cmds.some((c) => c.includes('CLAUDE_PROJECT_DIR')));
+  assert.equal(h.SessionStart[0].hooks[0].command.endsWith(' session-start'), true);
+  const fakeHook = path.join(os.tmpdir(), 'plug', 'runtime', '09_TOOLS', 'hooks', 'aipdk-hook.mjs');
+  const ctx = sessionStart({}, { hookFile: fakeHook }).hookSpecificOutput;
+  assert.equal(ctx.hookEventName, 'SessionStart');
+  assert.ok(ctx.additionalContext.includes(`node "${path.join(os.tmpdir(), 'plug', 'runtime', '09_TOOLS', 'aipdk.mjs')}"`));
+  assert.match(ctx.additionalContext, /\/aipdk:deliver/);
+  const layer = expectedLayer();
+  const manifest = JSON.parse(layer['.claude-plugin/plugin.json']);
+  const market = JSON.parse(layer['../../.claude-plugin/marketplace.json']);
+  assert.equal(manifest.name, PLUGIN);
+  assert.equal(market.name, MARKETPLACE);
+  assert.deepEqual([market.plugins[0].name, market.plugins[0].source, market.plugins[0].version], [PLUGIN, './08_ADAPTERS/CLAUDE_CODE_LAYER', manifest.version]);
+  assert.ok(layer['hooks/hooks.json'] && layer['agents/aipdk-worker.md']);
 });

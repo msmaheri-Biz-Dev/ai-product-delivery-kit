@@ -51,7 +51,7 @@ export function describe(family, body) {
 }
 
 const PRELUDE = {
-  claude: (v) => `## Claude Layer Runtime\nAIPDK v${v}. **First skill of the session: read \`05_RULES/COMMON-PROTOCOL.md\` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (\`00_CORE/\`, \`03_WORKFLOWS/\`, \`04_TEMPLATES/\`, \`05_RULES/\`, \`09_TOOLS/\`) against \`.claude/aipdk/\` (installed project) or this plugin's \`runtime/\` folder (plugin mode). For every RAG skill, read \`05_RULES/RAG-CROSS-SKILL-CONTRACT.md\` first; for SPEC skills and \`deliver\`, read \`05_RULES/SPEC-CHANGE-CONTRACT.md\` first. The spec/change CLI is \`node .claude/aipdk/09_TOOLS/aipdk.mjs\`.\n\n`,
+  claude: (v) => `## Claude Layer Runtime\nAIPDK v${v}. **First skill of the session: read \`05_RULES/COMMON-PROTOCOL.md\` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (\`00_CORE/\`, \`03_WORKFLOWS/\`, \`04_TEMPLATES/\`, \`05_RULES/\`, \`09_TOOLS/\`) against \`.claude/aipdk/\` (installed project) or this plugin's \`runtime/\` folder (plugin mode). For every RAG skill, read \`05_RULES/RAG-CROSS-SKILL-CONTRACT.md\` first; for SPEC skills and \`deliver\`, read \`05_RULES/SPEC-CHANGE-CONTRACT.md\` first. The spec/change CLI is \`node .claude/aipdk/09_TOOLS/aipdk.mjs\` in an installed project; in plugin mode the session-start message gives the runtime folder and the exact CLI path (\`<plugin>/runtime/09_TOOLS/aipdk.mjs\`).\n\n`,
   codex: (v) => `## Codex Layer Runtime\nAIPDK v${v}. **First skill of the session: read \`aipdk/v${v}/05_RULES/COMMON-PROTOCOL.md\` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references against the Codex home under \`aipdk/v${v}/\`. For RAG work, read \`aipdk/v${v}/05_RULES/RAG-CROSS-SKILL-CONTRACT.md\` first; for SPEC skills and \`deliver\`, read \`aipdk/v${v}/05_RULES/SPEC-CHANGE-CONTRACT.md\` first. The spec/change CLI is \`node <codex-home>/aipdk/v${v}/09_TOOLS/aipdk.mjs\`.\n\n`,
 };
 
@@ -91,13 +91,35 @@ export function expectedLayer(kit = KIT) {
   for (const [r, c] of Object.entries(runtimeFiles(kit, v))) out[`runtime/${r}`] = c;
   for (const a of AGENTS) out[`agents/${a}`] = fs.readFileSync(path.join(kit, '04_TEMPLATES', 'agents', a));
   const manifest = JSON.parse(fs.readFileSync(path.join(LAYER, '.claude-plugin', 'plugin.json'), 'utf8'));
+  manifest.name = PLUGIN;
   manifest.version = v;
   manifest.description = `Claude Code layer for the ${skills.length}-skill AI Product Delivery Kit: delivery workflows with human gates, spec/change work units, and the deep-audited RAG family.`;
   out['.claude-plugin/plugin.json'] = JSON.stringify(manifest, null, 2) + '\n';
+  out['hooks/hooks.json'] = JSON.stringify(pluginHooks(kit), null, 2) + '\n';
+  out[MARKETPLACE_KEY] = JSON.stringify({
+    name: MARKETPLACE,
+    owner: { name: 'AI Product Delivery Kit' },
+    description: 'AI Product Delivery Kit: spec-driven delivery skills, a multi-app coordinator, rule hooks and the aipdk CLI for Claude Code.',
+    plugins: [{ name: PLUGIN, source: './08_ADAPTERS/CLAUDE_CODE_LAYER', description: manifest.description, version: v }],
+  }, null, 2) + '\n';
   return out;
 }
 
-const GENERATED_ROOTS = ['generated', 'skills', 'runtime', 'agents'];
+const GENERATED_ROOTS = ['generated', 'skills', 'runtime', 'agents', 'hooks'];
+export const PLUGIN = 'aipdk';
+export const MARKETPLACE = 'aipdk-kit';
+// the marketplace file lives at the repository root, two levels above the layer
+const MARKETPLACE_KEY = '../../.claude-plugin/marketplace.json';
+
+/** Plugin hooks: the project hooks with plugin paths, plus a session-start message that says where the Kit is. */
+export function pluginHooks(kit = KIT) {
+  const project = JSON.parse(fs.readFileSync(path.join(kit, '04_TEMPLATES', 'claude-hooks.json'), 'utf8')).hooks;
+  const toPlugin = (cmd) => cmd.replace('"$CLAUDE_PROJECT_DIR/.claude/aipdk/', '"${CLAUDE_PLUGIN_ROOT}/runtime/');
+  const hooks = {};
+  for (const [event, groups] of Object.entries(project)) hooks[event] = groups.map((g) => ({ ...g, hooks: g.hooks.map((h) => ({ ...h, command: toPlugin(h.command) })) }));
+  hooks.SessionStart = [{ hooks: [{ type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/runtime/09_TOOLS/hooks/aipdk-hook.mjs" session-start' }] }];
+  return { hooks };
+}
 function listFiles(dir, base = dir, acc = []) {
   if (!fs.existsSync(dir)) return acc;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.11.1
+# AI Product Delivery Kit v0.11.2
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -123,6 +123,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.11.2 — Limit reopened reminder
+- One Telegram reminder when a hit limit opens again; `aipdk watch` for a scheduled task outside Claude Code.
 
 ## v0.11.1 — Telegram and usage limits
 - `aipdk notify` (send, whoami, pull: phone messages become inbox requests, `/status`, `/limits`) and `aipdk limits` (5-hour and weekly usage, real limit hits with reset time, estimated percentage); `coordinate` uses both. Direct Telegram Bot API; token only from the environment.

@@ -228,8 +228,26 @@ export function limitReport(s) {
 export function limitAlert(s, last = {}) {
   const rank = { unknown: 0, ok: 0, warn: 1, critical: 2, hit: 3 };
   const worse = ['session', 'weekly'].filter((k) => rank[s[k].level] > (rank[last[k]] ?? 0));
+  // a window that was at its limit and is open again: the owner can tell the coordinator to continue
+  const reopened = ['session', 'weekly'].filter((k) => last[k] === 'hit' && s[k].level !== 'hit');
   const next = { session: s.session.level, weekly: s.weekly.level };
-  return { send: worse.length > 0, next };
+  return { send: worse.length > 0, reopened, next };
+}
+
+const WINDOW_FA = { session: 'پنجرهٔ ۵ ساعته', weekly: 'سقف هفتگی' };
+/** The message sent when a limit opens again. */
+export function reopenMessage(windows) {
+  return [`سقف ${windows.map((k) => WINDOW_FA[k]).join(' و ')} باز شد.`,
+    'اگر هماهنگ‌کننده یا ایجنت دیگری روی سقف ایستاده بود، در همان جلسه بنویسید «ادامه بده».',
+    'دستور /status وضعیت اپ‌ها و کارهای منتظر شما را نشان می‌دهد.'].join('\n');
+}
+
+/** The message sent when a limit is hit: when it opens again, and that a reminder will follow. */
+export function hitMessage(s) {
+  const lines = ['هشدار مصرف توکن:'];
+  for (const k of ['session', 'weekly']) if (s[k].activeHit) lines.push(`${WINDOW_FA[k]} به سقف خورد؛ باز می‌شود: ${s[k].activeHit.resets}`);
+  lines.push('وقتی باز شد دوباره پیام می‌دهم تا «ادامه بده» را بنویسید.');
+  return lines.join('\n');
 }
 
 export function limitState(dir) { return readState(dir).limits ?? {}; }

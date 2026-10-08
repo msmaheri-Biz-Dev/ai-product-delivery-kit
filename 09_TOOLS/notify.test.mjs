@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks } from './notify.mjs';
+import { sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage } from './notify.mjs';
 import { asyncCommand } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -113,4 +113,25 @@ test('CLI: limits prints a report; notify is a no-op without configuration', asy
   const out2 = [];
   assert.equal(await asyncCommand('notify', { _: ['notify', 'hello'] }, dir, (l) => out2.push(l), { env: {} }), 0);
   assert.match(out2.join('\n'), /not configured/);
+});
+
+test('a limit hit is announced with its reset time; when it opens again a reminder to continue is sent once', () => {
+  const hitState = { session: { level: 'hit', activeHit: { resets: '8:30am (America/Los_Angeles)' } }, weekly: { level: 'ok', activeHit: null } };
+  assert.match(hitMessage(hitState), /پنجرهٔ ۵ ساعته به سقف خورد؛ باز می‌شود: 8:30am/);
+  const a1 = limitAlert(hitState, { session: 'warn', weekly: 'ok' });
+  assert.equal(a1.send, true);
+  assert.deepEqual(a1.reopened, []);
+  const open = { session: { level: 'ok', activeHit: null }, weekly: { level: 'ok', activeHit: null } };
+  const a2 = limitAlert(open, a1.next);
+  assert.deepEqual(a2.reopened, ['session']);
+  assert.match(reopenMessage(a2.reopened), /^سقف پنجرهٔ ۵ ساعته باز شد\./);
+  assert.match(reopenMessage(a2.reopened), /«ادامه بده»/);
+  assert.deepEqual(limitAlert(open, a2.next).reopened, [], 'only once');
+});
+
+test('watch: one tick is a quiet no-op without Telegram', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-watch-'));
+  const lines = [];
+  assert.equal(await asyncCommand('watch', { _: ['watch'] }, dir, (l) => lines.push(l), { projectsDir: dir, env: {} }), 0);
+  assert.deepEqual(lines, []);
 });

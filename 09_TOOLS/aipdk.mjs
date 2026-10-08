@@ -742,6 +742,8 @@ Usage: node aipdk.mjs <command> [options]
   limits [--notify] [--json]        usage in the 5-hour and weekly windows from local transcripts, limit hits with
                                     reset time, and an ESTIMATED percentage (calibrated on earlier hits); --notify
                                     sends it to Telegram only when a window gets worse than last sent
+  watch [--workspace <file>]        one tick for a scheduled task outside Claude Code: limits --notify (also a
+                                    message when a limit opens again) and notify pull
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
@@ -804,7 +806,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     if (waiting) out(`\n${waiting} item(s) wait for the owner. Ask them with their full text, options and recommendation; never only their ids.`);
     return 0;
   }
-  if (cmd === 'notify' || cmd === 'limits') return asyncCommand(cmd, a, cwd, out);
+  if (cmd === 'notify' || cmd === 'limits' || cmd === 'watch') return asyncCommand(cmd, a, cwd, out);
   if (cmd === 'coordinator') {
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
@@ -924,20 +926,45 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
   }
 }
 
+/** Short Persian status of a workspace for Telegram. */
+function statusTextOf(ws) {
+  const b = boardWorkspace(ws);
+  const lines = ['وضعیت اپ‌ها'];
+  for (const m of b.members) lines.push(`- ${m.name}: ${m.changes.length ? m.changes.map((c) => `${c.id} (${c.stage})`).join('، ') : 'بدون کار فعال'}`);
+  const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
+  lines.push(`منتظر شما: ${waiting} سؤال یا دروازه`, `صندوق: ${b.inbox.new.length} درخواست تازه`);
+  return lines.join('\n');
+}
+const statusText = (ws) => statusTextOf(ws); // used by watch
+
 /** notify / limits: they talk to Telegram, so they return a Promise of the exit code. Never throw for a missing setup. */
 export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchImpl = fetch, projectsDir, now } = {}) {
   const ws = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
   const dir = ws ? path.dirname(ws) : cwd;
   const usage = () => notify.limitStatus(notify.readUsage(notify.transcriptFiles(projectsDir, { now })), { now });
+  const limitNotify = async (st, report) => {
+    const al = notify.limitAlert(st, notify.limitState(dir));
+    const msgs = [];
+    if (al.send) msgs.push(['session', 'weekly'].some((k) => st[k].level === 'hit') ? `${notify.hitMessage(st)}\n\n${report}` : report);
+    if (al.reopened.length) msgs.push(notify.reopenMessage(al.reopened));
+    for (const m of msgs) { const r = await notify.sendTelegram(m, { env, fetchImpl }); out(r.sent ? 'sent to Telegram' : r.reason); }
+    notify.saveLimitState(dir, al.next);
+  };
   if (cmd === 'limits') {
     const st = usage();
     if (a.json) { out(JSON.stringify(st, null, 2)); return 0; }
     const report = notify.limitReport(st);
     out(report);
-    if (a.notify) {
-      const al = notify.limitAlert(st, notify.limitState(dir));
-      if (al.send) { const r = await notify.sendTelegram(report, { env, fetchImpl }); out(r.sent ? 'sent to Telegram' : r.reason); }
-      notify.saveLimitState(dir, al.next);
+    if (a.notify) await limitNotify(st, report);
+    return 0;
+  }
+  if (cmd === 'watch') {
+    // one tick of the watcher a scheduled task runs while Claude may be stopped: limits, then the phone inbox
+    const st = usage();
+    await limitNotify(st, notify.limitReport(st));
+    if (ws) {
+      const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(st), env, fetchImpl });
+      if (r.configured) out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
     }
     return 0;
   }
@@ -952,14 +979,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
   if (sub === 'pull') {
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(ws);
-    const statusText = () => {
-      const b = boardWorkspace(ws);
-      const lines = ['وضعیت اپ‌ها'];
-      for (const m of b.members) lines.push(`- ${m.name}: ${m.changes.length ? m.changes.map((c) => `${c.id} (${c.stage})`).join('، ') : 'بدون کار فعال'}`);
-      const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
-      lines.push(`منتظر شما: ${waiting} سؤال یا دروازه`, `صندوق: ${b.inbox.new.length} درخواست تازه`);
-      return lines.join('\n');
-    };
+    const statusText = () => statusTextOf(ws);
     const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), env, fetchImpl });
     if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);

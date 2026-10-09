@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage } from './notify.mjs';
+import { sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -134,4 +134,24 @@ test('watch: one tick is a quiet no-op without Telegram', async () => {
   const lines = [];
   assert.equal(await asyncCommand('watch', { _: ['watch'] }, dir, (l) => lines.push(l), { projectsDir: dir, env: {} }), 0);
   assert.deepEqual(lines, []);
+});
+
+test('owner items: each open question and gate sent once, member first; a reopened one is sent again', () => {
+  const board = (qs, gs) => ({ members: [{ name: 'planner', changes: [{ id: 'add-voice', open: { questions: qs, gates: gs, later: [] } }] }, { name: 'trip', changes: [] }] });
+  const q1 = { id: 'Q1', cls: 'BLOCKING', text: 'Which voice?' };
+  const g5 = { id: 'G5', sev: 'FATAL', text: 'Owner approves the screenshots' };
+  const items = ownerItems(board([q1], [g5]));
+  assert.deepEqual(items.map((i) => i.key), ['planner/add-voice/Q1', 'planner/add-voice/G5']);
+  const a1 = ownerAlert(items, []);
+  assert.equal(a1.send, true);
+  assert.match(a1.text, /planner · add-voice · Q1 \(BLOCKING\): Which voice\?/);
+  assert.match(a1.text, /G5 \(FATAL\)/);
+  const a2 = ownerAlert(items, a1.next);
+  assert.equal(a2.send, false, 'nothing new');
+  const a3 = ownerAlert(ownerItems(board([], [g5])), a2.next);
+  assert.equal(a3.send, false);
+  const a4 = ownerAlert(ownerItems(board([q1], [g5])), a3.next);
+  assert.equal(a4.send, true, 'Q1 reopened');
+  assert.match(a4.text, /1 مورد تازه/);
+  assert.match(ownerMessage([]), /منتظر شما نیست/);
 });

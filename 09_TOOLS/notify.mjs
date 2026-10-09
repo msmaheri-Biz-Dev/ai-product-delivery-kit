@@ -43,9 +43,9 @@ const writeState = (dir, s) => fs.writeFileSync(stateFile(dir), JSON.stringify(s
 
 /**
  * New messages from the owner's chat only. Plain text becomes an inbox request (via addInbox);
- * "/status" and "/limits" return a reply; everything from other chats is ignored.
+ * "/status", "/limits" and "/questions" return a reply; everything from other chats is ignored.
  */
-export async function pullTelegram({ dir, addInbox, status, limits, env = process.env, fetchImpl = fetch }) {
+export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
   if (!cfg.token || !cfg.chat) return { configured: false, added: [], replies: 0 };
   const st = readState(dir);
@@ -59,8 +59,8 @@ export async function pullTelegram({ dir, addInbox, status, limits, env = proces
     const text = m.text.trim();
     if (!text) continue;
     if (text === '/start') continue;
-    if (text === '/status' || text === '/limits') {
-      const reply = text === '/status' ? status() : limits();
+    if (text === '/status' || text === '/limits' || text === '/questions') {
+      const reply = text === '/status' ? status() : text === '/limits' ? limits() : questions();
       await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: reply.slice(0, 4000) }, fetchImpl);
       replies++;
       continue;
@@ -72,6 +72,34 @@ export async function pullTelegram({ dir, addInbox, status, limits, env = proces
   writeState(dir, st);
   return { configured: true, added, replies };
 }
+
+// ---------- items waiting on the owner ----------
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/** Open questions and gates of a workspace board, one key and one line each (member first). */
+export function ownerItems(board) {
+  const items = [];
+  for (const m of board.members) for (const c of m.changes) {
+    for (const q of c.open.questions) items.push({ key: `${m.name}/${c.id}/${q.id}`, line: `- ${m.name} · ${c.id} · ${q.id} (${q.cls}): ${cut(q.text, 220)}` });
+    for (const g of c.open.gates) items.push({ key: `${m.name}/${c.id}/${g.id}`, line: `- ${m.name} · ${c.id} · ${g.id} (${g.sev}): ${cut(g.text, 220)}` });
+  }
+  return items;
+}
+
+export function ownerMessage(items, { fresh = items } = {}) {
+  if (!items.length) return 'سؤال یا دروازهٔ بازی منتظر شما نیست.';
+  const head = fresh.length === items.length ? `منتظر پاسخ شما: ${items.length} مورد` : `منتظر پاسخ شما: ${fresh.length} مورد تازه (در کل ${items.length})`;
+  return [head, ...fresh.map((i) => i.line), '', 'پاسخ را در نشست هماهنگ‌کننده بدهید، نه در تلگرام. دستور /questions همهٔ موارد باز را نشان می‌دهد.'].join('\n');
+}
+
+/** Items not sent before; `next` is the set to remember (closed items drop out, so one that reopens is sent again). */
+export function ownerAlert(items, sent = []) {
+  const known = new Set(sent);
+  const fresh = items.filter((i) => !known.has(i.key));
+  return { send: fresh.length > 0, text: fresh.length ? ownerMessage(items, { fresh }) : '', next: items.map((i) => i.key) };
+}
+export function ownerState(dir) { return readState(dir).owner ?? []; }
+export function saveOwnerState(dir, keys) { const st = readState(dir); st.owner = keys; writeState(dir, st); }
 
 // ---------- usage and limits ----------
 const HOUR = 3600e3;

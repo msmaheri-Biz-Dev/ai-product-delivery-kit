@@ -744,12 +744,13 @@ Usage: node aipdk.mjs <command> [options]
   notify "<message>" | notify whoami | notify pull
                                     Telegram (env AIPDK_TELEGRAM_TOKEN, AIPDK_TELEGRAM_CHAT): send a message to the
                                     owner; list chat ids that wrote to the bot; pull the owner's messages into the
-                                    inbox (/status and /limits get a reply). A no-op when not configured.
+                                    inbox (/status, /limits and /questions get a reply); notify questions: send the open
+                                    questions and gates not sent before. A no-op when not configured.
   limits [--notify] [--json]        usage in the 5-hour and weekly windows from local transcripts, limit hits with
                                     reset time, and an ESTIMATED percentage (calibrated on earlier hits); --notify
                                     sends it to Telegram only when a window gets worse than last sent
   watch [--workspace <file>]        one tick for a scheduled task outside Claude Code: limits --notify (also a
-                                    message when a limit opens again) and notify pull
+                                    message when a limit opens again), notify pull and notify questions
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
@@ -951,6 +952,17 @@ function statusTextOf(ws) {
   return lines.join('\n');
 }
 const statusText = (ws) => statusTextOf(ws); // used by watch
+const ownerItemsOf = (ws) => notify.ownerItems(boardWorkspace(ws, { gitInfo: false }));
+
+/** Send the open questions and gates the owner has not been told about yet; returns the output line. */
+async function notifyOwnerItems(ws, { env, fetchImpl }) {
+  const dir = path.dirname(ws);
+  const al = notify.ownerAlert(ownerItemsOf(ws), notify.ownerState(dir));
+  let line = 'no new items waiting on the owner';
+  if (al.send) { const r = await notify.sendTelegram(al.text, { env, fetchImpl }); if (!r.sent) return r.reason; line = 'sent new owner items to Telegram'; }
+  notify.saveOwnerState(dir, al.next);
+  return line;
+}
 
 /** notify / limits: they talk to Telegram, so they return a Promise of the exit code. Never throw for a missing setup. */
 export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchImpl = fetch, projectsDir, now } = {}) {
@@ -978,8 +990,8 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     const st = usage();
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
-      const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(st), env, fetchImpl });
-      if (r.configured) out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
+      const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(st), questions: () => notify.ownerMessage(ownerItemsOf(ws)), env, fetchImpl });
+      if (r.configured) { out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`); out(await notifyOwnerItems(ws, { env, fetchImpl })); }
     }
     return 0;
   }
@@ -995,13 +1007,19 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(ws);
     const statusText = () => statusTextOf(ws);
-    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), env, fetchImpl });
+    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), env, fetchImpl });
     if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);
     return 0;
   }
+  if (sub === 'questions') {
+    if (!ws) { out('no aipdk-workspace.json found'); return 2; }
+    if (!notify.telegramConfig(env).token || !notify.telegramConfig(env).chat) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
+    out(await notifyOwnerItems(ws, { env, fetchImpl }));
+    return 0;
+  }
   const text = a._.slice(1).join(' ').trim();
-  if (!text) { out('usage: notify "<message>" | notify whoami | notify pull'); return 2; }
+  if (!text) { out('usage: notify "<message>" | notify whoami | notify pull | notify questions'); return 2; }
   const r = await notify.sendTelegram(text, { env, fetchImpl });
   out(r.sent ? 'sent' : r.reason);
   return 0;

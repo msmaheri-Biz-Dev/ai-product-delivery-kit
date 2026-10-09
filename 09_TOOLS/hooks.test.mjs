@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { preBash, preEdit, stop, validationErrors, sessionStart } from './hooks/aipdk-hook.mjs';
+import { preBash, preEdit, stop, validationErrors, sessionStart, rootsTouched, sessionTouches } from './hooks/aipdk-hook.mjs';
 import { pluginHooks, expectedLayer, PLUGIN, MARKETPLACE } from './build.mjs';
 import { initRoot, newChange, addInbox, readInbox } from './aipdk.mjs';
 import { mergeHooks, installAgents, install, uninstallClaude, main as installMain } from './install.mjs';
@@ -120,4 +120,18 @@ test('uninstall-claude removes only the Kit copy: its skills, runtime, agent and
   assert.deepEqual(s.permissions.allow, ['Bash(pnpm check)']);
   assert.deepEqual(s.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'echo mine' }] }] });
   assert.throws(() => uninstallClaude(target), /no AIPDK copy installed/);
+});
+
+test('stop: only roots this session changed itself; a watching session is not blocked by a worker in progress', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-touch-'));
+  const root = path.join(dir, 'trip', 'Prj-trip', 'delivery');
+  const other = path.join(dir, 'planner', 'Prj-planner', 'delivery');
+  const tx = path.join(dir, 't.jsonl');
+  const row = (name, input) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } });
+  fs.writeFileSync(tx, [row('Bash', { command: 'git status' }), row('Read', { file_path: path.join(root, 'x.md') })].join('\n'));
+  assert.deepEqual(rootsTouched([root, other], sessionTouches(tx)), [], 'reading is not changing');
+  fs.appendFileSync(tx, '\n' + row('Edit', { file_path: path.join(root, 'changes', 'a', 'proposal.md') }));
+  assert.deepEqual(rootsTouched([root, other], sessionTouches(tx)), [root]);
+  assert.deepEqual(rootsTouched([root], null), [root], 'no transcript: strict');
+  assert.equal(sessionTouches(path.join(dir, 'missing.jsonl')), null);
 });

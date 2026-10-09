@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.6
+# AI Product Delivery Kit v0.12.7
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.7 — Stop hook per session
+- The validate-on-stop hook blocks only for delivery roots the session changed itself.
 
 ## v0.12.6 — Progress on the phone
 - Telegram `/progress` (or `aipdk progress`): the last steps of the coordinator and its active workers, read from local transcripts, no model call.

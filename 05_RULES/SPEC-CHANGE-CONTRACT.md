@@ -155,6 +155,7 @@ When a product is several members (apps or modules), each with its own worktree 
 - `coordinate` is the one agent the owner talks to; it runs one worker per change (brief `04_TEMPLATES/WORKER-BRIEF.md`), one worker per worktree, ships one member at a time and only on the owner's order for that member (a standing order counts only when written in the handoff under `## Standing orders`, with its date). The next ship starts when the previous deploy's smoke passed and is recorded. Workers go up to merge and push; the coordinator runs deploys in its own session, because runtimes may block production actions from background sub-agents. Every gate stays with its member's change.
 
 ## 15. Rules enforced by hooks
+(The Stop rule applies to the delivery roots the session changed itself, read from its transcript.)
 Some rules are too important to rely on an agent remembering them. In Claude Code the Kit provides hooks (`09_TOOLS/hooks/aipdk-hook.mjs`, settings in `04_TEMPLATES/claude-hooks.json`), enabled by the owner with `install.mjs claude <project> --hooks`:
 - a Bash command on a production D1 database (`--remote`) always asks the owner;
 - `--no-verify`, an empty `core.hooksPath` and force-push are refused;

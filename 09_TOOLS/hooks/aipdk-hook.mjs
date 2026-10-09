@@ -3,7 +3,7 @@
 // Reads the hook event as JSON on stdin; prints a JSON decision on stdout (or nothing to allow).
 //   node aipdk-hook.mjs pre-bash   PreToolUse on Bash: production D1 needs the owner; no skipped git hooks; no force-push
 //   node aipdk-hook.mjs pre-edit   PreToolUse on Edit/Write/MultiEdit: INBOX.md only through `aipdk inbox`
-//   node aipdk-hook.mjs stop       Stop: no finishing a turn while a changed delivery root fails `aipdk validate`
+//   node aipdk-hook.mjs stop       Stop: no finishing a turn while a delivery root this session changed fails `aipdk validate`
 //   node aipdk-hook.mjs session-start   SessionStart (plugin): tell the agent where the Kit runtime and CLI are
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,9 +74,44 @@ export function sessionStart(input, { hookFile = fileURLToPath(import.meta.url) 
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: lines.join('\n') } };
 }
 
+/**
+ * Files this session wrote, from its transcript: Edit/Write/MultiEdit/NotebookEdit paths, plus Bash commands
+ * (kept as text, matched against root paths). null when the transcript cannot be read.
+ */
+export function sessionTouches(transcriptPath) {
+  let text;
+  try { text = fs.readFileSync(transcriptPath, 'utf8'); } catch { return null; }
+  const files = [];
+  const commands = [];
+  for (const line of text.split('\n')) {
+    if (!line.includes('"tool_use"')) continue;
+    let r; try { r = JSON.parse(line); } catch { continue; }
+    for (const x of Array.isArray(r.message?.content) ? r.message.content : []) {
+      if (x.type !== 'tool_use') continue;
+      if (['Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(x.name)) files.push(String(x.input?.file_path ?? x.input?.notebook_path ?? ''));
+      else if (x.name === 'Bash' || x.name === 'PowerShell') commands.push(String(x.input?.command ?? ''));
+    }
+  }
+  return { files, commands };
+}
+
+const norm = (p) => path.resolve(p).replace(/\\/g, '/').toLowerCase();
+/** Keep the roots this session changed itself; a session that only watched (a monitor, a coordinator whose workers edit) is not blocked. */
+export function rootsTouched(roots, touches) {
+  if (!touches) return roots; // no transcript: be strict
+  const files = touches.files.filter(Boolean).map(norm);
+  const cmds = touches.commands.join('\n').replace(/\\/g, '/').toLowerCase();
+  return roots.filter((root) => {
+    const r = norm(root);
+    const tree = norm(path.dirname(root));
+    return files.some((f) => f.startsWith(r + '/')) || cmds.includes(r) || (cmds.includes(tree) && /aipdk|delivery\//.test(cmds));
+  });
+}
+
 export function stop(input, { roots } = {}) {
   if (input?.stop_hook_active) return null; // already blocked once this turn: let it finish
-  const errors = validationErrors(roots ?? changedRoots(input?.cwd ?? process.cwd()));
+  const candidates = roots ?? rootsTouched(changedRoots(input?.cwd ?? process.cwd()), input?.transcript_path ? sessionTouches(input.transcript_path) : null);
+  const errors = validationErrors(candidates);
   if (!errors.length) return null;
   return { decision: 'block', reason: `aipdk validate fails on a delivery root you changed. Fix these, or tell the owner why they stay, before finishing:\n- ${errors.slice(0, 12).join('\n- ')}${errors.length > 12 ? `\n- … ${errors.length - 12} more` : ''}` };
 }

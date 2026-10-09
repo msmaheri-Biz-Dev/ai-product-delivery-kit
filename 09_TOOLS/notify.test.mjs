@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
+import { ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -43,7 +43,7 @@ test('pull: only the owner chat; text to the inbox; /status and /limits answered
   const added = [];
   const r = await pullTelegram({ dir, addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => 'STATUS', limits: () => 'LIMITS', env, fetchImpl: t.fetchImpl });
   assert.deepEqual(added, ['[bug] trip: veto is lost']);
-  assert.equal(r.replies, 2);
+  assert.equal(r.replies, 3, "/start gets the help text");
   const sent = t.calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text);
   assert.ok(sent.some((x) => x.startsWith('ثبت شد')) && sent.includes('STATUS') && sent.includes('LIMITS'));
   assert.ok(!sent.some((x) => x.includes('spam')));
@@ -154,4 +154,21 @@ test('owner items: each open question and gate sent once, member first; a reopen
   assert.equal(a4.send, true, 'Q1 reopened');
   assert.match(a4.text, /1 مورد تازه/);
   assert.match(ownerMessage([]), /منتظر شما نیست/);
+});
+
+test('menu: set once per version; menu commands with @bot suffix and /help get replies', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-menu-'));
+  const env = { AIPDK_TELEGRAM_TOKEN: 't', AIPDK_TELEGRAM_CHAT: '42' };
+  const calls = [];
+  const fetchImpl = async (url, opt) => { const body = JSON.parse(opt.body); calls.push([url.split('/').pop(), body]);
+    const result = url.endsWith('getUpdates') ? [{ update_id: 1, message: { chat: { id: 42 }, text: '/status@MaBot' } }, { update_id: 2, message: { chat: { id: 42 }, text: '/help' } }] : true;
+    return { json: async () => ({ ok: true, result }) }; };
+  assert.equal((await ensureMenu({ dir, env, fetchImpl })).set, true);
+  assert.equal((await ensureMenu({ dir, env, fetchImpl })).set, false, 'only once');
+  assert.deepEqual(calls[0][1].commands.map((c) => c.command), MENU.map((c) => c.command));
+  calls.length = 0;
+  const r = await pullTelegram({ dir, addInbox: () => assert.fail('a command is not a request'), status: () => 'STATUS', limits: () => '', env, fetchImpl });
+  assert.equal(r.replies, 2);
+  const sent = calls.filter((c) => c[0] === 'sendMessage').map((c) => c[1].text);
+  assert.deepEqual(sent, ['STATUS', HELP_TEXT]);
 });

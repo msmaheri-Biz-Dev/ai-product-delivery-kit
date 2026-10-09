@@ -37,13 +37,41 @@ export async function whoami({ env = process.env, fetchImpl = fetch } = {}) {
   return { configured: true, chats: [...chats].map(([id, name]) => ({ id, name })) };
 }
 
+/** The bot's command menu (the "Menu" button in Telegram). Bump MENU_VERSION when it changes. */
+export const MENU = [
+  { command: 'questions', description: 'سؤال‌ها و دروازه‌هایی که منتظر پاسخ شما هستند' },
+  { command: 'status', description: 'وضعیت اپ‌ها و کارهای فعال' },
+  { command: 'limits', description: 'مصرف پنجرهٔ ۵ ساعته و هفتگی' },
+  { command: 'help', description: 'راهنمای دستورها' },
+];
+export const MENU_VERSION = 1;
+export const HELP_TEXT = [
+  'دستورها (از دکمهٔ Menu هم می‌شود انتخاب کرد):',
+  ...MENU.map((c) => `/${c.command} — ${c.description}`),
+  '',
+  'هر متن دیگری که بنویسید، به‌عنوان درخواست تازه در صندوق درخواست‌ها ثبت می‌شود.',
+  'پاسخ سؤال‌ها و تأیید دروازه‌ها فقط در نشست هماهنگ‌کننده است، نه اینجا.',
+].join('\n');
+
+/** Set the bot's command menu once per MENU_VERSION (state in .aipdk-telegram.json). */
+export async function ensureMenu({ dir, env = process.env, fetchImpl = fetch, force = false }) {
+  const cfg = telegramConfig(env);
+  if (!cfg.token || !cfg.chat) return { configured: false, set: false };
+  const st = readState(dir);
+  if (!force && st.menu === MENU_VERSION) return { configured: true, set: false };
+  await tg(cfg, 'setMyCommands', { commands: MENU }, fetchImpl);
+  st.menu = MENU_VERSION;
+  writeState(dir, st);
+  return { configured: true, set: true };
+}
+
 const stateFile = (dir) => path.join(dir, '.aipdk-telegram.json');
 const readState = (dir) => { try { return JSON.parse(fs.readFileSync(stateFile(dir), 'utf8')); } catch { return {}; } };
 const writeState = (dir, s) => fs.writeFileSync(stateFile(dir), JSON.stringify(s, null, 2) + '\n');
 
 /**
  * New messages from the owner's chat only. Plain text becomes an inbox request (via addInbox);
- * "/status", "/limits" and "/questions" return a reply; everything from other chats is ignored.
+ * "/status", "/limits", "/questions" and "/help" (or "/start") return a reply; everything from other chats is ignored.
  */
 export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
@@ -56,11 +84,11 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
     st.offset = u.update_id + 1;
     const m = u.message;
     if (!m || String(m.chat?.id) !== String(cfg.chat) || typeof m.text !== 'string') continue;
-    const text = m.text.trim();
+    let text = m.text.trim();
     if (!text) continue;
-    if (text === '/start') continue;
-    if (text === '/status' || text === '/limits' || text === '/questions') {
-      const reply = text === '/status' ? status() : text === '/limits' ? limits() : questions();
+    if (text.startsWith('/')) text = text.replace(/@\S+/, '').split(/\s/)[0].toLowerCase(); // "/status@MyBot" from the menu
+    if (text === '/start' || text === '/help' || text === '/status' || text === '/limits' || text === '/questions') {
+      const reply = text === '/status' ? status() : text === '/limits' ? limits() : text === '/questions' ? questions() : HELP_TEXT;
       await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: reply.slice(0, 4000) }, fetchImpl);
       replies++;
       continue;

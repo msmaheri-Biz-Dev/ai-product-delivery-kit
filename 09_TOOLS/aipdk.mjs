@@ -745,7 +745,7 @@ Usage: node aipdk.mjs <command> [options]
                                     Telegram (env AIPDK_TELEGRAM_TOKEN, AIPDK_TELEGRAM_CHAT): send a message to the
                                     owner; list chat ids that wrote to the bot; pull the owner's messages into the
                                     inbox (/status, /limits and /questions get a reply); notify questions: send the open
-                                    questions and gates not sent before. A no-op when not configured.
+                                    questions and gates not sent before; notify menu: set the bot's command menu (watch sets it once). A no-op when not configured.
   limits [--notify] [--json]        usage in the 5-hour and weekly windows from local transcripts, limit hits with
                                     reset time, and an ESTIMATED percentage (calibrated on earlier hits); --notify
                                     sends it to Telegram only when a window gets worse than last sent
@@ -990,6 +990,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     const st = usage();
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
+      await notify.ensureMenu({ dir, env, fetchImpl }).catch(() => null);
       const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(st), questions: () => notify.ownerMessage(ownerItemsOf(ws)), env, fetchImpl });
       if (r.configured) { out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`); out(await notifyOwnerItems(ws, { env, fetchImpl })); }
     }
@@ -1012,6 +1013,11 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);
     return 0;
   }
+  if (sub === 'menu') {
+    const r = await notify.ensureMenu({ dir, env, fetchImpl, force: true });
+    out(r.configured ? 'bot menu set: /questions /status /limits /help' : 'telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)');
+    return 0;
+  }
   if (sub === 'questions') {
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     if (!notify.telegramConfig(env).token || !notify.telegramConfig(env).chat) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
@@ -1019,7 +1025,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     return 0;
   }
   const text = a._.slice(1).join(' ').trim();
-  if (!text) { out('usage: notify "<message>" | notify whoami | notify pull | notify questions'); return 2; }
+  if (!text) { out('usage: notify "<message>" | notify whoami | notify pull | notify questions | notify menu'); return 2; }
   const r = await notify.sendTelegram(text, { env, fetchImpl });
   out(r.sent ? 'sent' : r.reason);
   return 0;

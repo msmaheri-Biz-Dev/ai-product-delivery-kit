@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.5
+# AI Product Delivery Kit v0.12.6
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.6 — Progress on the phone
+- Telegram `/progress` (or `aipdk progress`): the last steps of the coordinator and its active workers, read from local transcripts, no model call.
 
 ## v0.12.5 — Start a round from the phone
 - Telegram `/go` (or `aipdk go`) starts one headless coordinator round on the owner's computer: inbox and workers only; no merge, ship, deploy or production; questions and a report come back to Telegram.

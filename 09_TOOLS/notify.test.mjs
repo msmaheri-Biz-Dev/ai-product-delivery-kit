@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { KINDS, ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
+import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand, startHeadlessRound, GO_PROMPT } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -213,4 +213,28 @@ test('/go: starts one headless round with the guarded prompt; a second one waits
   const r2 = startHeadlessRound(ws, { spawnImpl, env: {} });
   assert.equal(r2.started, false, 'this pid is alive, so a round is still running');
   assert.equal(calls.length, 1);
+});
+
+test('/progress: last coordinator steps and active workers from the transcripts, no model call', () => {
+  const projects = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-prog-'));
+  const ws = path.join(os.tmpdir(), 'Prj-Ma-wt');
+  const pdir = path.join(projects, path.resolve(ws).replace(/[^a-zA-Z0-9]/g, '-'));
+  fs.mkdirSync(path.join(pdir, 's1', 'subagents'), { recursive: true });
+  const row = (content) => JSON.stringify({ type: 'assistant', timestamp: '2026-10-09T19:45:00Z', message: { content } });
+  fs.writeFileSync(path.join(pdir, 's1.jsonl'), [
+    row([{ type: 'tool_use', name: 'Bash', input: { command: 'x', description: 'Run board and inbox' } }]),
+    row([{ type: 'tool_use', name: 'Agent', input: { description: 'Trip worker: fix PCAT-D4' } }]),
+    row([{ type: 'text', text: 'Dispatching the worker now.' }]),
+    JSON.stringify({ type: 'user', message: { content: 'secret owner text is not shown' } }),
+  ].join('\n'));
+  fs.writeFileSync(path.join(pdir, 's1', 'subagents', 'agent-a.jsonl'), row([{ type: 'tool_use', name: 'Bash', input: { description: 'Run the trip tests' } }]));
+  fs.writeFileSync(path.join(pdir, 's1', 'subagents', 'agent-a.meta.json'), JSON.stringify({ description: 'Trip worker: fix PCAT-D4' }));
+  const txt = progressText({ dir: ws, projectsDir: projects, goRunning: true });
+  assert.match(txt, /\/go\) در حال اجراست/);
+  assert.match(txt, /Run board and inbox/);
+  assert.match(txt, /کارگر: Trip worker: fix PCAT-D4/);
+  assert.match(txt, /«Dispatching the worker now\.»/);
+  assert.match(txt, /کارگر فعال: Trip worker: fix PCAT-D4\n.*Run the trip tests/);
+  assert.ok(!txt.includes('secret owner text'));
+  assert.match(progressText({ dir: path.join(os.tmpdir(), 'nothing-here'), projectsDir: projects }), /هنوز فعالیتی/);
 });

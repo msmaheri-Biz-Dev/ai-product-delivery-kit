@@ -41,17 +41,19 @@ export async function whoami({ env = process.env, fetchImpl = fetch } = {}) {
 export const MENU = [
   { command: 'new', description: 'ثبت درخواست تازه (باگ، قابلیت، تغییر) در صندوق' },
   { command: 'go', description: 'شروع یک دور هماهنگ‌کننده: برداشتن صندوق و راه انداختن کارگرها' },
+  { command: 'progress', description: 'قدم‌های آخر هماهنگ‌کننده و کارگرهای فعال (بدون مصرف توکن)' },
   { command: 'questions', description: 'سؤال‌ها و دروازه‌هایی که منتظر پاسخ شما هستند' },
   { command: 'status', description: 'وضعیت اپ‌ها و کارهای فعال' },
   { command: 'limits', description: 'مصرف پنجرهٔ ۵ ساعته و هفتگی' },
   { command: 'help', description: 'راهنمای دستورها' },
 ];
-export const MENU_VERSION = 3;
+export const MENU_VERSION = 4;
 export const HELP_TEXT = [
   'دستورها (از دکمهٔ Menu هم می‌شود انتخاب کرد):',
   ...MENU.map((c) => `/${c.command} — ${c.description}`),
   '',
   'با /new نوع درخواست را انتخاب می‌کنید و بعد متنش را می‌نویسید؛ «/new متن» هم یک‌جا ثبت می‌کند.',
+  'با /progress قدم‌های آخر هماهنگ‌کننده و کارگرهای فعال را می‌بینید؛ توکن مصرف نمی‌کند.',
   'با /go یک دور هماهنگ‌کننده روی کامپیوتر شروع می‌شود: درخواست‌های صندوق را برمی‌دارد و کارگرها را راه می‌اندازد؛ ادغام، deploy و کار روی تولید فقط در نشست خودتان.',
   'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود.',
   'پاسخ سؤال‌ها و تأیید دروازه‌ها فقط در نشست هماهنگ‌کننده است، نه اینجا.',
@@ -89,7 +91,7 @@ const CANCEL = 'انصراف';
 const KIND_KEYBOARD = { keyboard: [[{ text: KINDS[0].label }, { text: KINDS[1].label }], [{ text: KINDS[2].label }, { text: KINDS[3].label }], [{ text: CANCEL }]], one_time_keyboard: true, resize_keyboard: true };
 const NO_KEYBOARD = { remove_keyboard: true };
 
-export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
+export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', progress = () => 'این دستور اینجا فعال نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
   if (!cfg.token || !cfg.chat) return { configured: false, added: [], replies: 0 };
   const st = readState(dir);
@@ -117,7 +119,7 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
         if (rest) await file(rest);
         else { st.pending = 'kind'; await send('نوع درخواست را انتخاب کنید:', KIND_KEYBOARD); replies++; }
       } else {
-        const reply = cmd === '/status' ? status() : cmd === '/limits' ? limits() : cmd === '/questions' ? questions() : cmd === '/go' ? go() : HELP_TEXT;
+        const reply = cmd === '/status' ? status() : cmd === '/limits' ? limits() : cmd === '/questions' ? questions() : cmd === '/go' ? go() : cmd === '/progress' ? progress() : HELP_TEXT;
         await send(reply);
         replies++;
       }
@@ -144,6 +146,53 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
   }
   writeState(dir, st);
   return { configured: true, added, replies };
+}
+
+// ---------- progress of the coordinator (no model call: reads local transcripts) ----------
+const projectDirOf = (dir, projectsDir) => path.join(projectsDir, path.resolve(dir).replace(/[^a-zA-Z0-9]/g, '-'));
+const hhmm = (iso) => { const d = new Date(iso); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+
+/** The last steps of a transcript: tool descriptions and short assistant texts, newest last. */
+export function transcriptSteps(file, n = 8) {
+  const steps = [];
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return steps; }
+  for (const line of text.split('\n')) {
+    if (!line) continue;
+    let r; try { r = JSON.parse(line); } catch { continue; }
+    const c = r.message?.content;
+    if (r.type !== 'assistant' || !Array.isArray(c)) continue;
+    for (const x of c) {
+      if (x.type === 'tool_use') {
+        const what = x.name === 'Agent' ? `کارگر: ${x.input?.description ?? ''}` : (x.input?.description ?? (x.name === 'Bash' ? '' : `${x.name} ${path.basename(String(x.input?.file_path ?? x.input?.pattern ?? ''))}`));
+        if (what.trim()) steps.push({ at: r.timestamp, text: cut(String(what).replace(/\s+/g, ' '), 110) });
+      } else if (x.type === 'text' && x.text?.trim()) steps.push({ at: r.timestamp, text: `«${cut(x.text.replace(/\s+/g, ' '), 140)}»` });
+    }
+  }
+  return steps.slice(-n);
+}
+
+/** Persian progress report of the newest coordinator session of a workspace folder and its active workers. */
+export function progressText({ dir, projectsDir = path.join(os.homedir(), '.claude', 'projects'), now = Date.now(), activeMinutes = 10, goRunning = false } = {}) {
+  const pdir = projectDirOf(dir, projectsDir);
+  let sessions = [];
+  try { sessions = fs.readdirSync(pdir).filter((f) => f.endsWith('.jsonl')).map((f) => ({ f: path.join(pdir, f), t: fs.statSync(path.join(pdir, f)).mtimeMs })).sort((a, b) => b.t - a.t); } catch { /* none */ }
+  if (!sessions.length) return 'هنوز فعالیتی از هماهنگ‌کننده ثبت نشده است.';
+  const s = sessions[0];
+  const idle = Math.round((now - s.t) / 60000);
+  const lines = [goRunning ? 'دور پس‌زمینه (/go) در حال اجراست.' : idle <= activeMinutes ? 'هماهنگ‌کننده فعال است.' : `هماهنگ‌کننده ${idle} دقیقه است کاری نکرده.`, '', 'قدم‌های آخر هماهنگ‌کننده:'];
+  for (const st of transcriptSteps(s.f, 8)) lines.push(`${hhmm(st.at)}  ${st.text}`);
+  const sub = path.join(s.f.replace(/\.jsonl$/, ''), 'subagents');
+  let workers = [];
+  try { workers = fs.readdirSync(sub).filter((f) => f.endsWith('.jsonl')).map((f) => ({ f: path.join(sub, f), t: fs.statSync(path.join(sub, f)).mtimeMs })).filter((w) => now - w.t <= activeMinutes * 60000); } catch { /* none */ }
+  for (const w of workers) {
+    let desc = path.basename(w.f, '.jsonl');
+    try { desc = JSON.parse(fs.readFileSync(w.f.replace(/\.jsonl$/, '.meta.json'), 'utf8')).description ?? desc; } catch { /* keep id */ }
+    lines.push('', `کارگر فعال: ${desc}`);
+    for (const st of transcriptSteps(w.f, 4)) lines.push(`${hhmm(st.at)}  ${st.text}`);
+  }
+  if (!workers.length) lines.push('', 'کارگری در ۱۰ دقیقهٔ اخیر کار نکرده است.');
+  return lines.join('\n');
 }
 
 // ---------- items waiting on the owner ----------

@@ -753,6 +753,8 @@ Usage: node aipdk.mjs <command> [options]
                                     one tick for a scheduled task outside Claude Code: limits --notify (also a
                                     message when a limit opens again), notify pull and notify questions;
                                     --listen keeps long-polling Telegram that long, so the bot answers at once
+  progress [--workspace <file>]     last steps of the newest coordinator session and its active workers, in Persian,
+                                    from the local transcripts (no model call); Telegram /progress
   go [--workspace <file>]           start one headless coordinator round (claude -p, auto mode) in the workspace folder:
                                     inbox, dispatch, workers; no merge, ship, deploy or production; questions and the
                                     report go to Telegram. One at a time (.aipdk-go.json); output in .aipdk-go.log
@@ -823,6 +825,12 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     return 0;
   }
   if (cmd === 'notify' || cmd === 'limits' || cmd === 'watch') return asyncCommand(cmd, a, cwd, out);
+  if (cmd === 'progress') {
+    const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+    if (!f) { out('no aipdk-workspace.json found'); return 2; }
+    out(progressOf(f, typeof a.projects === 'string' ? { projectsDir: a.projects } : {}));
+    return 0;
+  }
   if (cmd === 'go') {
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
@@ -997,6 +1005,13 @@ export function startHeadlessRound(ws, { spawnImpl = spawn, env = process.env, n
   } finally { fs.closeSync(log); }
 }
 
+/** Persian progress of the workspace's coordinator for Telegram /progress (reads transcripts; no model call). */
+export function progressOf(ws, opts = {}) {
+  let goRunning = false;
+  try { const g = JSON.parse(fs.readFileSync(goFile(ws), 'utf8')); goRunning = !!g.pid && alive(g.pid); } catch { /* none */ }
+  return notify.progressText({ dir: path.dirname(ws), goRunning, ...opts });
+}
+
 /** Send the open questions and gates the owner has not been told about yet; returns the output line. */
 async function notifyOwnerItems(ws, { env, fetchImpl }) {
   const dir = path.dirname(ws);
@@ -1034,7 +1049,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
       await notify.ensureMenu({ dir, env, fetchImpl }).catch(() => null);
-      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, wait, env, fetchImpl });
+      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), wait, env, fetchImpl });
       const r = await pull(0);
       if (r.configured) {
         out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
@@ -1061,7 +1076,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(ws);
     const statusText = () => statusTextOf(ws);
-    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, env, fetchImpl });
+    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), env, fetchImpl });
     if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);
     return 0;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
+import { KINDS, ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -171,4 +171,28 @@ test('menu: set once per version; menu commands with @bot suffix and /help get r
   assert.equal(r.replies, 2);
   const sent = calls.filter((c) => c[0] === 'sendMessage').map((c) => c[1].text);
   assert.deepEqual(sent, ['STATUS', HELP_TEXT]);
+});
+
+test('/new: kind from the keyboard, then the text, filed as [kind] text; cancel and direct text work', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-new-'));
+  const env = { AIPDK_TELEGRAM_TOKEN: 't', AIPDK_TELEGRAM_CHAT: '42' };
+  let batch = [];
+  const sent = [];
+  const fetchImpl = async (url, opt) => { const body = JSON.parse(opt.body); if (url.endsWith('sendMessage')) sent.push(body);
+    return { json: async () => ({ ok: true, result: url.endsWith('getUpdates') ? batch : true }) }; };
+  const added = [];
+  let id = 1;
+  const say = async (...texts) => { batch = texts.map((text) => ({ update_id: id++, message: { chat: { id: 42 }, text } })); return pullTelegram({ dir, addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => '', limits: () => '', env, fetchImpl }); };
+  await say('/new');
+  assert.ok(sent.at(-1).reply_markup.keyboard, 'kind keyboard shown');
+  await say(KINDS[0].label);
+  assert.equal(sent.at(-1).reply_markup.force_reply, true);
+  await say('trip: the save button does nothing');
+  assert.deepEqual(added, ['[bug] trip: the save button does nothing']);
+  await say('/new', 'انصراف', 'planner: dark mode');
+  assert.deepEqual(added.slice(1), ['planner: dark mode'], 'after cancel plain text is a plain request');
+  await say('/new@MaBot coach: shorter answers');
+  assert.equal(added.at(-1), 'coach: shorter answers');
+  await say('/new', KINDS[3].label, 'movie: list view');
+  assert.equal(added.at(-1), 'movie: list view', 'no kind, no tag');
 });

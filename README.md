@@ -132,7 +132,7 @@ node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG,
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
 
 ## v0.12.4 — Open questions on the phone
-- `aipdk notify questions` and the scheduled `aipdk watch` send each open question and gate to Telegram once; `/questions` lists them all; the bot has a command menu (`/questions`, `/status`, `/limits`, `/help`).
+- `aipdk notify questions` and the scheduled `aipdk watch` send each open question and gate to Telegram once; `/questions` lists them all; the bot has a command menu (`/new`, `/questions`, `/status`, `/limits`, `/help`); `/new` files a request by kind; `watch --listen` answers at once.
 
 ## v0.12.3 — Plugin field fixes
 - Install the plugin with `--scope user` (a host skipped the project-scope install); an unknown `/aipdk:` skill stops the session instead of an improvised workflow; runtime path from `installed_plugins.json` when the session-start message is missing; worker-agent fallback is reported; `install.mjs agents`.

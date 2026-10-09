@@ -39,17 +39,19 @@ export async function whoami({ env = process.env, fetchImpl = fetch } = {}) {
 
 /** The bot's command menu (the "Menu" button in Telegram). Bump MENU_VERSION when it changes. */
 export const MENU = [
+  { command: 'new', description: 'ثبت درخواست تازه (باگ، قابلیت، تغییر) در صندوق' },
   { command: 'questions', description: 'سؤال‌ها و دروازه‌هایی که منتظر پاسخ شما هستند' },
   { command: 'status', description: 'وضعیت اپ‌ها و کارهای فعال' },
   { command: 'limits', description: 'مصرف پنجرهٔ ۵ ساعته و هفتگی' },
   { command: 'help', description: 'راهنمای دستورها' },
 ];
-export const MENU_VERSION = 1;
+export const MENU_VERSION = 2;
 export const HELP_TEXT = [
   'دستورها (از دکمهٔ Menu هم می‌شود انتخاب کرد):',
   ...MENU.map((c) => `/${c.command} — ${c.description}`),
   '',
-  'هر متن دیگری که بنویسید، به‌عنوان درخواست تازه در صندوق درخواست‌ها ثبت می‌شود.',
+  'با /new نوع درخواست را انتخاب می‌کنید و بعد متنش را می‌نویسید؛ «/new متن» هم یک‌جا ثبت می‌کند.',
+  'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود.',
   'پاسخ سؤال‌ها و تأیید دروازه‌ها فقط در نشست هماهنگ‌کننده است، نه اینجا.',
 ].join('\n');
 
@@ -71,31 +73,72 @@ const writeState = (dir, s) => fs.writeFileSync(stateFile(dir), JSON.stringify(s
 
 /**
  * New messages from the owner's chat only. Plain text becomes an inbox request (via addInbox);
- * "/status", "/limits", "/questions" and "/help" (or "/start") return a reply; everything from other chats is ignored.
+ * "/status", "/limits", "/questions" and "/help" (or "/start") return a reply; "/new" asks the kind, then the text,
+ * and files it as "[kind] text"; everything from other chats is ignored.
  */
-export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', env = process.env, fetchImpl = fetch }) {
+// "/new": choose a kind, then write the request; it goes to the inbox as "[kind] text".
+export const KINDS = [
+  { label: '🐞 باگ', tag: 'bug' },
+  { label: '✨ قابلیت تازه', tag: 'feature' },
+  { label: '🔧 تغییر', tag: 'change' },
+  { label: '📝 بدون نوع', tag: '' },
+];
+const CANCEL = 'انصراف';
+const KIND_KEYBOARD = { keyboard: [[{ text: KINDS[0].label }, { text: KINDS[1].label }], [{ text: KINDS[2].label }, { text: KINDS[3].label }], [{ text: CANCEL }]], one_time_keyboard: true, resize_keyboard: true };
+const NO_KEYBOARD = { remove_keyboard: true };
+
+export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
   if (!cfg.token || !cfg.chat) return { configured: false, added: [], replies: 0 };
   const st = readState(dir);
-  const updates = await tg(cfg, 'getUpdates', { offset: (st.offset ?? 0), timeout: 0 }, fetchImpl);
+  const updates = await tg(cfg, 'getUpdates', { offset: (st.offset ?? 0), timeout: wait }, fetchImpl);
   const added = [];
   let replies = 0;
-  for (const u of updates) {
-    st.offset = u.update_id + 1;
-    const m = u.message;
-    if (!m || String(m.chat?.id) !== String(cfg.chat) || typeof m.text !== 'string') continue;
-    let text = m.text.trim();
-    if (!text) continue;
-    if (text.startsWith('/')) text = text.replace(/@\S+/, '').split(/\s/)[0].toLowerCase(); // "/status@MyBot" from the menu
-    if (text === '/start' || text === '/help' || text === '/status' || text === '/limits' || text === '/questions') {
-      const reply = text === '/status' ? status() : text === '/limits' ? limits() : text === '/questions' ? questions() : HELP_TEXT;
-      await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: reply.slice(0, 4000) }, fetchImpl);
-      replies++;
-      continue;
-    }
+  const send = async (text, markup) => { await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: String(text).slice(0, 4000), ...(markup ? { reply_markup: markup } : {}) }, fetchImpl); };
+  const file = async (text) => {
     const line = addInbox(text);
     added.push(line);
-    await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: `ثبت شد در صندوق درخواست‌ها:\n${line}` }, fetchImpl);
+    await send(`ثبت شد در صندوق درخواست‌ها:\n${line}`, NO_KEYBOARD);
+  };
+  for (const u of updates) {
+    st.offset = u.update_id + 1;
+    writeState(dir, st); // an update is handled once, even if a later one fails
+    const m = u.message;
+    if (!m || String(m.chat?.id) !== String(cfg.chat) || typeof m.text !== 'string') continue;
+    const raw = m.text.trim();
+    if (!raw) continue;
+    if (raw.startsWith('/')) {
+      const cmd = raw.split(/\s/)[0].replace(/@\S+/, '').toLowerCase(); // "/status@MyBot" from the menu
+      const rest = raw.slice(raw.split(/\s/)[0].length).trim();
+      delete st.pending; // any command ends a half-done /new
+      if (cmd === '/new') {
+        if (rest) await file(rest);
+        else { st.pending = 'kind'; await send('نوع درخواست را انتخاب کنید:', KIND_KEYBOARD); replies++; }
+      } else {
+        const reply = cmd === '/status' ? status() : cmd === '/limits' ? limits() : cmd === '/questions' ? questions() : HELP_TEXT;
+        await send(reply);
+        replies++;
+      }
+      writeState(dir, st);
+      continue;
+    }
+    if (raw === CANCEL) { delete st.pending; await send('ثبت درخواست لغو شد.', NO_KEYBOARD); replies++; writeState(dir, st); continue; }
+    if (st.pending === 'kind') {
+      const k = KINDS.find((x) => x.label === raw);
+      if (k) { st.pending = `tag:${k.tag}`; await send('متن درخواست را بنویسید (کدام اپ و چه چیزی):', { force_reply: true, input_field_placeholder: 'مثلاً: سفر — دکمهٔ ذخیره کار نمی‌کند' }); replies++; writeState(dir, st); continue; }
+      delete st.pending; // typed text instead of choosing: take it as the request
+      await file(raw);
+      writeState(dir, st);
+      continue;
+    }
+    if (typeof st.pending === 'string' && st.pending.startsWith('tag:')) {
+      const tag = st.pending.slice(4);
+      delete st.pending;
+      await file(tag ? `[${tag}] ${raw}` : raw);
+      writeState(dir, st);
+      continue;
+    }
+    await file(raw);
   }
   writeState(dir, st);
   return { configured: true, added, replies };

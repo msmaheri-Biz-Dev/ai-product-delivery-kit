@@ -531,7 +531,7 @@ function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session', 'listen'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -749,8 +749,10 @@ Usage: node aipdk.mjs <command> [options]
   limits [--notify] [--json]        usage in the 5-hour and weekly windows from local transcripts, limit hits with
                                     reset time, and an ESTIMATED percentage (calibrated on earlier hits); --notify
                                     sends it to Telegram only when a window gets worse than last sent
-  watch [--workspace <file>]        one tick for a scheduled task outside Claude Code: limits --notify (also a
-                                    message when a limit opens again), notify pull and notify questions
+  watch [--workspace <file>] [--listen <seconds>]
+                                    one tick for a scheduled task outside Claude Code: limits --notify (also a
+                                    message when a limit opens again), notify pull and notify questions;
+                                    --listen keeps long-polling Telegram that long, so the bot answers at once
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
@@ -991,8 +993,18 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
       await notify.ensureMenu({ dir, env, fetchImpl }).catch(() => null);
-      const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(st), questions: () => notify.ownerMessage(ownerItemsOf(ws)), env, fetchImpl });
-      if (r.configured) { out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`); out(await notifyOwnerItems(ws, { env, fetchImpl })); }
+      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), wait, env, fetchImpl });
+      const r = await pull(0);
+      if (r.configured) {
+        out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
+        out(await notifyOwnerItems(ws, { env, fetchImpl }));
+        // --listen <seconds>: keep long-polling so the bot answers at once (the scheduled task starts the next tick after this one ends)
+        const until = Date.now() + Math.max(0, Number(a.listen) || 0) * 1000;
+        while (Date.now() + 1000 < until) {
+          try { const x = await pull(Math.min(25, Math.floor((until - Date.now()) / 1000))); if (x.added.length) out(await notifyOwnerItems(ws, { env, fetchImpl })); }
+          catch { await new Promise((res) => setTimeout(res, 5000)); }
+        }
+      }
     }
     return 0;
   }

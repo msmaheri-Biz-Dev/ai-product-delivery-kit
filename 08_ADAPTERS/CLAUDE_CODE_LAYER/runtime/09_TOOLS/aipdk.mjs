@@ -962,12 +962,18 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
 }
 
 /** Short Persian status of a workspace for Telegram. */
-function statusTextOf(ws) {
+const STAGE_FA = { proposed: 'پیشنهاد', clarified: 'روشن‌شده', planned: 'برنامه‌ریزی‌شده', implementing: 'در حال ساخت', verifying: 'در حال آزمون', shipped: 'ارسال‌شده' };
+export function statusTextOf(ws, { projectsDir } = {}) {
   const b = boardWorkspace(ws);
-  const lines = ['وضعیت اپ‌ها'];
-  for (const m of b.members) lines.push(`- ${m.name}: ${m.changes.length ? m.changes.map((c) => `${c.id} (${c.stage})`).join('، ') : 'بدون کار فعال'}`);
+  let goRunning = false;
+  try { const g = JSON.parse(fs.readFileSync(goFile(ws), 'utf8')); goRunning = !!g.pid && alive(g.pid); } catch { /* none */ }
+  const workers = notify.activeWorkers({ dir: path.dirname(ws), ...(projectsDir ? { projectsDir } : {}) });
+  const lines = ['وضعیت اپ‌ها (تغییرهای باز و مرحله‌شان)'];
+  for (const m of b.members) lines.push(`- ${m.name}: ${m.changes.length ? m.changes.map((c) => `${c.id} (${STAGE_FA[c.stage] ?? c.stage}${c.open.questions.length + c.open.gates.length ? '، منتظر شما' : ''})`).join('، ') : 'تغییر بازی ندارد'}`);
   const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
-  lines.push(`منتظر شما: ${waiting} سؤال یا دروازه`, `صندوق: ${b.inbox.new.length} درخواست تازه`);
+  lines.push('', goRunning ? 'دور پس‌زمینه (/go) در حال اجراست.' : 'دور پس‌زمینه‌ای در حال اجرا نیست.');
+  lines.push(workers.length ? `کارگرهای در حال کار: ${workers.map((w) => w.desc).join('؛ ')}` : 'کارگری در ۱۰ دقیقهٔ اخیر کار نکرده است.');
+  lines.push(`منتظر شما: ${waiting} سؤال یا دروازه`, `صندوق: ${b.inbox.new.length} درخواست تازه`, 'جزئیات کار: /progress');
   return lines.join('\n');
 }
 const statusText = (ws) => statusTextOf(ws); // used by watch

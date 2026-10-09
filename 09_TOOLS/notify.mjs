@@ -172,6 +172,22 @@ export function transcriptSteps(file, n = 8) {
   return steps.slice(-n);
 }
 
+/** Workers of the newest coordinator session that wrote in the last `activeMinutes`: { desc, file }. */
+export function activeWorkers({ dir, projectsDir = path.join(os.homedir(), '.claude', 'projects'), now = Date.now(), activeMinutes = 10 } = {}) {
+  const pdir = projectDirOf(dir, projectsDir);
+  let sessions = [];
+  try { sessions = fs.readdirSync(pdir).filter((f) => f.endsWith('.jsonl')).map((f) => ({ f: path.join(pdir, f), t: fs.statSync(path.join(pdir, f)).mtimeMs })).sort((a, b) => b.t - a.t); } catch { return []; }
+  if (!sessions.length) return [];
+  const sub = path.join(sessions[0].f.replace(/\.jsonl$/, ''), 'subagents');
+  let files = [];
+  try { files = fs.readdirSync(sub).filter((f) => f.endsWith('.jsonl')).map((f) => ({ f: path.join(sub, f), t: fs.statSync(path.join(sub, f)).mtimeMs })).filter((w) => now - w.t <= activeMinutes * 60000); } catch { return []; }
+  return files.map((w) => {
+    let desc = path.basename(w.f, '.jsonl');
+    try { desc = JSON.parse(fs.readFileSync(w.f.replace(/\.jsonl$/, '.meta.json'), 'utf8')).description ?? desc; } catch { /* keep id */ }
+    return { desc, file: w.f };
+  });
+}
+
 /** Persian progress report of the newest coordinator session of a workspace folder and its active workers. */
 export function progressText({ dir, projectsDir = path.join(os.homedir(), '.claude', 'projects'), now = Date.now(), activeMinutes = 10, goRunning = false } = {}) {
   const pdir = projectDirOf(dir, projectsDir);
@@ -182,14 +198,10 @@ export function progressText({ dir, projectsDir = path.join(os.homedir(), '.clau
   const idle = Math.round((now - s.t) / 60000);
   const lines = [goRunning ? 'دور پس‌زمینه (/go) در حال اجراست.' : idle <= activeMinutes ? 'هماهنگ‌کننده فعال است.' : `هماهنگ‌کننده ${idle} دقیقه است کاری نکرده.`, '', 'قدم‌های آخر هماهنگ‌کننده:'];
   for (const st of transcriptSteps(s.f, 8)) lines.push(`${hhmm(st.at)}  ${st.text}`);
-  const sub = path.join(s.f.replace(/\.jsonl$/, ''), 'subagents');
-  let workers = [];
-  try { workers = fs.readdirSync(sub).filter((f) => f.endsWith('.jsonl')).map((f) => ({ f: path.join(sub, f), t: fs.statSync(path.join(sub, f)).mtimeMs })).filter((w) => now - w.t <= activeMinutes * 60000); } catch { /* none */ }
+  const workers = activeWorkers({ dir, projectsDir, now, activeMinutes });
   for (const w of workers) {
-    let desc = path.basename(w.f, '.jsonl');
-    try { desc = JSON.parse(fs.readFileSync(w.f.replace(/\.jsonl$/, '.meta.json'), 'utf8')).description ?? desc; } catch { /* keep id */ }
-    lines.push('', `کارگر فعال: ${desc}`);
-    for (const st of transcriptSteps(w.f, 4)) lines.push(`${hhmm(st.at)}  ${st.text}`);
+    lines.push('', `کارگر فعال: ${w.desc}`);
+    for (const st of transcriptSteps(w.file, 4)) lines.push(`${hhmm(st.at)}  ${st.text}`);
   }
   if (!workers.length) lines.push('', 'کارگری در ۱۰ دقیقهٔ اخیر کار نکرده است.');
   return lines.join('\n');

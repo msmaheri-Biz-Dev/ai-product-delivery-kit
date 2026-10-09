@@ -40,17 +40,19 @@ export async function whoami({ env = process.env, fetchImpl = fetch } = {}) {
 /** The bot's command menu (the "Menu" button in Telegram). Bump MENU_VERSION when it changes. */
 export const MENU = [
   { command: 'new', description: 'ثبت درخواست تازه (باگ، قابلیت، تغییر) در صندوق' },
+  { command: 'go', description: 'شروع یک دور هماهنگ‌کننده: برداشتن صندوق و راه انداختن کارگرها' },
   { command: 'questions', description: 'سؤال‌ها و دروازه‌هایی که منتظر پاسخ شما هستند' },
   { command: 'status', description: 'وضعیت اپ‌ها و کارهای فعال' },
   { command: 'limits', description: 'مصرف پنجرهٔ ۵ ساعته و هفتگی' },
   { command: 'help', description: 'راهنمای دستورها' },
 ];
-export const MENU_VERSION = 2;
+export const MENU_VERSION = 3;
 export const HELP_TEXT = [
   'دستورها (از دکمهٔ Menu هم می‌شود انتخاب کرد):',
   ...MENU.map((c) => `/${c.command} — ${c.description}`),
   '',
   'با /new نوع درخواست را انتخاب می‌کنید و بعد متنش را می‌نویسید؛ «/new متن» هم یک‌جا ثبت می‌کند.',
+  'با /go یک دور هماهنگ‌کننده روی کامپیوتر شروع می‌شود: درخواست‌های صندوق را برمی‌دارد و کارگرها را راه می‌اندازد؛ ادغام، deploy و کار روی تولید فقط در نشست خودتان.',
   'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود.',
   'پاسخ سؤال‌ها و تأیید دروازه‌ها فقط در نشست هماهنگ‌کننده است، نه اینجا.',
 ].join('\n');
@@ -74,7 +76,7 @@ const writeState = (dir, s) => fs.writeFileSync(stateFile(dir), JSON.stringify(s
 /**
  * New messages from the owner's chat only. Plain text becomes an inbox request (via addInbox);
  * "/status", "/limits", "/questions" and "/help" (or "/start") return a reply; "/new" asks the kind, then the text,
- * and files it as "[kind] text"; everything from other chats is ignored.
+ * and files it as "[kind] text"; "/go" starts a headless coordinator round (the go callback); everything from other chats is ignored.
  */
 // "/new": choose a kind, then write the request; it goes to the inbox as "[kind] text".
 export const KINDS = [
@@ -87,7 +89,7 @@ const CANCEL = 'انصراف';
 const KIND_KEYBOARD = { keyboard: [[{ text: KINDS[0].label }, { text: KINDS[1].label }], [{ text: KINDS[2].label }, { text: KINDS[3].label }], [{ text: CANCEL }]], one_time_keyboard: true, resize_keyboard: true };
 const NO_KEYBOARD = { remove_keyboard: true };
 
-export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
+export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
   if (!cfg.token || !cfg.chat) return { configured: false, added: [], replies: 0 };
   const st = readState(dir);
@@ -115,7 +117,7 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
         if (rest) await file(rest);
         else { st.pending = 'kind'; await send('نوع درخواست را انتخاب کنید:', KIND_KEYBOARD); replies++; }
       } else {
-        const reply = cmd === '/status' ? status() : cmd === '/limits' ? limits() : cmd === '/questions' ? questions() : HELP_TEXT;
+        const reply = cmd === '/status' ? status() : cmd === '/limits' ? limits() : cmd === '/questions' ? questions() : cmd === '/go' ? go() : HELP_TEXT;
         await send(reply);
         replies++;
       }

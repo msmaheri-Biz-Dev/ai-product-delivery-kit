@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { KINDS, ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
-import { asyncCommand } from './aipdk.mjs';
+import { asyncCommand, startHeadlessRound, GO_PROMPT } from './aipdk.mjs';
 
 const H = 3600e3;
 const env = { AIPDK_TELEGRAM_TOKEN: 'TEST-TOKEN', AIPDK_TELEGRAM_CHAT: '42' };
@@ -195,4 +195,22 @@ test('/new: kind from the keyboard, then the text, filed as [kind] text; cancel 
   assert.equal(added.at(-1), 'coach: shorter answers');
   await say('/new', KINDS[3].label, 'movie: list view');
   assert.equal(added.at(-1), 'movie: list view', 'no kind, no tag');
+});
+
+test('/go: starts one headless round with the guarded prompt; a second one waits while the first runs', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-go-'));
+  const ws = path.join(dir, 'aipdk-workspace.json');
+  fs.writeFileSync(ws, '{"members":[]}');
+  const calls = [];
+  const spawnImpl = (cmd, args, opt) => { calls.push({ cmd, args, opt }); return { pid: process.pid, unref() {}, on() {} }; };
+  const r = startHeadlessRound(ws, { spawnImpl, env: {} });
+  assert.equal(r.started, true);
+  assert.equal(calls[0].cmd, 'claude');
+  assert.deepEqual(calls[0].args, ['-p', GO_PROMPT, '--permission-mode', 'auto']);
+  assert.equal(calls[0].opt.cwd, dir);
+  assert.match(GO_PROMPT, /^\/aipdk:coordinate continue/);
+  assert.match(GO_PROMPT, /Not in this round: merging to main, ship, deploy, any production command/);
+  const r2 = startHeadlessRound(ws, { spawnImpl, env: {} });
+  assert.equal(r2.started, false, 'this pid is alive, so a round is still running');
+  assert.equal(calls.length, 1);
 });

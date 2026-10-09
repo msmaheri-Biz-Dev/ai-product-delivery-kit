@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import * as notify from './notify.mjs';
 import { usageMain, loadWorkspace, boardLines } from './usage.mjs';
@@ -753,6 +753,9 @@ Usage: node aipdk.mjs <command> [options]
                                     one tick for a scheduled task outside Claude Code: limits --notify (also a
                                     message when a limit opens again), notify pull and notify questions;
                                     --listen keeps long-polling Telegram that long, so the bot answers at once
+  go [--workspace <file>]           start one headless coordinator round (claude -p, auto mode) in the workspace folder:
+                                    inbox, dispatch, workers; no merge, ship, deploy or production; questions and the
+                                    report go to Telegram. One at a time (.aipdk-go.json); output in .aipdk-go.log
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
@@ -820,6 +823,12 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     return 0;
   }
   if (cmd === 'notify' || cmd === 'limits' || cmd === 'watch') return asyncCommand(cmd, a, cwd, out);
+  if (cmd === 'go') {
+    const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
+    if (!f) { out('no aipdk-workspace.json found'); return 2; }
+    out(startHeadlessRound(f).text);
+    return 0;
+  }
   if (cmd === 'coordinator') {
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
@@ -956,6 +965,38 @@ function statusTextOf(ws) {
 const statusText = (ws) => statusTextOf(ws); // used by watch
 const ownerItemsOf = (ws) => notify.ownerItems(boardWorkspace(ws, { gitInfo: false }));
 
+// ---------- headless coordinator round (Telegram /go, `aipdk go`) ----------
+export const GO_PROMPT = [
+  '/aipdk:coordinate continue',
+  '',
+  'HEADLESS ROUND started by the owner from Telegram (/go). Nobody watches this session and the question tool is not available.',
+  'Do one full round: take over (coordinator start), board, inbox (take every New item that is clear), dispatch every ready item, wait for the workers and record their usage.',
+  'Start the workers in parallel in ONE message and NOT in the background, so this run does not end before they report.',
+  'Not in this round: merging to main, ship, deploy, any production command (D1 --remote, Cloudflare resources), archiving. Those wait for the owner in an interactive session.',
+  'Every question or gate for the owner: make sure it is written in its change (open question or open gate with options and your recommendation), then run `aipdk notify questions`. An unclear inbox item stays New and becomes such a question.',
+  'At the end send `aipdk notify "<3 to 6 short Persian lines: what started, what finished, what waits on the owner>"` and stop.',
+].join('\n');
+const goFile = (ws) => path.join(path.dirname(ws), '.aipdk-go.json');
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+
+/** Start one headless coordinator round in the workspace folder, unless one is still running. Returns a Persian reply. */
+export function startHeadlessRound(ws, { spawnImpl = spawn, env = process.env, now = new Date() } = {}) {
+  const dir = path.dirname(ws);
+  let prev = null;
+  try { prev = JSON.parse(fs.readFileSync(goFile(ws), 'utf8')); } catch { /* none */ }
+  if (prev?.pid && alive(prev.pid)) return { started: false, text: `یک دور هماهنگ‌کننده از ${prev.started.slice(11, 16)} (UTC) در حال اجراست؛ گزارشش به همین‌جا می‌آید.` };
+  const log = fs.openSync(path.join(dir, '.aipdk-go.log'), 'w');
+  try {
+    const child = spawnImpl(env.AIPDK_CLAUDE || 'claude', ['-p', GO_PROMPT, '--permission-mode', 'auto'], { cwd: dir, detached: true, windowsHide: true, stdio: ['ignore', log, log], env });
+    child.on?.('error', (e) => fs.appendFileSync(path.join(dir, '.aipdk-go.log'), `\nspawn error: ${e.message}\n`));
+    child.unref?.();
+    fs.writeFileSync(goFile(ws), JSON.stringify({ pid: child.pid, started: now.toISOString() }, null, 2) + '\n');
+    return { started: true, pid: child.pid, text: 'یک دور هماهنگ‌کننده در پس‌زمینه شروع شد: صندوق را برمی‌دارد و کارگرها را راه می‌اندازد (بدون ادغام، deploy یا کار روی تولید). سؤال‌ها و گزارش پایانی به همین‌جا می‌آید.' };
+  } catch (e) {
+    return { started: false, text: `شروع نشد: ${e.message}` };
+  } finally { fs.closeSync(log); }
+}
+
 /** Send the open questions and gates the owner has not been told about yet; returns the output line. */
 async function notifyOwnerItems(ws, { env, fetchImpl }) {
   const dir = path.dirname(ws);
@@ -993,7 +1034,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
       await notify.ensureMenu({ dir, env, fetchImpl }).catch(() => null);
-      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), wait, env, fetchImpl });
+      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, wait, env, fetchImpl });
       const r = await pull(0);
       if (r.configured) {
         out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
@@ -1020,7 +1061,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(ws);
     const statusText = () => statusTextOf(ws);
-    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), env, fetchImpl });
+    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, env, fetchImpl });
     if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);
     return 0;

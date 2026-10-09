@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای استفاده — AI Product Delivery Kit v0.12.4
+# راهنمای استفاده — AI Product Delivery Kit v0.12.5
 
 این کیت به ایجنت‌های کدنویسی (Claude Code و Codex) یک **روش کار منظم** می‌دهد: از ایده تا انتشار، با توقف اجباری در تصمیم‌های پرریسک. نصب: [راهنمای نصب](INSTALL.fa.md).
 
@@ -282,6 +282,7 @@ node C:/Prj/ai-product-delivery-kit/09_TOOLS/install.mjs claude <پوشهٔ پر
 | پیام deploy | بعد از هر deploy: کدام اپ، کدام نسخه، چه چیزی را امتحان کنید |
 | هشدار مصرف | وقتی پنجرهٔ ۵ ساعته یا سقف هفتگی به ۷۵٪ یا ۹۰٪ برسد، یا به سقف بخورد (با ساعت باز شدن) |
 | صندوق از گوشی | هر متنی برای ربات بنویسید به `INBOX.md` اضافه می‌شود. `/status` وضعیت اپ‌ها، `/limits` وضعیت مصرف ، `/questions` همهٔ سؤال‌ها و دروازه‌های باز و `/help` فهرست دستورها را جواب می‌دهد؛ همهٔ این دستورها در دکمهٔ Menu ربات هم هستند |
+| شروع کار از گوشی | `/go` روی همین کامپیوتر یک دور هماهنگ‌کننده بدون پنجره اجرا می‌کند: صندوق را برمی‌دارد و کارگرها را راه می‌اندازد. ادغام، deploy و کار روی تولید نمی‌کند؛ سؤال‌ها و گزارش به تلگرام می‌آید. اگر نشست هماهنگ‌کنندهٔ باز دارید، بازنشسته می‌شود |
 | ثبت درخواست از گوشی | `/new` را بزنید، نوع (باگ، قابلیت تازه، تغییر) را انتخاب کنید و متن را بنویسید؛ با برچسب نوعش در `INBOX.md` ثبت می‌شود |
 | سؤال‌های منتظر شما | هر سؤال یا دروازهٔ باز یک بار به تلگرام فرستاده می‌شود (اپ، تغییر، شماره و متن)؛ پاسخ را در نشست هماهنگ‌کننده بدهید |
 
@@ -318,7 +319,7 @@ setx AIPDK_TELEGRAM_CHAT "<شناسهٔ چت>"
 برای اینکه هر ۱۰ دقیقه خودکار اجرا شود، یک بار این دستور را در ترمینال اجرا کنید (یک کار در Task Scheduler ویندوز می‌سازد):
 
 ```
-schtasks /Create /SC MINUTE /MO 10 /TN "AIPDK watch" /TR "node C:\Prj\Prj-Ma-wt\.claude\aipdk\09_TOOLS\aipdk.mjs watch --workspace C:\Prj\Prj-Ma-wt\aipdk-workspace.json"
+schtasks /Create /F /SC MINUTE /MO 1 /IT /TN "AIPDK watch" /TR "conhost.exe --headless node %USERPROFILE%\.claude\plugins\marketplaces\aipdk-kit\09_TOOLS\aipdk.mjs watch --workspace C:\Prj\Prj-Ma-wt\aipdk-workspace.json --listen 540"
 ```
 
 برای حذفش: `schtasks /Delete /TN "AIPDK watch" /F`. کیت هیچ‌وقت خودش «ادامه بده» را به جلسه‌ای نمی‌فرستد؛ فقط خبرتان می‌کند.
@@ -340,7 +341,7 @@ schtasks /Create /SC MINUTE /MO 10 /TN "AIPDK watch" /TR "node C:\Prj\Prj-Ma-wt\
 - **۲۱ از ۲۶ skill** یا audit عمیق شده‌اند، یا از skillهای audit‌شده ادغام شده‌اند (روش کامل آن‌ها در `references/` حفظ شده).
 - **۴ skill** روی پروژهٔ واقعی آزموده شده‌اند: `deliver`، `change-proposal` و `spec-baseline` روی Trip، و حالت change در `ux-design` روی Planner. یافته‌ها در v0.8.1 تا v0.9.0 اصلاح شده‌اند.
 - **حالت‌های جدید v0.9.0** (جهت و سیستم طراحی، `system-review`، ارزیابی امنیت و معماری، `trace`) هنوز در میدان آزموده نشده‌اند.
-- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.12.4.md`.
+- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.12.5.md`.
 
 ## ۱۰. سؤال‌های رایج
 

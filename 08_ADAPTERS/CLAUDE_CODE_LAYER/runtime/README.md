@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.10
+# AI Product Delivery Kit v0.12.11
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.11 — Voice requests stay in their language
+The shaping prompt names the output language (from `AIPDK_STT_LANGUAGE`, default Persian) and asks to keep names as written; in the field test the model answered a Persian voice in English and changed a name.
 
 ## v0.12.10 — Voice requests shaped into tasks
 A transcribed voice is turned into an inbox request by a text model on the same Workers AI account (`@cf/openai/gpt-oss-120b`): `[kind] app: title «(از پیام صوتی)»`, then the details and the original transcript as description lines. The app comes from the workspace members (optional `about` line per member); a kind chosen with `/new` wins. If the model fails, the bare transcript is filed as before; `AIPDK_SHAPE=off` turns shaping off. Fix: `inbox add` kept CRLF files consistent.

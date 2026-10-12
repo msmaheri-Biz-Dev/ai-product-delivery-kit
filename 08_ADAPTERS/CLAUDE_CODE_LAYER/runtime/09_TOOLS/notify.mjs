@@ -62,6 +62,7 @@ export async function transcribeVoice(cfg, media, { env = process.env, fetchImpl
 
 export const SHAPE_MODEL = '@cf/openai/gpt-oss-120b';
 export const REQUEST_KINDS = ['bug', 'feature', 'change'];
+const LANGUAGE_NAMES = { fa: 'Persian (Farsi)', en: 'English', ar: 'Arabic', de: 'German', fr: 'French', es: 'Spanish', tr: 'Turkish' };
 
 /**
  * Turn a voice transcript into an inbox request with a text model on the same Workers AI account:
@@ -73,7 +74,8 @@ export async function shapeRequest(transcript, apps = [], { env = process.env, f
   if (!stt.account || !stt.token || env.AIPDK_SHAPE === 'off') return null;
   const names = apps.map((a) => a.name);
   const system = [
-    'You turn a voice-message transcript into one request for a software team\'s inbox. Answer in the language of the transcript.',
+    'You turn a voice-message transcript into one request for a software team\'s inbox.',
+    `Write title and details in ${LANGUAGE_NAMES[stt.language] ?? `the language with code "${stt.language}"`}, the language of the transcript, never in English unless that is it; keep every name exactly as written.`,
     'Return only JSON: {"kind": "bug"|"feature"|"change"|"", "app": one of the app ids below or "", "title": string, "details": string}.',
     'kind: bug = something is broken; feature = a new capability; change = altering something that exists; "" if unclear. If the speaker names the kind, use it.',
     'app: the app the request is about, from this list (id: what it is); "" if unclear:',

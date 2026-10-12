@@ -281,6 +281,7 @@ test('pull: a transcribed voice is shaped into [kind] app: title with details an
   const req = JSON.parse(calls.find((c) => c.url.includes(SHAPE_MODEL)).init.body);
   assert.ok(req.messages[0].content.includes('planner: کارها، پروژه‌ها و تقویم'), 'the model sees the apps and what they are');
   assert.equal(req.messages[1].content, said);
+  assert.ok(req.messages[0].content.includes('in Persian (Farsi)'), 'the answer language is named, or the model drifts to English');
   assert.ok(sent.at(-1).startsWith('ثبت شد'));
 
   // a kind chosen with /new before the voice wins; an unknown app or kind is dropped, not invented

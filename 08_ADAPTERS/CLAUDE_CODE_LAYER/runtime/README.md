@@ -86,11 +86,94 @@ In a monorepo, set `AIPDK_ROOT` to the folder that holds `delivery/`.
 In an installed Claude Code project, `<kit>` is `.claude/aipdk`. Zero dependencies; Node.js 18+.
 
 ## Install as a Claude Code plugin (recommended)
+
+### English
+
+**Requirements:** Claude Code (CLI, desktop app or VS Code extension), signed in; Node.js 18+ (the `aipdk` CLI and the hooks run on Node); Git.
+
+**Install** (once per computer). Inside Claude Code:
 ```
 /plugin marketplace add msmaheri-Biz-Dev/ai-product-delivery-kit
-/plugin install aipdk@aipdk-kit
+/plugin install aipdk@aipdk-kit --scope user
 ```
-Skills become `/aipdk:<name>` (`/aipdk:deliver`, `/aipdk:coordinate`); the rule hooks and the `aipdk-worker` agent come with the plugin; `/plugin update aipdk` brings a new version to every project. Use `--scope project` to enable it for one project only. A project that has the copied install: run `node 09_TOOLS/install.mjs uninstall-claude <project>` first, so skills are not listed twice.
+Or from a terminal:
+```bash
+claude plugin marketplace add msmaheri-Biz-Dev/ai-product-delivery-kit
+claude plugin install aipdk@aipdk-kit --scope user
+```
+Then open a new session. Prefer `--scope user`: one host (VS Code) did not load a project-scope install for the same folder. `--scope project` enables it for one project only.
+
+**Check it works:** a new session starts with "AIPDK vX is installed as a plugin" and the runtime path; `/aipdk:deliver` is listed under `/skills`; `claude plugin list` shows `aipdk@aipdk-kit`. If a session says `Unknown skill: aipdk:…`, the plugin is not loaded: close it, install with `--scope user`, open a new session.
+
+**Use:**
+- `/aipdk:deliver <request>`: the main entry for one app — "add 2FA to login", "fix the save button", "continue", "what's next?". It finds or creates the change, runs the right skills stage by stage and stops at every human gate.
+- `/aipdk:coordinate`: for a product of several apps, each in its own worktree (needs `aipdk-workspace.json`, template in `04_TEMPLATES/`). One agent splits requests per app, runs one worker per change and brings every question back to you.
+- Any single skill: `/aipdk:<name>` (`/aipdk:code-review`, `/aipdk:security-review`, `/aipdk:spec-baseline`, …). Full list: [SKILL-MAP.md](SKILL-MAP.md).
+- The `aipdk` CLI: the session-start message prints its path (`node "<runtime>/09_TOOLS/aipdk.mjs" …`); commands are in the section below. Start a project with `aipdk init`.
+- Comes with the plugin, nothing to enable: the rule hooks (production D1 asks, no force-push, `INBOX.md` only through `aipdk inbox`, validation before a turn ends) and the `aipdk:aipdk-worker` agent.
+
+**Update:** `/plugin update aipdk` (or `claude plugin marketplace update aipdk-kit` then `claude plugin update aipdk@aipdk-kit --scope user`), then restart Claude Code.
+
+**Remove:** `claude plugin uninstall aipdk@aipdk-kit`. Your project's `delivery/` folder stays. A project that still has the old copied install: run `node 09_TOOLS/install.mjs uninstall-claude <project>` first, so skills are not listed twice.
+
+**Optional — phone inbox on Telegram:** set `AIPDK_TELEGRAM_TOKEN` and `AIPDK_TELEGRAM_CHAT` (from `aipdk notify whoami`) as user environment variables, and run `aipdk watch --listen 540` from a scheduled task every minute. Text and `/new` become inbox requests; `/status`, `/progress`, `/questions`, `/limits` and `/go` answer from the phone. Voice requests also need `AIPDK_CF_ACCOUNT_ID` and `AIPDK_CF_AI_TOKEN` (an API token limited to Workers AI): the voice is transcribed with Whisper and shaped into `[kind] app: title` (give each workspace member a one-line `about`). Agents never read or print these tokens; you set them yourself. Details: [GUIDE.fa.md](GUIDE.fa.md).
+
+### فارسی
+
+<div dir="rtl">
+
+**پیش‌نیازها:** Claude Code (خط فرمان، برنامهٔ دسکتاپ یا افزونهٔ VS Code) که وارد حساب شده باشد، Node.js نسخهٔ ۱۸ یا بالاتر (ابزار `aipdk` و hookها با Node اجرا می‌شوند) و Git.
+
+**نصب** (یک بار برای هر کامپیوتر). داخل Claude Code بنویسید:
+
+</div>
+
+```
+/plugin marketplace add msmaheri-Biz-Dev/ai-product-delivery-kit
+/plugin install aipdk@aipdk-kit --scope user
+```
+
+<div dir="rtl">
+
+یا در ترمینال:
+
+</div>
+
+```bash
+claude plugin marketplace add msmaheri-Biz-Dev/ai-product-delivery-kit
+claude plugin install aipdk@aipdk-kit --scope user
+```
+
+<div dir="rtl">
+
+بعد یک نشست تازه باز کنید. نصب را با `--scope user` انجام دهید، چون در یک مورد VS Code نصبِ مخصوص پروژه را برای همان پوشه بارگذاری نکرد. با `--scope project` فقط برای یک پروژه فعال می‌شود.
+
+**بررسی نصب:**
+- **پیام شروع نشست:** نشست تازه با پیام «AIPDK vX is installed as a plugin» و مسیر runtime شروع می‌شود.
+- **فهرست skillها:** در `/skills` گزینهٔ `/aipdk:deliver` دیده می‌شود.
+- **فهرست پلاگین‌ها:** خروجی `claude plugin list` شامل `aipdk@aipdk-kit` است.
+- **اگر بارگذاری نشد:** اگر نشستی گفت `Unknown skill: aipdk:…`، پلاگین بارگذاری نشده است. نشست را ببندید، با `--scope user` نصب کنید و نشست تازه باز کنید.
+
+**استفاده:**
+- **دستور اصلی `/aipdk:deliver <درخواست>`:** ورودی اصلی برای یک اپ؛ مثلاً «ورود دومرحله‌ای اضافه کن»، «دکمهٔ ذخیره کار نمی‌کند»، «ادامه بده» یا «قدم بعدی چیست؟». تغییر مربوط را پیدا می‌کند یا می‌سازد، skillهای لازم را مرحله‌به‌مرحله اجرا می‌کند و در هر دروازهٔ تأیید منتظر شما می‌ماند.
+- **دستور `/aipdk:coordinate`:** برای محصولی با چند اپ که هر کدام worktree خودش را دارد (فایل `aipdk-workspace.json` لازم است؛ قالبش در `04_TEMPLATES/` است). یک ایجنت درخواست‌ها را بین اپ‌ها تقسیم می‌کند، برای هر تغییر یک کارگر اجرا می‌کند و همهٔ سؤال‌ها را یک‌جا پیش شما می‌آورد.
+- **هر skill جداگانه:** با `/aipdk:<نام>`، مثل `/aipdk:code-review`، `/aipdk:security-review` یا `/aipdk:spec-baseline`. فهرست کامل در [SKILL-MAP.md](SKILL-MAP.md) است.
+- **ابزار خط فرمان `aipdk`:** پیام شروع نشست مسیرش را نشان می‌دهد (`node "<runtime>/09_TOOLS/aipdk.mjs" …`). دستورها در بخش بعدی آمده‌اند. هر پروژه را با `aipdk init` شروع کنید.
+- **همراه پلاگین، بدون تنظیم جدا:** hookهای قاعده‌ها (پرسیدن پیش از کار روی D1 تولید، منع force-push، تغییر `INBOX.md` فقط با `aipdk inbox`، اعتبارسنجی پیش از پایان هر نوبت) و ایجنت `aipdk:aipdk-worker`.
+
+**به‌روزرسانی:** `/plugin update aipdk` (یا `claude plugin marketplace update aipdk-kit` و بعد `claude plugin update aipdk@aipdk-kit --scope user`)، سپس Claude Code را دوباره باز کنید.
+
+**حذف:** `claude plugin uninstall aipdk@aipdk-kit`. پوشهٔ `delivery/` پروژه سر جایش می‌ماند. اگر پروژه‌ای هنوز نصب قدیمیِ کپی‌شده دارد، اول `node 09_TOOLS/install.mjs uninstall-claude <پروژه>` را اجرا کنید تا skillها دو بار دیده نشوند.
+
+**اختیاری — صندوق درخواست روی تلگرام:**
+- **متغیرهای ربات:** `AIPDK_TELEGRAM_TOKEN` و `AIPDK_TELEGRAM_CHAT` (شناسه را از `aipdk notify whoami` بگیرید) را در متغیرهای محیطی کاربر بگذارید.
+- **اجرای مداوم:** `aipdk watch --listen 540` را با یک کار زمان‌بندی‌شده هر دقیقه اجرا کنید.
+- **کارهایی که از گوشی می‌شود:** متن و `/new` در صندوق درخواست‌ها ثبت می‌شوند. `/status`، `/progress`، `/questions`، `/limits` و `/go` از گوشی جواب می‌دهند.
+- **درخواست با ویس:** متغیرهای `AIPDK_CF_ACCOUNT_ID` و `AIPDK_CF_AI_TOKEN` (توکن محدود به Workers AI) هم لازم است. ویس با Whisper به متن تبدیل می‌شود و به قالب `[نوع] اپ: عنوان` درمی‌آید. برای هر عضو workspace یک خط `about` بنویسید تا اپ درست تشخیص داده شود.
+- **توکن‌ها:** این توکن‌ها را خودتان می‌گذارید و ایجنت‌ها هیچ‌وقت آن‌ها را نمی‌خوانند یا چاپ نمی‌کنند.
+- **جزئیات بیشتر:** در [GUIDE.fa.md](GUIDE.fa.md).
+
+</div>
 
 ## Easy installation
 You need Git, Node.js 18+, and the selected application installed and signed in.

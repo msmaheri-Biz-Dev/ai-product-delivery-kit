@@ -3,6 +3,10 @@
 //   AIPDK_TELEGRAM_TOKEN   bot token from BotFather (set by the owner; never read, printed or stored by an agent)
 //   AIPDK_TELEGRAM_CHAT    the owner's chat id (from `aipdk notify whoami`)
 // Without them every command is a no-op that says so, so nothing breaks where Telegram is not set up.
+// Optional, for voice requests (speech to text with Whisper on Cloudflare Workers AI):
+//   AIPDK_CF_ACCOUNT_ID    the Cloudflare account id
+//   AIPDK_CF_AI_TOKEN      an API token limited to Workers AI (set by the owner; never read, printed or stored by an agent)
+//   AIPDK_STT_LANGUAGE     language of the voice messages (default fa)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,6 +29,34 @@ export async function sendTelegram(text, { env = process.env, fetchImpl = fetch 
   if (!cfg.token || !cfg.chat) return { sent: false, reason: 'telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)' };
   await tg(cfg, 'sendMessage', { chat_id: cfg.chat, text: String(text).slice(0, 4000), disable_web_page_preview: true }, fetchImpl);
   return { sent: true };
+}
+
+// ---------- Voice requests: speech to text ----------
+export const sttConfig = (env = process.env) => ({ account: env.AIPDK_CF_ACCOUNT_ID || null, token: env.AIPDK_CF_AI_TOKEN || null, language: env.AIPDK_STT_LANGUAGE || 'fa' });
+export const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
+export const STT_MAX_SECONDS = 300; // longer voices are refused, so one message cannot spend the daily free allocation
+
+/** Download a Telegram voice or audio file and transcribe it. Returns { text } or { error } (errors never carry a token). */
+export async function transcribeVoice(cfg, media, { env = process.env, fetchImpl = fetch } = {}) {
+  const stt = sttConfig(env);
+  if (!stt.account || !stt.token) return { error: 'not-configured' };
+  if ((media.duration ?? 0) > STT_MAX_SECONDS) return { error: 'too-long' };
+  try {
+    const file = await tg(cfg, 'getFile', { file_id: media.file_id }, fetchImpl);
+    const dl = await fetchImpl(`https://api.telegram.org/file/bot${cfg.token}/${file.file_path}`);
+    if (!dl.ok) return { error: `download HTTP ${dl.status}` };
+    const audio = Buffer.from(await dl.arrayBuffer()).toString('base64');
+    const res = await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${stt.account}/ai/run/${STT_MODEL}`, {
+      method: 'POST', headers: { Authorization: `Bearer ${stt.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ audio, language: stt.language, vad_filter: true }),
+    });
+    const json = await res.json().catch(() => ({}));
+    const text = String(json.result?.text ?? '').trim();
+    if (!res.ok || !json.success) return { error: `speech to text HTTP ${res.status}` };
+    return text ? { text } : { error: 'empty' };
+  } catch {
+    return { error: 'failed' }; // the message of a fetch error can contain the download URL, which carries the bot token
+  }
 }
 
 /** Recent chats that wrote to the bot, so the owner can find their chat id. */
@@ -55,7 +87,7 @@ export const HELP_TEXT = [
   'با /new نوع درخواست را انتخاب می‌کنید و بعد متنش را می‌نویسید؛ «/new متن» هم یک‌جا ثبت می‌کند.',
   'با /progress قدم‌های آخر هماهنگ‌کننده و کارگرهای فعال را می‌بینید؛ توکن مصرف نمی‌کند.',
   'با /go یک دور هماهنگ‌کننده روی کامپیوتر شروع می‌شود: درخواست‌های صندوق را برمی‌دارد و کارگرها را راه می‌اندازد؛ ادغام، deploy و کار روی تولید فقط در نشست خودتان.',
-  'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود.',
+  'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود؛ پیام صوتی هم، اگر تبدیل گفتار به متن روی کامپیوتر تنظیم شده باشد.',
   'پاسخ سؤال‌ها و تأیید دروازه‌ها فقط در نشست هماهنگ‌کننده است، نه اینجا.',
 ].join('\n');
 
@@ -91,6 +123,9 @@ const CANCEL = 'انصراف';
 const KIND_KEYBOARD = { keyboard: [[{ text: KINDS[0].label }, { text: KINDS[1].label }], [{ text: KINDS[2].label }, { text: KINDS[3].label }], [{ text: CANCEL }]], one_time_keyboard: true, resize_keyboard: true };
 const NO_KEYBOARD = { remove_keyboard: true };
 export const NO_TEXT = 'فقط متن ثبت می‌شود: پیام صوتی، عکس یا فایل بدون توضیح در صندوق ثبت نشد. لطفاً درخواست را به‌صورت متن بفرستید (یا با /new).';
+export const VOICE_FAILED = 'پیام صوتی به متن تبدیل نشد و در صندوق ثبت نشد. لطفاً دوباره بفرستید یا درخواست را به‌صورت متن بنویسید.';
+export const VOICE_TOO_LONG = `پیام صوتی بیشتر از ${STT_MAX_SECONDS / 60} دقیقه است و ثبت نشد. لطفاً کوتاه‌تر بفرستید.`;
+export const VOICE_MARK = '(از پیام صوتی)';
 
 export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', progress = () => 'این دستور اینجا فعال نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
@@ -110,8 +145,15 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
     writeState(dir, st); // an update is handled once, even if a later one fails
     const m = u.message;
     if (!m || String(m.chat?.id) !== String(cfg.chat)) continue;
-    // A voice, photo or file carries no text: its caption is the request; without a caption, say so instead of dropping it.
-    const raw = (typeof m.text === 'string' ? m.text : typeof m.caption === 'string' ? m.caption : '').trim();
+    // A voice, photo or file carries no text: its caption is the request; a voice without one is transcribed when
+    // speech to text is set up; otherwise say so instead of dropping it.
+    let raw = (typeof m.text === 'string' ? m.text : typeof m.caption === 'string' ? m.caption : '').trim();
+    const media = m.voice ?? m.audio;
+    if (!raw && media && sttConfig(env).token) {
+      const t = await transcribeVoice(cfg, media, { env, fetchImpl });
+      if (!t.text) { await send(t.error === 'too-long' ? VOICE_TOO_LONG : VOICE_FAILED); replies++; continue; }
+      raw = `${t.text.replace(/^\/+/, '')} ${VOICE_MARK}`; // a transcript is never a command
+    }
     if (!raw) {
       if (typeof m.text !== 'string') { await send(NO_TEXT); replies++; }
       continue;

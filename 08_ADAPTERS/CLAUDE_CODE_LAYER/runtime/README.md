@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.8
+# AI Product Delivery Kit v0.12.9
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.9 — Voice requests
+- A Telegram voice is transcribed with Whisper on Cloudflare Workers AI and filed (env `AIPDK_CF_ACCOUNT_ID`, `AIPDK_CF_AI_TOKEN`); the reply shows the transcript.
 
 ## v0.12.8 — Voice messages are answered
 - A Telegram voice, photo or file without text gets a reply asking for text; a caption is filed as the request.

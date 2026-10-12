@@ -744,7 +744,7 @@ Usage: node aipdk.mjs <command> [options]
   notify "<message>" | notify whoami | notify pull
                                     Telegram (env AIPDK_TELEGRAM_TOKEN, AIPDK_TELEGRAM_CHAT): send a message to the
                                     owner; list chat ids that wrote to the bot; pull the owner's messages into the
-                                    inbox (/status, /limits and /questions get a reply); notify questions: send the open
+                                    inbox (/status, /limits and /questions get a reply; a voice is transcribed when AIPDK_CF_ACCOUNT_ID and AIPDK_CF_AI_TOKEN are set); notify questions: send the open
                                     questions and gates not sent before; notify menu: set the bot's command menu (watch sets it once). A no-op when not configured.
   limits [--notify] [--json]        usage in the 5-hour and weekly windows from local transcripts, limit hits with
                                     reset time, and an ESTIMATED percentage (calibrated on earlier hits); --notify

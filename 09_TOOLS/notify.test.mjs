@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, NO_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
+import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, NO_TEXT, VOICE_FAILED, VOICE_TOO_LONG, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand, startHeadlessRound, GO_PROMPT } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -210,6 +210,45 @@ test('pull: a voice or photo without caption gets a reply and is not filed; a ca
   const sent = t.calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text);
   assert.deepEqual(sent, [NO_TEXT, 'ثبت شد در صندوق درخواست‌ها:\n- trip: the map is cut off']);
   assert.equal(r.replies, 1);
+});
+
+test('pull: with speech to text set up a voice is transcribed and filed; failures and long voices are answered; tokens never leak', async () => {
+  const sttEnv = { ...env, AIPDK_CF_ACCOUNT_ID: 'ACCT', AIPDK_CF_AI_TOKEN: 'CF-SECRET' };
+  const calls = [];
+  const sent = [];
+  let whisper = { status: 200, json: { success: true, result: { text: ' سفر: دکمهٔ ذخیره کار نمی‌کند ' } } };
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.endsWith('/getUpdates')) return { json: async () => ({ ok: true, result: batch }) };
+    if (url.endsWith('/getFile')) return { json: async () => ({ ok: true, result: { file_path: 'voice/file_1.oga' } }) };
+    if (url.includes('/file/bot')) return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    if (url.includes('/ai/run/')) return { ok: whisper.status === 200, status: whisper.status, json: async () => whisper.json };
+    if (url.endsWith('/sendMessage')) sent.push(JSON.parse(init.body).text);
+    return { json: async () => ({ ok: true, result: true }) };
+  };
+  let batch = [];
+  const added = [];
+  let id = 1;
+  const voice = (extra = {}) => ({ update_id: id++, message: { chat: { id: 42 }, voice: { file_id: 'v', duration: 9, ...extra } } });
+  const pull = (...updates) => { batch = updates; return pullTelegram({ dir: fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-stt-')), addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => '', limits: () => '', env: sttEnv, fetchImpl }); };
+
+  await pull(voice());
+  assert.deepEqual(added, ['سفر: دکمهٔ ذخیره کار نمی‌کند (از پیام صوتی)']);
+  assert.ok(sent.at(-1).startsWith('ثبت شد'), 'the owner sees what was understood');
+  const ai = calls.find((c) => c.url.includes('/ai/run/'));
+  assert.equal(ai.url, 'https://api.cloudflare.com/client/v4/accounts/ACCT/ai/run/@cf/openai/whisper-large-v3-turbo');
+  assert.equal(ai.init.headers.Authorization, 'Bearer CF-SECRET');
+  assert.deepEqual(JSON.parse(ai.init.body), { audio: 'AQID', language: 'fa', vad_filter: true });
+
+  whisper = { status: 500, json: { success: false, errors: [{ message: 'boom' }] } };
+  await pull(voice());
+  assert.equal(sent.at(-1), VOICE_FAILED);
+  calls.length = 0;
+  await pull(voice({ duration: 301 }));
+  assert.equal(sent.at(-1), VOICE_TOO_LONG);
+  assert.ok(!calls.some((c) => c.url.includes('/ai/run/')), 'a long voice is not sent to Whisper');
+  assert.equal(added.length, 1);
+  assert.ok(!sent.some((x) => x.includes('CF-SECRET') || x.includes('TEST-TOKEN')));
 });
 
 test('/go: starts one headless round with the guarded prompt; a second one waits while the first runs', () => {

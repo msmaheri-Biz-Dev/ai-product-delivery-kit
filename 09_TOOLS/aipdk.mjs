@@ -3,6 +3,7 @@
 // Zero dependencies; Node >= 18.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -968,20 +969,89 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
 
 /** Short Persian status of a workspace for Telegram. */
 const STAGE_FA = { proposed: 'پیشنهاد', clarified: 'روشن‌شده', planned: 'برنامه‌ریزی‌شده', implementing: 'در حال ساخت', verifying: 'در حال آزمون', shipped: 'ارسال‌شده' };
-export function statusTextOf(ws, { projectsDir } = {}) {
-  const b = boardWorkspace(ws);
+const KIND_FA = { bug: 'باگ', feature: 'قابلیت', change: 'تغییر' };
+const faDigits = (v) => String(v).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const agoFa = (min) => (min < 60 ? `${faDigits(min)} دقیقه` : min < 48 * 60 ? `${faDigits(Math.round(min / 60))} ساعت` : `${faDigits(Math.round(min / 1440))} روز`);
+
+/**
+ * Which members are worked on now, from the local transcripts: a session opened in the member's worktree, or a
+ * worker of a coordinator session (opened in the workspace folder) whose description starts with the member's name,
+ * wrote within `minutes`. { <member>: <what> } for the active ones.
+ */
+export function memberActivity(ws, { projectsDir = path.join(os.homedir(), '.claude', 'projects'), now = Date.now(), minutes = 10 } = {}) {
+  const spec = JSON.parse(fs.readFileSync(ws, 'utf8'));
+  const base = path.dirname(path.resolve(ws));
+  const dirOf = (p) => path.join(projectsDir, path.resolve(p).replace(/[^a-zA-Z0-9]/g, '-'));
+  const recent = (dir) => { try { return fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).map((f) => path.join(dir, f)).filter((f) => now - fs.statSync(f).mtimeMs <= minutes * 60000); } catch { return []; } };
+  const out = {};
+  for (const m of spec.members ?? []) if (m.worktree && recent(dirOf(path.resolve(base, m.worktree))).length) out[m.name] = 'session';
+  for (const s of recent(dirOf(base))) {
+    for (const w of recent(path.join(s.replace(/\.jsonl$/, ''), 'subagents'))) {
+      let desc = '';
+      try { desc = JSON.parse(fs.readFileSync(w.replace(/\.jsonl$/, '.meta.json'), 'utf8')).description ?? ''; } catch { /* no meta */ }
+      const m = (spec.members ?? []).find((x) => desc.toLowerCase().startsWith(x.name.toLowerCase()));
+      if (m && !out[m.name]) out[m.name] = desc;
+    }
+  }
+  return out;
+}
+
+/**
+ * The status the owner reads on Telegram, laid out as the «پایش» pane: usage, what waits on the owner, members at
+ * work, open changes with no progress, the inbox, idle members in one line, the last merge. Every line starts with
+ * a Persian word or a mark, so a Latin name never turns a line left to right.
+ */
+export function statusTextOf(ws, { projectsDir, limits = null, now = Date.now() } = {}) {
+  const b = boardWorkspace(ws, { now });
   let goRunning = false;
   try { const g = JSON.parse(fs.readFileSync(goFile(ws), 'utf8')); goRunning = !!g.pid && alive(g.pid); } catch { /* none */ }
-  const workers = notify.activeWorkers({ dir: path.dirname(ws), ...(projectsDir ? { projectsDir } : {}) });
-  const lines = ['وضعیت اپ‌ها (تغییرهای باز و مرحله‌شان)'];
-  for (const m of b.members) lines.push(`- ${m.name}: ${m.changes.length ? m.changes.map((c) => `${c.id} (${STAGE_FA[c.stage] ?? c.stage}${c.open.questions.length + c.open.gates.length ? '، منتظر شما' : ''})`).join('، ') : 'تغییر بازی ندارد'}`);
-  const waiting = b.members.flatMap((m) => m.changes).reduce((n, c) => n + c.open.questions.length + c.open.gates.length, 0);
-  lines.push('', goRunning ? 'دور پس‌زمینه (/go) در حال اجراست.' : 'دور پس‌زمینه‌ای در حال اجرا نیست.');
-  lines.push(workers.length ? `کارگرهای در حال کار: ${workers.map((w) => w.desc).join('؛ ')}` : 'کارگری در ۱۰ دقیقهٔ اخیر کار نکرده است.');
-  lines.push(`منتظر شما: ${waiting} سؤال یا دروازه`, `صندوق: ${b.inbox.new.length} درخواست تازه`, 'جزئیات کار: /progress');
+  const active = memberActivity(ws, { now, ...(projectsDir ? { projectsDir } : {}) });
+  const stale = b.staleMinutes ?? 60;
+  const members = b.members.map((m) => {
+    const by = active[m.name] ?? (m.idleMinutes != null && m.idleMinutes <= 10 ? 'files' : null);
+    return { ...m, by, stalled: !by && m.changes.length > 0 && (m.idleMinutes ?? 0) > stale };
+  });
+  const pct = (w) => (w ? `${faDigits(Math.round(w.pct * 100))}٪${w.level === 'warn' ? ' ⚠️' : w.level === 'critical' || w.activeHit ? ' 🔴' : ''}` : '؟');
+  const decide = members.flatMap((m) => m.changes.filter((c) => c.open.questions.length || c.open.gates.length).map((c) => ({ m, c })));
+  const block = (m) => [
+    `• اپ ${m.name}${m.by && m.by !== 'files' && m.by !== 'session' ? ` — ${m.by}` : ''}`,
+    ...m.changes.map((c) => `   تغییر ${c.id} · ${STAGE_FA[c.stage] ?? c.stage}${c.blockedBy.length ? ` · منتظر ${c.blockedBy.join(', ')}` : ''}`),
+    `   شاخهٔ ${m.branch ?? '?'}${m.dirty ? ` · ${faDigits(m.dirty)} فایل ذخیره‌نشده` : ''}${m.behindMain ? ` · ${faDigits(m.behindMain)} کامیت عقب` : ''}${!m.by && m.idleMinutes != null ? ` · ${agoFa(m.idleMinutes)} بی‌حرکت` : ''}`,
+    ...m.problems.map((p) => `   ⚠️ ${p}`),
+  ];
+  const lines = [`📋 پایش · ${faDigits(new Date(now).toTimeString().slice(0, 5))}`];
+  if (limits) lines.push(`مصرف ۵ ساعته ${pct(limits.session)} · هفتگی ${pct(limits.weekly)}`);
+  lines.push(`منتظر شما ${faDigits(decide.reduce((n, { c }) => n + c.open.questions.length + c.open.gates.length, 0))} · صندوق ${faDigits(b.inbox.new.length)} (${faDigits(b.inbox.taken)} در کار)`);
+  if (decide.length) {
+    lines.push('', '⚠️ نیاز به تصمیم شما');
+    for (const { m, c } of decide) {
+      const parts = [c.open.questions.length ? `${faDigits(c.open.questions.length)} سؤال` : '', c.open.gates.length ? `دروازهٔ ${c.open.gates.map((g) => g.id).join(', ')}` : ''].filter(Boolean);
+      lines.push(`• ${parts.join(' و ')} در ${m.name} / ${c.id}`);
+    }
+  }
+  const working = members.filter((m) => m.by);
+  if (working.length) lines.push('', '🟢 در حال کار', ...working.flatMap(block));
+  const stalled = members.filter((m) => m.stalled);
+  if (stalled.length) lines.push('', '🟠 تغییر باز، بدون پیشرفت', ...stalled.flatMap(block));
+  if (b.inbox.new.length) {
+    lines.push('', '📥 صندوق');
+    for (const i of b.inbox.new) lines.push(`• ${KIND_FA[i.type] ?? 'درخواست'}${i.member ? ` · ${i.member}` : ''}: ${i.text}`);
+  }
+  const idle = members.filter((m) => !m.by && !m.stalled);
+  if (idle.length) {
+    lines.push('', `⚪ بی‌کار: ${idle.map((m) => `${m.name} (${m.idleMinutes != null ? agoFa(m.idleMinutes) : '؟'})`).join('، ')}`);
+    for (const m of idle) for (const p of m.problems) lines.push(`   ⚠️ ${m.name}: ${p}`);
+  }
+  const tree = members.find((m) => m.worktree && fs.existsSync(m.worktree))?.worktree;
+  const last = tree && b.mainBranch ? git(tree, ['log', '-1', '--format=%ct %s', b.mainBranch]) : null;
+  if (last) {
+    const sp = last.indexOf(' ');
+    lines.push('', `آخرین ادغام در ${b.mainBranch}، ${agoFa(Math.max(0, Math.round((now - Number(last.slice(0, sp)) * 1000) / 60000)))} پیش: ${last.slice(sp + 1)}`);
+  }
+  if (goRunning) lines.push('دور پس‌زمینه (/go) در حال اجراست.');
+  lines.push('', 'جزئیات کار: /progress · سؤال‌ها: /questions');
   return lines.join('\n');
 }
-const statusText = (ws) => statusTextOf(ws); // used by watch
 const ownerItemsOf = (ws) => notify.ownerItems(boardWorkspace(ws, { gitInfo: false }));
 
 // ---------- headless coordinator round (Telegram /go, `aipdk go`) ----------
@@ -1060,7 +1130,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
       await notify.ensureMenu({ dir, env, fetchImpl }).catch(() => null);
-      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), apps: membersAbout(ws), wait, env, fetchImpl });
+      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusTextOf(ws, { limits: usage() }), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), apps: membersAbout(ws), wait, env, fetchImpl });
       const r = await pull(0);
       if (r.configured) {
         out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
@@ -1086,7 +1156,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
   if (sub === 'pull') {
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(ws);
-    const statusText = () => statusTextOf(ws);
+    const statusText = () => statusTextOf(ws, { limits: usage() });
     const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), apps: membersAbout(ws), env, fetchImpl });
     if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);

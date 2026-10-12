@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -581,4 +581,36 @@ test('voice shaping gets the members from the workspace file the CLI passes arou
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-')), 'aipdk-workspace.json');
   fs.writeFileSync(file, JSON.stringify({ members: [{ name: 'planner', about: 'tasks and calendar', worktree: 'p' }, { name: 'trip', worktree: 't' }] }));
   assert.deepEqual(membersAbout(file), [{ name: 'planner', about: 'tasks and calendar' }, { name: 'trip', about: '' }]);
+});
+
+test('telegram status: laid out as the pane, active members from transcripts, every line right to left', () => {
+  const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-st-'));
+  for (const name of ['planner', 'trip']) {
+    const root = initRoot(path.join(ws, name, 'app', 'delivery'));
+    if (name === 'planner') newChange(root, 'add-voice', { noSpecImpact: true, risk: 'low' });
+  }
+  const f = path.join(ws, 'aipdk-workspace.json');
+  fs.writeFileSync(f, JSON.stringify({ name: 'Ma', inbox: 'INBOX.md', members: [
+    { name: 'planner', worktree: 'planner', root: 'app/delivery' },
+    { name: 'trip', worktree: 'trip', root: 'app/delivery' },
+  ] }));
+  addInbox(path.join(ws, 'INBOX.md'), '[change] planner: گزینهٔ مشترک در تقویم');
+
+  // a coordinator session in the workspace folder with a planner worker that wrote just now
+  const projectsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-proj-'));
+  const coord = path.join(projectsDir, path.resolve(ws).replace(/[^a-zA-Z0-9]/g, '-'));
+  fs.mkdirSync(path.join(coord, 's1', 'subagents'), { recursive: true });
+  fs.writeFileSync(path.join(coord, 's1.jsonl'), '{}\n');
+  fs.writeFileSync(path.join(coord, 's1', 'subagents', 'a1.jsonl'), '{}\n');
+  fs.writeFileSync(path.join(coord, 's1', 'subagents', 'a1.meta.json'), JSON.stringify({ description: 'Planner voice spike run' }));
+  assert.deepEqual(memberActivity(f, { projectsDir }), { planner: 'Planner voice spike run' });
+  assert.deepEqual(memberActivity(f, { projectsDir, now: Date.now() + 11 * 60000 }), {}, 'older than 10 minutes is not active');
+
+  const text = statusTextOf(f, { projectsDir, limits: { session: { pct: 0.36, level: 'ok' }, weekly: { pct: 0.88, level: 'warn' } } });
+  assert.match(text, /مصرف ۵ ساعته ۳۶٪ · هفتگی ۸۸٪ ⚠️/);
+  assert.match(text, /🟢 در حال کار\n• اپ planner — Planner voice spike run\n   تغییر add-voice · پیشنهاد/);
+  assert.match(text, /📥 صندوق\n• تغییر · planner: گزینهٔ مشترک در تقویم/);
+  assert.match(text, /⚪ بی‌کار: trip/);
+  assert.doesNotMatch(text, /بدون پیشرفت/);
+  for (const line of text.split('\n').filter((l) => l.trim())) assert.doesNotMatch(line.trim(), /^[A-Za-z0-9[]/, `starts left to right: ${line}`);
 });

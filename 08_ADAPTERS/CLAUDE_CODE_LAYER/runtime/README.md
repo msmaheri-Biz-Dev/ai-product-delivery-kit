@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.11
+# AI Product Delivery Kit v0.12.12
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.12 — Voice requests get their app
+Fix: `notify pull` and `watch` passed no members to the voice shaping (the workspace was a file path, read as an object), so the app was never filled in.
 
 ## v0.12.11 — Voice requests stay in their language
 The shaping prompt names the output language (from `AIPDK_STT_LANGUAGE`, default Persian) and asks to keep names as written; in the field test the model answered a Persian voice in English and changed a name.

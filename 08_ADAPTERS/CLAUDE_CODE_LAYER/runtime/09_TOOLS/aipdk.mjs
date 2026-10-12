@@ -619,7 +619,7 @@ export function takeInbox(file, n, { change, date = today() } = {}) {
 }
 
 /** Members as { name, about } for shaping voice requests (`about`: optional one-line description in the workspace file). */
-const membersAbout = (ws) => (ws?.members ?? []).map((m) => ({ name: m.name, about: m.about ?? '' }));
+export const membersAbout = (wsFile) => (JSON.parse(fs.readFileSync(wsFile, 'utf8')).members ?? []).map((m) => ({ name: m.name, about: m.about ?? '' }));
 
 /** Add an item under New (the owner's words, or a request an agent writes down for the owner). */
 export function addInbox(file, text) {

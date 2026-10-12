@@ -1,6 +1,6 @@
 {
   "name": "aipdk",
-  "version": "0.12.11",
+  "version": "0.12.12",
   "description": "Claude Code layer for the 26-skill AI Product Delivery Kit: delivery workflows with human gates, spec/change work units, and the deep-audited RAG family.",
   "author": {
     "name": "AI Product Delivery Kit"

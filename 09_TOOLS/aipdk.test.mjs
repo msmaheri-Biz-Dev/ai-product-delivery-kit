@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, main } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -575,4 +575,10 @@ test('v0.10.10: inbox done moves Taken items to the real Done heading, never int
   assert.match(it.Done.map((d) => d.raw).join('\n'), /b\/two \(2026-10-03\) — archived 2026-10-07 \(deployed b 123\)/);
   assert.match(fs.readFileSync(f, 'utf8'), /<!-- items go to Taken and then to Done when archived -->/, 'guide comment untouched');
   assert.throws(() => doneInbox(f, 'nope/none'), /no Taken item matches/);
+});
+
+test('voice shaping gets the members from the workspace file the CLI passes around (a path, not an object)', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-')), 'aipdk-workspace.json');
+  fs.writeFileSync(file, JSON.stringify({ members: [{ name: 'planner', about: 'tasks and calendar', worktree: 'p' }, { name: 'trip', worktree: 't' }] }));
+  assert.deepEqual(membersAbout(file), [{ name: 'planner', about: 'tasks and calendar' }, { name: 'trip', about: '' }]);
 });

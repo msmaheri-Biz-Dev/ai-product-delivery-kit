@@ -135,3 +135,14 @@ test('stop: only roots this session changed itself; a watching session is not bl
   assert.deepEqual(rootsTouched([root], null), [root], 'no transcript: strict');
   assert.equal(sessionTouches(path.join(dir, 'missing.jsonl')), null);
 });
+
+test('inbox add: a request with description lines keeps the file line endings and reads back as one item', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-inbox-')), 'INBOX.md');
+  fs.writeFileSync(file, '# Inbox\r\n\r\n## New\r\n- [bug] trip: old\r\n\r\n## Taken\r\n\r\n## Done\r\n');
+  addInbox(file, '[change] planner: title (voice)\n  details\n  transcript');
+  const text = fs.readFileSync(file, 'utf8');
+  assert.ok(!/[^\r]\n/.test(text), 'every line ends with CRLF');
+  const items = readInbox(file).New;
+  assert.equal(items.length, 2);
+  assert.equal(items[0].raw.split('\n').length, 3);
+});

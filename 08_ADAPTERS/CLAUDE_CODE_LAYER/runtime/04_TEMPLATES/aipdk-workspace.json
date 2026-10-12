@@ -8,7 +8,7 @@
   "staleMinutes": 60,
   "members": [
     { "name": "shared", "worktree": "../repo-wt/shared", "root": "delivery", "owns": ["packages/", "docs/"] },
-    { "name": "app-a", "worktree": "../repo-wt/app-a", "root": "app-a/delivery", "owns": ["app-a/"] },
+    { "name": "app-a", "about": "what app-a is, one line (helps file voice requests)", "worktree": "../repo-wt/app-a", "root": "app-a/delivery", "owns": ["app-a/"] },
     { "name": "app-b", "worktree": "../repo-wt/app-b", "root": "app-b/delivery", "owns": ["app-b/"] }
   ]
 }

@@ -618,13 +618,18 @@ export function takeInbox(file, n, { change, date = today() } = {}) {
   return taken;
 }
 
+/** Members as { name, about } for shaping voice requests (`about`: optional one-line description in the workspace file). */
+const membersAbout = (ws) => (ws?.members ?? []).map((m) => ({ name: m.name, about: m.about ?? '' }));
+
 /** Add an item under New (the owner's words, or a request an agent writes down for the owner). */
 export function addInbox(file, text) {
   if (!text || !String(text).trim()) throw new Error('inbox add needs the request text');
   const line = String(text).trim().startsWith('- ') ? String(text).trim() : `- ${String(text).trim()}`;
   const t = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '# Inbox\n\n## New\n\n## Taken\n\n## Done\n';
   const eol = eolOf(t);
-  const out = /^## New\s*$/m.test(t) ? t.replace(/^## New\s*$/m, (h) => `${h}${eol}${line}`) : t.replace(/\s*$/, '') + `${eol}${eol}## New${eol}${line}${eol}`;
+  const item = line.split(/\r?\n/).join(eol); // a request with its description lines
+  const head = /^## New[ \t]*(?=\r?$)/m; // not \s*, which would swallow the \r of a CRLF file
+  const out = head.test(t) ? t.replace(head, (h) => `${h}${eol}${item}`) : t.replace(/\s*$/, '') + `${eol}${eol}## New${eol}${item}${eol}`;
   fs.writeFileSync(file, out);
   return line;
 }
@@ -1055,7 +1060,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     await limitNotify(st, notify.limitReport(st));
     if (ws) {
       await notify.ensureMenu({ dir, env, fetchImpl }).catch(() => null);
-      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), wait, env, fetchImpl });
+      const pull = (wait) => notify.pullTelegram({ dir, addInbox: (t) => addInbox(inboxPath(ws), t), status: () => statusText(ws), limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), apps: membersAbout(ws), wait, env, fetchImpl });
       const r = await pull(0);
       if (r.configured) {
         out(`pulled: ${r.added.length} request(s), ${r.replies} reply(ies)`);
@@ -1082,7 +1087,7 @@ export async function asyncCommand(cmd, a, cwd, out, { env = process.env, fetchI
     if (!ws) { out('no aipdk-workspace.json found'); return 2; }
     const file = inboxPath(ws);
     const statusText = () => statusTextOf(ws);
-    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), env, fetchImpl });
+    const r = await notify.pullTelegram({ dir, addInbox: (t) => addInbox(file, t), status: statusText, limits: () => notify.limitReport(usage()), questions: () => notify.ownerMessage(ownerItemsOf(ws)), go: () => startHeadlessRound(ws, { env }).text, progress: () => progressOf(ws), apps: membersAbout(ws), env, fetchImpl });
     if (!r.configured) { out('telegram not configured (AIPDK_TELEGRAM_TOKEN / AIPDK_TELEGRAM_CHAT)'); return 0; }
     out(`pulled: ${r.added.length} request(s) added to the inbox, ${r.replies} reply(ies)`);
     return 0;

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, NO_TEXT, VOICE_FAILED, VOICE_TOO_LONG, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
+import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, NO_TEXT, VOICE_FAILED, VOICE_TOO_LONG, VOICE_MARK, VOICE_TEXT_LABEL, SHAPE_MODEL, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand, startHeadlessRound, GO_PROMPT } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -249,6 +249,59 @@ test('pull: with speech to text set up a voice is transcribed and filed; failure
   assert.ok(!calls.some((c) => c.url.includes('/ai/run/')), 'a long voice is not sent to Whisper');
   assert.equal(added.length, 1);
   assert.ok(!sent.some((x) => x.includes('CF-SECRET') || x.includes('TEST-TOKEN')));
+});
+
+test('pull: a transcribed voice is shaped into [kind] app: title with details and the transcript; /new kind wins; bad answers fall back', async () => {
+  const sttEnv = { ...env, AIPDK_CF_ACCOUNT_ID: 'ACCT', AIPDK_CF_AI_TOKEN: 'CF-SECRET' };
+  const said = 'این تسک رو اضافه کن به عنوان چینج در تقویم موقع ثبت رویداد گزینهٔ برای خودم و مشترک باشه';
+  let shape = { kind: 'change', app: 'planner', title: 'در تقویم گزینهٔ «برای خودم» و «مشترک» برای رویداد اضافه شود', details: 'موقع ثبت رویداد دو گزینه باشد.' };
+  const calls = [];
+  const sent = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.endsWith('/getUpdates')) return { json: async () => ({ ok: true, result: batch }) };
+    if (url.endsWith('/getFile')) return { json: async () => ({ ok: true, result: { file_path: 'voice/file_1.oga' } }) };
+    if (url.includes('/file/bot')) return { ok: true, status: 200, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    if (url.includes('whisper')) return { ok: true, status: 200, json: async () => ({ success: true, result: { text: said } }) };
+    if (url.includes(SHAPE_MODEL)) return { ok: true, status: 200, json: async () => ({ success: true, result: { choices: [{ message: { content: typeof shape === 'string' ? shape : JSON.stringify(shape) } }] } }) };
+    if (url.endsWith('/sendMessage')) sent.push(JSON.parse(init.body).text);
+    return { json: async () => ({ ok: true, result: true }) };
+  };
+  let batch = [];
+  const added = [];
+  let id = 1;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-shape-'));
+  const apps = [{ name: 'planner', about: 'کارها، پروژه‌ها و تقویم' }, { name: 'trip', about: '' }];
+  const voice = () => ({ update_id: id++, message: { chat: { id: 42 }, voice: { file_id: 'v', duration: 9 } } });
+  const text = (t) => ({ update_id: id++, message: { chat: { id: 42 }, text: t } });
+  const pull = (...updates) => { batch = updates; return pullTelegram({ dir, addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => '', limits: () => '', apps, env: sttEnv, fetchImpl }); };
+
+  await pull(voice());
+  assert.equal(added.at(-1), `[change] planner: ${shape.title} ${VOICE_MARK}\n  ${shape.details}\n  ${VOICE_TEXT_LABEL} ${said}`);
+  const req = JSON.parse(calls.find((c) => c.url.includes(SHAPE_MODEL)).init.body);
+  assert.ok(req.messages[0].content.includes('planner: کارها، پروژه‌ها و تقویم'), 'the model sees the apps and what they are');
+  assert.equal(req.messages[1].content, said);
+  assert.ok(sent.at(-1).startsWith('ثبت شد'));
+
+  // a kind chosen with /new before the voice wins; an unknown app or kind is dropped, not invented
+  shape = { kind: 'bogus', app: 'nope', title: 'چیزی', details: '' };
+  await pull(text('/new'), text(KINDS[0].label), voice());
+  assert.equal(added.at(-1), `[bug] چیزی ${VOICE_MARK}\n  ${VOICE_TEXT_LABEL} ${said}`);
+
+  // not JSON, or no title: the bare transcript is filed as before
+  shape = 'sorry';
+  await pull(voice());
+  assert.equal(added.at(-1), `${said} ${VOICE_MARK}`);
+  shape = { kind: 'bug', app: 'trip', title: ' ', details: '' };
+  await pull(voice());
+  assert.equal(added.at(-1), `${said} ${VOICE_MARK}`);
+
+  // AIPDK_SHAPE=off skips the model
+  calls.length = 0;
+  await pullTelegram({ dir, addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => '', limits: () => '', apps, env: { ...sttEnv, AIPDK_SHAPE: 'off' }, fetchImpl: (u, i) => { if (u.endsWith('/getUpdates')) batch = [voice()]; return fetchImpl(u, i); } });
+  assert.ok(!calls.some((c) => c.url.includes(SHAPE_MODEL)));
+  assert.equal(added.at(-1), `${said} ${VOICE_MARK}`);
+  assert.ok(!sent.some((x) => x.includes('CF-SECRET')));
 });
 
 test('/go: starts one headless round with the guarded prompt; a second one waits while the first runs', () => {

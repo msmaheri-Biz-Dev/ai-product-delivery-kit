@@ -7,6 +7,7 @@
 //   AIPDK_CF_ACCOUNT_ID    the Cloudflare account id
 //   AIPDK_CF_AI_TOKEN      an API token limited to Workers AI (set by the owner; never read, printed or stored by an agent)
 //   AIPDK_STT_LANGUAGE     language of the voice messages (default fa)
+//   AIPDK_SHAPE            "off" files the bare transcript instead of shaping it into [kind] app: title (SHAPE_MODEL)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,6 +60,52 @@ export async function transcribeVoice(cfg, media, { env = process.env, fetchImpl
   }
 }
 
+export const SHAPE_MODEL = '@cf/openai/gpt-oss-120b';
+export const REQUEST_KINDS = ['bug', 'feature', 'change'];
+
+/**
+ * Turn a voice transcript into an inbox request with a text model on the same Workers AI account:
+ * { kind, app, title, details } with kind in REQUEST_KINDS or '', app one of `apps` ({ name, about }) or ''.
+ * Returns null when it cannot (not set up, AIPDK_SHAPE=off, HTTP error, bad JSON, no title); the caller then files the transcript as it is.
+ */
+export async function shapeRequest(transcript, apps = [], { env = process.env, fetchImpl = fetch } = {}) {
+  const stt = sttConfig(env);
+  if (!stt.account || !stt.token || env.AIPDK_SHAPE === 'off') return null;
+  const names = apps.map((a) => a.name);
+  const system = [
+    'You turn a voice-message transcript into one request for a software team\'s inbox. Answer in the language of the transcript.',
+    'Return only JSON: {"kind": "bug"|"feature"|"change"|"", "app": one of the app ids below or "", "title": string, "details": string}.',
+    'kind: bug = something is broken; feature = a new capability; change = altering something that exists; "" if unclear. If the speaker names the kind, use it.',
+    'app: the app the request is about, from this list (id: what it is); "" if unclear:',
+    ...(apps.length ? apps.map((a) => `${a.name}${a.about ? `: ${a.about}` : ''}`) : ['(no list: use "")']),
+    'title: one short clear sentence saying what is wanted, spelling fixed, without filler such as "add this to the inbox" and without the kind or app name.',
+    'details: the remaining specifics as clear sentences, keeping every fact and name from the transcript and inventing nothing; "" if the title says it all.',
+  ].join('\n');
+  try {
+    const res = await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${stt.account}/ai/run/${SHAPE_MODEL}`, {
+      method: 'POST', headers: { Authorization: `Bearer ${stt.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'system', content: system }, { role: 'user', content: transcript }], max_tokens: 1500, temperature: 0.1, response_format: { type: 'json_object' } }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json.success === false) return null;
+    const content = json.result?.choices?.[0]?.message?.content ?? json.result?.response;
+    const o = typeof content === 'string' ? JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) : content;
+    const one = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+    const title = one(o?.title).replace(/^[-/\s]+/, '');
+    if (!title) return null;
+    return { kind: REQUEST_KINDS.includes(o.kind) ? o.kind : '', app: names.includes(o.app) ? o.app : '', title, details: one(o.details) };
+  } catch {
+    return null;
+  }
+}
+
+export const VOICE_TEXT_LABEL = 'متن ویس:';
+/** The inbox text of a shaped voice request: "[kind] app: title (from voice)", then the details and the transcript as its lines. */
+export function voiceRequest(shaped, transcript) {
+  const head = `${shaped.kind ? `[${shaped.kind}] ` : ''}${shaped.app ? `${shaped.app}: ` : ''}${shaped.title} ${VOICE_MARK}`;
+  return [head, ...(shaped.details ? [`  ${shaped.details}`] : []), `  ${VOICE_TEXT_LABEL} ${transcript}`].join('\n');
+}
+
 /** Recent chats that wrote to the bot, so the owner can find their chat id. */
 export async function whoami({ env = process.env, fetchImpl = fetch } = {}) {
   const cfg = telegramConfig(env);
@@ -87,7 +134,7 @@ export const HELP_TEXT = [
   'با /new نوع درخواست را انتخاب می‌کنید و بعد متنش را می‌نویسید؛ «/new متن» هم یک‌جا ثبت می‌کند.',
   'با /progress قدم‌های آخر هماهنگ‌کننده و کارگرهای فعال را می‌بینید؛ توکن مصرف نمی‌کند.',
   'با /go یک دور هماهنگ‌کننده روی کامپیوتر شروع می‌شود: درخواست‌های صندوق را برمی‌دارد و کارگرها را راه می‌اندازد؛ ادغام، deploy و کار روی تولید فقط در نشست خودتان.',
-  'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود؛ پیام صوتی هم، اگر تبدیل گفتار به متن روی کامپیوتر تنظیم شده باشد.',
+  'هر متن دیگری که بنویسید هم به‌عنوان درخواست تازه در صندوق ثبت می‌شود؛ پیام صوتی هم، اگر تبدیل گفتار به متن روی کامپیوتر تنظیم شده باشد: نوع درخواست و اپ از روی حرفتان حدس زده می‌شود و متن مرتب‌شده همراه متن خود ویس ثبت می‌شود.',
   'پاسخ سؤال‌ها و تأیید دروازه‌ها فقط در نشست هماهنگ‌کننده است، نه اینجا.',
 ].join('\n');
 
@@ -110,7 +157,7 @@ const writeState = (dir, s) => fs.writeFileSync(stateFile(dir), JSON.stringify(s
 /**
  * New messages from the owner's chat only. Plain text becomes an inbox request (via addInbox);
  * "/status", "/limits", "/questions" and "/help" (or "/start") return a reply; "/new" asks the kind, then the text,
- * and files it as "[kind] text"; "/go" starts a headless coordinator round (the go callback); everything from other chats is ignored.
+ * and files it as "[kind] text"; a voice is transcribed and shaped into "[kind] app: title" (apps: the workspace members); "/go" starts a headless coordinator round (the go callback); everything from other chats is ignored.
  */
 // "/new": choose a kind, then write the request; it goes to the inbox as "[kind] text".
 export const KINDS = [
@@ -127,7 +174,7 @@ export const VOICE_FAILED = 'پیام صوتی به متن تبدیل نشد و 
 export const VOICE_TOO_LONG = `پیام صوتی بیشتر از ${STT_MAX_SECONDS / 60} دقیقه است و ثبت نشد. لطفاً کوتاه‌تر بفرستید.`;
 export const VOICE_MARK = '(از پیام صوتی)';
 
-export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', progress = () => 'این دستور اینجا فعال نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
+export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', progress = () => 'این دستور اینجا فعال نیست.', apps = [], wait = 0, env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
   if (!cfg.token || !cfg.chat) return { configured: false, added: [], replies: 0 };
   const st = readState(dir);
@@ -152,7 +199,17 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
     if (!raw && media && sttConfig(env).token) {
       const t = await transcribeVoice(cfg, media, { env, fetchImpl });
       if (!t.text) { await send(t.error === 'too-long' ? VOICE_TOO_LONG : VOICE_FAILED); replies++; continue; }
-      raw = `${t.text.replace(/^\/+/, '')} ${VOICE_MARK}`; // a transcript is never a command
+      const said = t.text.replace(/^\/+/, ''); // a transcript is never a command
+      const shaped = await shapeRequest(said, apps, { env, fetchImpl });
+      if (!shaped) raw = `${said} ${VOICE_MARK}`;
+      else {
+        // a kind chosen with /new before the voice wins over the guessed one
+        if (typeof st.pending === 'string' && st.pending.startsWith('tag:')) shaped.kind = st.pending.slice(4) || shaped.kind;
+        delete st.pending;
+        await file(voiceRequest(shaped, said));
+        writeState(dir, st);
+        continue;
+      }
     }
     if (!raw) {
       if (typeof m.text !== 'string') { await send(NO_TEXT); replies++; }

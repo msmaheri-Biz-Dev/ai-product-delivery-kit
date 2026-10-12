@@ -90,6 +90,7 @@ export const KINDS = [
 const CANCEL = 'انصراف';
 const KIND_KEYBOARD = { keyboard: [[{ text: KINDS[0].label }, { text: KINDS[1].label }], [{ text: KINDS[2].label }, { text: KINDS[3].label }], [{ text: CANCEL }]], one_time_keyboard: true, resize_keyboard: true };
 const NO_KEYBOARD = { remove_keyboard: true };
+export const NO_TEXT = 'فقط متن ثبت می‌شود: پیام صوتی، عکس یا فایل بدون توضیح در صندوق ثبت نشد. لطفاً درخواست را به‌صورت متن بفرستید (یا با /new).';
 
 export async function pullTelegram({ dir, addInbox, status, limits, questions = () => 'سؤال یا دروازهٔ بازی منتظر شما نیست.', go = () => 'این دستور اینجا فعال نیست.', progress = () => 'این دستور اینجا فعال نیست.', wait = 0, env = process.env, fetchImpl = fetch }) {
   const cfg = telegramConfig(env);
@@ -108,9 +109,13 @@ export async function pullTelegram({ dir, addInbox, status, limits, questions = 
     st.offset = u.update_id + 1;
     writeState(dir, st); // an update is handled once, even if a later one fails
     const m = u.message;
-    if (!m || String(m.chat?.id) !== String(cfg.chat) || typeof m.text !== 'string') continue;
-    const raw = m.text.trim();
-    if (!raw) continue;
+    if (!m || String(m.chat?.id) !== String(cfg.chat)) continue;
+    // A voice, photo or file carries no text: its caption is the request; without a caption, say so instead of dropping it.
+    const raw = (typeof m.text === 'string' ? m.text : typeof m.caption === 'string' ? m.caption : '').trim();
+    if (!raw) {
+      if (typeof m.text !== 'string') { await send(NO_TEXT); replies++; }
+      continue;
+    }
     if (raw.startsWith('/')) {
       const cmd = raw.split(/\s/)[0].replace(/@\S+/, '').toLowerCase(); // "/status@MyBot" from the menu
       const rest = raw.slice(raw.split(/\s/)[0].length).trim();

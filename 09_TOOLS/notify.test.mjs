@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
+import { progressText, KINDS, ensureMenu, MENU, HELP_TEXT, NO_TEXT, sendTelegram, pullTelegram, whoami, readUsage, limitStatus, limitReport, limitAlert, parseReset, sessionBlocks, reopenMessage, hitMessage, ownerItems, ownerAlert, ownerMessage } from './notify.mjs';
 import { asyncCommand, startHeadlessRound, GO_PROMPT } from './aipdk.mjs';
 
 const H = 3600e3;
@@ -195,6 +195,21 @@ test('/new: kind from the keyboard, then the text, filed as [kind] text; cancel 
   assert.equal(added.at(-1), 'coach: shorter answers');
   await say('/new', KINDS[3].label, 'movie: list view');
   assert.equal(added.at(-1), 'movie: list view', 'no kind, no tag');
+});
+
+test('pull: a voice or photo without caption gets a reply and is not filed; a caption is filed; other chats stay silent', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-voice-'));
+  const t = fakeTelegram([
+    { update_id: 1, message: { chat: { id: 42 }, voice: { file_id: 'v1', duration: 7 } } },
+    { update_id: 2, message: { chat: { id: 42 }, photo: [{ file_id: 'p1' }], caption: 'trip: the map is cut off' } },
+    { update_id: 3, message: { chat: { id: 999 }, voice: { file_id: 'v2', duration: 3 } } },
+  ]);
+  const added = [];
+  const r = await pullTelegram({ dir, addInbox: (x) => { added.push(x); return `- ${x}`; }, status: () => '', limits: () => '', env, fetchImpl: t.fetchImpl });
+  assert.deepEqual(added, ['trip: the map is cut off']);
+  const sent = t.calls.filter((c) => c.method === 'sendMessage').map((c) => c.body.text);
+  assert.deepEqual(sent, [NO_TEXT, 'ثبت شد در صندوق درخواست‌ها:\n- trip: the map is cut off']);
+  assert.equal(r.replies, 1);
 });
 
 test('/go: starts one headless round with the guarded prompt; a second one waits while the first runs', () => {

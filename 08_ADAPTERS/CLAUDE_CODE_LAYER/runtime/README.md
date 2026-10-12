@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.12.7
+# AI Product Delivery Kit v0.12.8
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -130,6 +130,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.12.8 — Voice messages are answered
+- A Telegram voice, photo or file without text gets a reply asking for text; a caption is filed as the request.
 
 ## v0.12.7 — Stop hook per session
 - The validate-on-stop hook blocks only for delivery roots the session changed itself.

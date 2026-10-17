@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.13.0
+# AI Product Delivery Kit v0.13.1
 
 Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
@@ -215,6 +215,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.13.1 — Evidence gate finds files cited by name
+Fix: the evidence gate resolved a cited path only from the app folder, so a spec citing `admin.js:101` (its full path named once under `## Scope`) was reported as missing, and `aipdk evidence --apply` would have demoted correct FACTs (94 in one field project). A path not found as written is now looked up in the app's files by its ending (dependencies and build output skipped); when several files share the name, the paths the spec names decide, and a still-ambiguous citation is reported, never demoted. A bare file name the app has (`CalendarView.tsx`) and a test named in quotes now count as evidence. The file index is checked on disk, so a deleted file is never taken as present.
 
 ## v0.13.0 — Rollback plans, evidence gate, project memory
 - **Rollback plan per change:** `proposal.md` has `## Rollback plan` (Trigger, Code, Data, Check after rollback); required to enter `approved` for risk medium/high (warning for low). Entering `implementing` records the git `Restore point` in STATUS. `aipdk rollback <id>` prints the plan, the restore point and the git commands; it runs nothing (contract §5a).

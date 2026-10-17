@@ -789,3 +789,39 @@ test('v0.13.0: lessons — evidence required, filed by type, review due after N 
   main(['lessons', '--root', root], root, (l) => out.push(l));
   assert.match(out[0], /^3 lesson\(s\): 0 proposed, 2 approved, 1 applied/);
 });
+
+test('v0.13.1: a file cited by name or partial path resolves in the app; ambiguous names are reported, never demoted', () => {
+  const root = setup();
+  const app = path.dirname(root);
+  for (const f of ['src/routes/admin.js', 'src/api.js', 'web/CalendarView.tsx', 'src/a/index.js', 'src/b/index.js']) {
+    fs.mkdirSync(path.dirname(path.join(app, f)), { recursive: true });
+    fs.writeFileSync(path.join(app, f), Array(120).fill('x').join('\n'));
+  }
+  fs.mkdirSync(path.join(app, 'node_modules', 'x'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'node_modules', 'x', 'api.js'), 'x');
+  const bases = [app];
+  assert.deepEqual(checkEvidence('admin.js:101-110; test/api.test.mjs "admin"', bases), { state: 'ok', path: 'admin.js', line: 101, resolved: 'src/routes/admin.js' });
+  assert.equal(checkEvidence('routes/admin.js:5', bases).resolved, 'src/routes/admin.js');
+  assert.equal(checkEvidence('api.js:77', bases).resolved, 'src/api.js', 'node_modules is not searched');
+  assert.equal(checkEvidence('admin.js:500', bases).state, 'missing-line');
+  assert.equal(checkEvidence('observed in CalendarView.tsx', bases).state, 'ok', 'a bare name the app has');
+  assert.equal(checkEvidence('observed in SummaryView.tsx', bases).state, 'none', 'a bare name the app does not have');
+  assert.equal(checkEvidence('runs on Node.js 20', bases).state, 'none');
+  assert.equal(checkEvidence('tables keyed by trip_id; test "the partner sees the tick"', bases).state, 'external');
+  assert.equal(checkEvidence('index.js:3', bases).state, 'ambiguous');
+  assert.equal(checkEvidence('index.js:3', bases, '## Scope\n- `src/b/index.js`').resolved, 'src/b/index.js', 'the document names which one');
+
+  fs.writeFileSync(path.join(root, 'specs', 'trips', 'spec.md'), BASE
+    .replace('Source: FACT — src/routes/trips.js:10', 'Source: FACT — admin.js:10')
+    .replace('Source: FACT — src/routes/trips.js:88', 'Source: FACT — index.js:88')
+    .replace('Source: FACT — src/routes/export.js:4', 'Source: FACT — gone.js:4'));
+  const w = validateSpecs(root).warnings.join('\n');
+  assert.doesNotMatch(w, /REQ-TRIP-001: Source FACT/);
+  assert.match(w, /REQ-TRIP-002: Source FACT cites index\.js, which 2 app files share \(src\/a\/index\.js, src\/b\/index\.js\) — write the path/);
+  const r = evidenceAudit(root, { apply: true, date: '2026-10-18' });
+  assert.equal(r.found.length, 1);
+  assert.equal(r.ambiguous.length, 1);
+  const spec = fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8');
+  assert.match(spec, /Source: FACT — index\.js:88/, 'ambiguous stays FACT');
+  assert.match(spec, /Source: INFERRED — gone\.js:4 \(demoted/);
+});

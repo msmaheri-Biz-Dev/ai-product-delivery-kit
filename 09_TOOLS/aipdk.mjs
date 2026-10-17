@@ -189,7 +189,7 @@ export function validateSpecs(root) {
       seen.add(r.id);
       errors.push(...checkReq(r, w));
       if (!/^Source:\s*(FACT|DECISION|INFERRED|ASSUMPTION)\b/m.test(r.lines.join('\n'))) warnings.push(`${w} ${r.id}: no "Source: FACT|DECISION|INFERRED|ASSUMPTION" line`);
-      const ev = factWarning(r, w, bases);
+      const ev = factWarning(r, w, bases, s.text);
       if (ev) warnings.push(ev);
     }
     if (!s.reqs.length) warnings.push(`${w}: no requirements`);
@@ -252,7 +252,7 @@ export function validateChange(root, id, { asStage } = {}) {
     const total = d.ADDED.length + d.MODIFIED.length + d.REMOVED.length + d.RENAMED.length;
     if (!total) E(`${w}: delta has no requirements`);
     for (const r of [...d.ADDED, ...d.MODIFIED, ...d.REMOVED]) if (code && r.code !== code) E(`${w} ${r.id}: prefix does not match Code ${code}`);
-    for (const r of [...d.ADDED, ...d.MODIFIED]) { const ev = factWarning(r, `${id}: ${w}`, evidenceBases(root)); if (ev) warnings.push(ev); }
+    for (const r of [...d.ADDED, ...d.MODIFIED]) { const ev = factWarning(r, `${id}: ${w}`, evidenceBases(root), d.text); if (ev) warnings.push(ev); }
     for (const r of d.ADDED) { if (baseIds.has(r.id)) E(`${w} ${r.id}: ADDED but already exists in base spec`); errors.push(...checkReq(r, `${id}: ${w}`)); }
     for (const r of d.MODIFIED) { if (!baseIds.has(r.id)) E(`${w} ${r.id}: MODIFIED but not in base spec`); errors.push(...checkReq(r, `${id}: ${w}`)); }
     for (const r of d.REMOVED) { if (!baseIds.has(r.id)) E(`${w} ${r.id}: REMOVED but not in base spec`); if (!/^Reason:\s*\S/m.test(r.lines.join('\n'))) E(`${w} ${r.id}: REMOVED needs "Reason:"`); }
@@ -338,53 +338,102 @@ export function evidencePath(text) {
   return null;
 }
 
+// Files of the app, relative and '/'-separated, so a citation by file name ("admin.js:101") or partial path
+// ("routes/admin.js") still resolves — specs often name the full path once, under "## Scope".
+const INDEX_SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'out', '.wrangler', '.turbo', '.next', 'graphify-out', 'delivery', 'coverage', 'vendor', 'target', '.venv', 'venv', '__pycache__']);
+const fileIndexes = new Map();
+function fileIndex(dir) {
+  if (fileIndexes.has(dir)) return fileIndexes.get(dir);
+  const out = [];
+  const walk = (d, rel, depth) => {
+    if (depth > 12 || out.length >= 50000) return;
+    let entries;
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (INDEX_SKIP.has(e.name)) continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), r, depth + 1); else if (e.isFile()) out.push(r);
+    }
+  };
+  walk(dir, '', 0);
+  fileIndexes.set(dir, out);
+  return out;
+}
+
 /**
  * Can this evidence be checked? ok | external (a record, commit, decision or URL — nothing on disk to open)
- * | none (nothing to check) | missing-file | missing-line.
+ * | none (nothing to check) | missing-file | missing-line | ambiguous (a file name several app files share).
+ * A path not found as written is looked up in the app's files by its ending; when several match, the paths the
+ * surrounding document names (`context`, e.g. the whole spec with its "## Scope") decide.
  */
-export function checkEvidence(text, bases) {
+export function checkEvidence(text, bases, context = '') {
   const t = stripComments(text ?? '').trim();
   if (!t || /^</.test(t)) return { state: 'none' };
-  const ref = evidencePath(t);
-  if (!ref) return { state: /https?:\/\/|\b(D|ADR|K|L|REQ-[A-Z0-9]+)-\d+|\b[0-9a-f]{7,40}\b|\b[a-z0-9]+(-[a-z0-9]+)+\b/.test(t) ? 'external' : 'none' };
+  let ref = evidencePath(t);
+  // a bare file name with no path or line ("observed in CalendarView.tsx") counts only when the app has that file,
+  // so a word like "Node.js" is never taken for one
+  if (!ref && bases[0]) {
+    for (const m of t.matchAll(/(?:^|[\s(`'"«;,])([\w@-][\w@.-]*\.[A-Za-z0-9]+)(?=$|[\s)`'"»;,.])/g)) {
+      if (fileIndex(bases[0]).some((r) => (r === m[1] || r.endsWith(`/${m[1]}`)) && fs.existsSync(path.join(bases[0], r)))) { ref = { path: m[1], line: null }; break; }
+    }
+  }
+  // a test named in quotes is evidence a reader can run, as the protocol allows
+  if (!ref) return { state: /https?:\/\/|\b(D|ADR|K|L|REQ-[A-Z0-9]+)-\d+|\b[0-9a-f]{7,40}\b|\b[a-z0-9]+(-[a-z0-9]+)+\b|\btests?\s+["“«]/i.test(t) ? 'external' : 'none' };
+  const atLine = (abs, extra = {}) => {
+    const n = lines(fs.readFileSync(abs, 'utf8')).length;
+    return ref.line && ref.line > n ? { state: 'missing-line', ...ref, ...extra, lines: n } : { state: 'ok', ...ref, ...extra };
+  };
   for (const b of bases) {
     const abs = path.resolve(b, ref.path);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
-    const n = lines(fs.readFileSync(abs, 'utf8')).length;
-    return ref.line && ref.line > n ? { state: 'missing-line', ...ref, lines: n } : { state: 'ok', ...ref };
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) return atLine(abs);
   }
+  const app = bases[0];
+  const want = ref.path.replace(/^\.\//, '');
+  const lookup = () => fileIndex(app).filter((r) => (r === want || r.endsWith(`/${want}`)) && fs.existsSync(path.join(app, r)));
+  let hits = app ? lookup() : [];
+  if (app && !hits.length) { fileIndexes.delete(app); hits = lookup(); } // the cached index may predate the file
+  if (hits.length > 1) { const named = hits.filter((r) => context.includes(r)); if (named.length) hits = named; }
+  if (hits.length === 1) return atLine(path.join(app, hits[0]), { resolved: hits[0] });
+  if (hits.length > 1) return { state: 'ambiguous', ...ref, matches: hits };
   return { state: 'missing-file', ...ref };
 }
 
 const evidenceProblem = (e) => ({
   none: 'names nothing to check',
   'missing-file': `cites ${e.path}, which does not exist`,
-  'missing-line': `cites ${e.path}:${e.line}, but the file has ${e.lines} lines`,
+  'missing-line': `cites ${e.path}:${e.line}, but ${e.resolved ?? 'the file'} has ${e.lines} lines`,
+  ambiguous: `cites ${e.path}, which ${e.matches?.length} app files share (${e.matches?.slice(0, 3).join(', ')}${e.matches?.length > 3 ? ', …' : ''})`,
 })[e.state] ?? null;
+// An ambiguous citation still points at real files: it is reported, never demoted.
+const demotable = (e) => ['none', 'missing-file', 'missing-line'].includes(e.state);
 
 /** A requirement whose Source is FACT must point at something that can be checked (contract §3). */
-function factWarning(req, where, bases) {
+function factWarning(req, where, bases, context = '') {
   const m = /^Source:\s*FACT\b[\s—–:-]*(.*)$/m.exec(req.lines.join('\n'));
   if (!m) return null;
-  const p = evidenceProblem(checkEvidence(m[1], bases));
+  const e = checkEvidence(m[1], bases, context);
+  if (e.state === 'ambiguous') return `${where} ${req.id}: Source FACT ${evidenceProblem(e)} — write the path from the app folder, or name it under "## Scope"`;
+  const p = evidenceProblem(e);
   return p ? `${where} ${req.id}: Source FACT ${p} — cite path[:line], a test, a commit or a record, or demote it to INFERRED (aipdk evidence --apply)` : null;
 }
 
 /** Rewrite FACT sources whose evidence cannot be found as INFERRED. A demotion is not a rejection: nobody has shown it yet. */
 export function demoteFacts(text, bases, date = today()) {
-  const demoted = [];
+  const demoted = [], ambiguous = [];
   let req = null;
   const out = lines(text).map((l) => {
     const h = REQ_HEAD.exec(l);
     if (h) req = h[1];
     const m = /^Source:\s*FACT\b([\s—–:-]*)(.*)$/.exec(l);
     if (!m) return l;
-    const p = evidenceProblem(checkEvidence(m[2], bases));
-    if (!p) return l;
+    const e = checkEvidence(m[2], bases, text);
+    if (e.state === 'ambiguous') ambiguous.push(`${req ?? '?'}: ${evidenceProblem(e)}`);
+    if (!demotable(e)) return l;
+    const p = evidenceProblem(e);
     demoted.push(`${req ?? '?'}: ${p}`);
     return `Source: INFERRED${m[1]}${m[2]} (demoted ${date}: evidence ${p.replace(/^names nothing to check$/, 'missing')})`;
   });
-  return { text: out.join(eolOf(text)), demoted };
+  return { text: out.join(eolOf(text)), demoted, ambiguous };
 }
 
 /** Every FACT in specs, active deltas and the knowledge register whose evidence cannot be found; --apply demotes them. */
@@ -392,21 +441,24 @@ export function evidenceAudit(root, { apply = false, date = today() } = {}) {
   const bases = evidenceBases(root);
   const files = [...listDirs(path.join(root, 'specs')).map((cap) => baseSpecPath(root, cap)),
     ...activeChanges(root).flatMap((id) => listDirs(path.join(root, 'changes', id, 'specs')).map((cap) => path.join(root, 'changes', id, 'specs', cap, 'spec.md')))];
-  const found = [];
+  const found = [], ambiguous = [];
   for (const f of files.filter((x) => fs.existsSync(x))) {
     const t = fs.readFileSync(f, 'utf8');
     const r = demoteFacts(t, bases, date);
-    r.demoted.forEach((d) => found.push(`${path.relative(root, f).split(path.sep).join('/')} ${d}`));
+    const rel = path.relative(root, f).split(path.sep).join('/');
+    r.demoted.forEach((d) => found.push(`${rel} ${d}`));
+    r.ambiguous.forEach((d) => ambiguous.push(`${rel} ${d}`));
     if (apply && r.demoted.length) fs.writeFileSync(f, r.text);
   }
   const reg = readRegister(root);
   for (const k of reg?.known ?? []) {
-    const p = evidenceProblem(checkEvidence(k.evidence, bases));
-    if (!p) continue;
+    const e = checkEvidence(k.evidence, bases, reg.text);
+    if (!demotable(e)) continue;
+    const p = evidenceProblem(e);
     found.push(`${REGISTER} ${k.id}: evidence ${p}`);
     if (apply) moveKnownToUnknown(root, k.id, date);
   }
-  return { found, applied: apply };
+  return { found, ambiguous, applied: apply };
 }
 
 // ---------- rollback (SPEC-CHANGE-CONTRACT §5a) ----------
@@ -735,7 +787,7 @@ export function validateRegister(root) {
   for (const k of reg.known) {
     if (!filled(k.evidence)) { errors.push(`${REGISTER} ${k.id}: Known without evidence — add evidence or move it to Unknown (aipdk evidence --apply)`); continue; }
     if (!['FACT', 'DECISION'].includes(k.type)) errors.push(`${REGISTER} ${k.id}: Type must be FACT or DECISION (an assumption belongs in Unknown)`);
-    const p = evidenceProblem(checkEvidence(k.evidence, bases));
+    const p = evidenceProblem(checkEvidence(k.evidence, bases, reg.text));
     if (p) warnings.push(`${REGISTER} ${k.id}: evidence ${p} — fix it or move the row to Unknown (aipdk evidence --apply)`);
   }
   return { errors, warnings };
@@ -1307,7 +1359,8 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     case 'evidence': {
       const r = evidenceAudit(root, { apply: !!a.apply, date: a.date });
       if (a.json) { out(JSON.stringify(r, null, 2)); return 0; }
-      if (!r.found.length) { out('every FACT names evidence that exists'); return 0; }
+      r.ambiguous.forEach((f) => out(`AMBIGUOUS  ${f} — write the path from the app folder (never demoted)`));
+      if (!r.found.length) { out(`every FACT names evidence that exists${r.ambiguous.length ? ` (${r.ambiguous.length} ambiguous)` : ''}`); return 0; }
       r.found.forEach((f) => out(`${r.applied ? 'DEMOTED' : 'UNSUPPORTED'}  ${f}`));
       out(r.applied ? `${r.found.length} claim(s) demoted (FACT → INFERRED, Known → Unknown)` : `${r.found.length} claim(s) without evidence — fix the citation, or run: aipdk evidence --apply`);
       return 0;

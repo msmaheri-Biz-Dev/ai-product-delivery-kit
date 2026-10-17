@@ -10,6 +10,9 @@ PRDs and ADRs record intent and decisions. They do not record what the system do
 ## 2. Layout
 ```text
 <delivery-root>/                 # default: <project>/delivery/
+├── LESSONS.md                   # lessons learned, mistakes not to repeat, ideas (§5b)
+├── KNOWLEDGE-REGISTER.md        # known with evidence / unknown (§5b)
+├── DOCS-MAP.md                  # where each kind of project document lives (§5b)
 ├── specs/
 │   └── <capability>/spec.md     # current behavior (source of truth after archive)
 └── changes/
@@ -45,6 +48,7 @@ Source: FACT — src/routes/trips.js:88; test/trips.test.js "delete requires own
 - At least one `#### Scenario:` with `WHEN` and `THEN` lines.
 - A blank line after each heading and around lists is allowed and recommended (markdownlint MD022/MD032); the parser ignores it.
 - `Source:` classifies evidence as `FACT` (observed in code/tests/production), `DECISION` (DECISIONS.md/ADR id), `INFERRED` (reasoned, unverified) or `ASSUMPTION`. Specs produced by `spec-baseline` MUST NOT present INFERRED behavior as FACT.
+- A `FACT` cites something checkable after the dash. A cited path is resolved against the app folder (the parent of the delivery root) and up to two folders above; `aipdk validate` warns when the file or line does not exist, and `aipdk evidence --apply` rewrites it as `Source: INFERRED — … (demoted <date>: …)` (COMMON-PROTOCOL §6, evidence gate).
 
 ## 4. Delta syntax (inside a change)
 A delta file mirrors `specs/<capability>/spec.md` and contains only these sections, in this order, each optional:
@@ -70,6 +74,7 @@ A delta for a capability with no base spec may contain only `ADDED` and MUST inc
 - Size: standard | light          # light: see §11
 - Owner: <human owner>
 - Branch: <git branch or n/a>
+- Restore point: <commit a rollback returns to; written by aipdk advance on entering implementing>
 - Next: <exact next action and skill>
 
 ## Log
@@ -80,11 +85,23 @@ Stage transitions are forward-only except `→ abandoned`, or a documented backw
 | Enter stage | Requires |
 |---|---|
 | clarified | no `BLOCKING` or `MATERIAL` clarification is `open` |
-| approved | human approval of proposal + deltas recorded (QUALITY gate); no gate in `gates.md` is `open` (each is `planned`, `resolved` or `accepted`) |
+| approved | human approval of proposal + deltas recorded (QUALITY gate); no gate in `gates.md` is `open` (each is `planned`, `resolved` or `accepted`); risk medium or high: a rollback plan (§5a) |
 | planned | `tasks.md` exists and, unless `Size: light`, `context.md`; every task cites ≥1 requirement ID or `(non-functional)` |
 | verifying | all tasks checked |
 | shipped | verification evidence recorded in `tasks.md` → `## Evidence`; no gate is `open` or `planned`; release/deploy done or `n/a` |
 | archived | deltas merged into `specs/` by `aipdk archive` |
+
+## 5a. Rollback plan and restore point
+Every change says how it is undone, before the owner approves it.
+- **Plan:** `proposal.md` → `## Rollback plan` with `Trigger` (what makes us roll back), `Code` (revert from the restore point, or redeploy the previous version), `Data` (`no data change`, how a migration is reversed, or `forward-fix only — <why>` with a backup), `Check after rollback`. A longer plan may live in `design.md` → `## Rollback plan`. Required to enter `approved` for risk medium and high (`aipdk validate` error); a warning for low; not required for `Size: light`.
+- **Restore point:** on entering `implementing`, `aipdk advance` writes `- Restore point: <sha> on <branch> (<date>, before implementing)` to STATUS (or `none — not a git repository`), noting uncommitted files that the point does not include. `aipdk validate` warns from `verifying` on when it is missing.
+- **Using it:** `aipdk rollback <id>` prints the plan, the restore point and the git commands to see and revert what the change added. It runs nothing. The owner approves a rollback; rolling back production data is FATAL (§7); deploy mechanics follow the project's agent rules; after it, run the plan's check and record a lesson (`LESSONS.md`).
+
+## 5b. Project knowledge files
+`aipdk init` creates, next to `specs/` and `changes/`, three files it never overwrites (re-running `init` adds the missing ones to an older root):
+- `LESSONS.md` — lessons learned: `## Do not repeat`, `## Improvements`, `## Feature ideas`, `## Kit improvements`. Entries `### L-<NNN> <date> [mistake|improvement|feature|kit] <title>` with Observation, Evidence (required), Contributing factor, Proposed change, How we will know, `Status: proposed|approved|applied|validated|rejected|retired` and `Destination`. Written with `aipdk lessons add`. When `Review every` archived changes have passed since `Last review` and lessons are still `proposed`, `aipdk validate` warns that a review is due (`knowledge` review mode).
+- `KNOWLEDGE-REGISTER.md` — `## Known` (`K-<NNN>`, statement, evidence, FACT or DECISION) and `## Unknown` (`U-<NNN>`, question, why it matters, how to get evidence). A Known row without evidence is an `aipdk validate` error; a cited file that does not exist is a warning.
+- `DOCS-MAP.md` — where architecture, data design, integrations, ADRs, the decision log, specs, project rules, lessons and the register live in this project.
 
 ## 6. clarifications.md
 ```markdown

@@ -62,15 +62,16 @@ decision-management/documentation as needed.
 
 ### Mandatory Output Schema
 ```markdown
-### L-<NNN> <date> — <title>
+### L-<NNN> <date> [mistake | improvement | feature | kit] <title>
 - Observation (expected vs actual):
 - Evidence: <change id / STATUS log line / deployment record>
 - Contributing factor:
-- Scope: project-local | project rule | Kit change | FATAL
 - Proposed change and expected effect:
 - How we will know it worked:
-- Status: proposed | applied | validated | retired
+- Status: proposed | approved | applied | validated | rejected | retired
+- Destination: <set at review: rule file line | change id | Kit proposal>
 ```
+Home: `<delivery-root>/LESSONS.md`, under the section of its type; written with `aipdk lessons add` (v0.13.0). The scope of the promotion rule above is decided at review and recorded as the Destination.
 
 ### Exit Criteria
 Done when every lesson has evidence and a scope, Kit-change proposals meet the promotion rule, and applied lessons have a validation signal.

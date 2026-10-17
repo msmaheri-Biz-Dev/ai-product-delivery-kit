@@ -189,6 +189,21 @@ else pass.push(`installer tests ${itests[1]} passed (atomic refresh, retry on a 
   pass.push('v0.9.0: design brief, direction/system/change modes, visual review; system-review workflow; assess/system/codebase/coverage/recheck modes; ASVS and CWE; automated architecture checks');
 }
 
+// 4c. v0.13.0: rollback plan, evidence gate, knowledge register, lessons, docs map, creator credit.
+{
+  for (const f of ['04_TEMPLATES/LESSONS.md', '04_TEMPLATES/KNOWLEDGE-REGISTER.md', '04_TEMPLATES/DOCS-MAP.md', ...['LESSONS.md', 'KNOWLEDGE-REGISTER.md', 'DOCS-MAP.md'].map((n) => `PROJECTS/_template/delivery/${n}`)]) if (!exists(f)) E(`missing ${f}`);
+  if (!read('04_TEMPLATES/change/proposal.md').includes('## Rollback plan')) E('proposal template has no "## Rollback plan"');
+  if (!read('04_TEMPLATES/change/STATUS.md').includes('- Restore point:')) E('STATUS template has no "Restore point"');
+  const contract = read('05_RULES/SPEC-CHANGE-CONTRACT.md');
+  for (const t of ['## 5a. Rollback plan and restore point', '## 5b. Project knowledge files']) if (!contract.includes(t)) E(`contract missing "${t}"`);
+  const proto = read('05_RULES/COMMON-PROTOCOL.md');
+  for (const t of ['**Evidence gate.**', '**Known and unknown.**', 'LESSONS.md']) if (!proto.includes(t)) E(`COMMON-PROTOCOL missing "${t}"`);
+  for (const [n, t] of [['deliver', 'aipdk rollback'], ['deliver', 'aipdk lessons add'], ['knowledge', 'Review mode'], ['change-proposal', 'Rollback plan'], ['project-bootstrap', 'DOCS-MAP.md']]) if (!byName[n]?.body.includes(t)) E(`${n}: missing "${t}"`);
+  const creator = 'sadegh-maheri';
+  for (const f of ['README.md', 'GUIDE.fa.md', 'INSTALL.fa.md', '08_ADAPTERS/CLAUDE_CODE_LAYER/.claude-plugin/plugin.json', '09_TOOLS/aipdk.mjs']) if (!read(f).includes(creator)) E(`${f} does not credit the creator`);
+  pass.push('v0.13.0: rollback plan and restore point; evidence gate; knowledge register; lessons with periodic review; docs map; creator credited');
+}
+
 // 5. Frozen v0.4.2 Claude adapter (tree hash over LF-normalized content, culture-sorted paths — as recorded in RELEASE-MANIFEST-v0.5.0.md).
 const frozen = path.join(KIT, '08_ADAPTERS', 'CLAUDE_CODE');
 const files = [];

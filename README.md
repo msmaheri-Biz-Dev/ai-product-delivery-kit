@@ -1,4 +1,6 @@
-# AI Product Delivery Kit v0.12.13
+# AI Product Delivery Kit v0.13.0
+
+Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
 **فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
 
@@ -213,6 +215,14 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.13.0 — Rollback plans, evidence gate, project memory
+- **Rollback plan per change:** `proposal.md` has `## Rollback plan` (Trigger, Code, Data, Check after rollback); required to enter `approved` for risk medium/high (warning for low). Entering `implementing` records the git `Restore point` in STATUS. `aipdk rollback <id>` prints the plan, the restore point and the git commands; it runs nothing (contract §5a).
+- **Evidence gate:** a `Source: FACT` must cite something checkable; `aipdk validate` warns when it names nothing or a file/line that does not exist, and `aipdk evidence --apply` demotes it to INFERRED (COMMON-PROTOCOL §6).
+- **Knowledge register:** `KNOWLEDGE-REGISTER.md` with Known (evidence required: `aipdk known add`) and Unknown (`aipdk unknown add`, `unknown resolve` once evidence exists).
+- **Lessons learned:** `LESSONS.md` (do not repeat, improvements, feature ideas, Kit improvements), written by `deliver` after each archived change; every N archived changes `knowledge` review mode proposes a destination per lesson (project rule, new change, Kit proposal via `aipdk lessons --kit`) and the owner approves each one.
+- **Docs map:** `DOCS-MAP.md` says where architecture, data design, integrations, ADRs, the decision log and project rules live. `aipdk init` creates the three files and adds missing ones to older roots.
+- Creator credit (m.s.maheri) in the plugin manifests, docs, `aipdk version` and `aipdk help`. Guide section 4 rewritten with what each request does.
 
 ## v0.12.13 — Telegram status as a board
 `/status` is laid out as the «پایش» pane: usage of both windows, what waits on the owner (by member and change), members at work (with the worker), open changes with no progress, the inbox, idle members in one line, the last merge on main. A member is "at work" when a session in its worktree, or a coordinator worker named after it, wrote its transcript in the last 10 minutes (`memberActivity`). Every line starts with a Persian word or a mark, so Latin names do not turn lines left to right.

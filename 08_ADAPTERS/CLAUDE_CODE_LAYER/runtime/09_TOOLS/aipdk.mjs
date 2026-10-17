@@ -17,6 +17,8 @@ const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const REQ_HEAD = /^### (REQ-([A-Z0-9]+)-(\d{3,})): (.+?)\s*$/;
 const DELTA_HEAD = /^## (ADDED|MODIFIED|REMOVED|RENAMED) Requirements\s*$/;
 const TEMPLATES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '04_TEMPLATES');
+export const CREATOR = 'm.s.maheri (https://www.linkedin.com/in/sadegh-maheri)';
+export const kitVersion = () => { try { return fs.readFileSync(path.resolve(TEMPLATES, '..', 'VERSION'), 'utf8').trim(); } catch { return 'unknown'; } };
 
 // ---------- text helpers ----------
 const stripComments = (s) => s.replace(/<!--[\s\S]*?-->/g, '');
@@ -171,6 +173,7 @@ export function validateSpecs(root) {
   const errors = [], warnings = [];
   const specs = loadBaseSpecs(root);
   const budgets = loadBudgets(root);
+  const bases = evidenceBases(root);
   const codes = {};
   for (const [cap, s] of Object.entries(specs)) {
     const w = `specs/${cap}`;
@@ -186,6 +189,8 @@ export function validateSpecs(root) {
       seen.add(r.id);
       errors.push(...checkReq(r, w));
       if (!/^Source:\s*(FACT|DECISION|INFERRED|ASSUMPTION)\b/m.test(r.lines.join('\n'))) warnings.push(`${w} ${r.id}: no "Source: FACT|DECISION|INFERRED|ASSUMPTION" line`);
+      const ev = factWarning(r, w, bases);
+      if (ev) warnings.push(ev);
     }
     if (!s.reqs.length) warnings.push(`${w}: no requirements`);
     if (s.reqs.length > budgets.specRequirements) warnings.push(`${w}: ${s.reqs.length} requirements exceed the budget of ${budgets.specRequirements} — split the capability (COMMON-PROTOCOL §13)`);
@@ -200,7 +205,7 @@ function loadChange(root, id, dir = path.join(root, 'changes', id)) {
     const t = read(path.join(dir, 'specs', cap, 'spec.md'));
     if (t != null) deltas[cap] = { text: t, ...parseDelta(t) };
   }
-  return { id, dir, status: f('STATUS.md'), proposal: f('proposal.md'), clar: f('clarifications.md'), gates: f('gates.md'), tasks: f('tasks.md'), context: f('context.md'), deltas };
+  return { id, dir, status: f('STATUS.md'), proposal: f('proposal.md'), clar: f('clarifications.md'), gates: f('gates.md'), tasks: f('tasks.md'), context: f('context.md'), design: f('design.md'), deltas };
 }
 
 /** Validate a change. `asStage` checks the conditions of a stage the change is about to enter. */
@@ -247,6 +252,7 @@ export function validateChange(root, id, { asStage } = {}) {
     const total = d.ADDED.length + d.MODIFIED.length + d.REMOVED.length + d.RENAMED.length;
     if (!total) E(`${w}: delta has no requirements`);
     for (const r of [...d.ADDED, ...d.MODIFIED, ...d.REMOVED]) if (code && r.code !== code) E(`${w} ${r.id}: prefix does not match Code ${code}`);
+    for (const r of [...d.ADDED, ...d.MODIFIED]) { const ev = factWarning(r, `${id}: ${w}`, evidenceBases(root)); if (ev) warnings.push(ev); }
     for (const r of d.ADDED) { if (baseIds.has(r.id)) E(`${w} ${r.id}: ADDED but already exists in base spec`); errors.push(...checkReq(r, `${id}: ${w}`)); }
     for (const r of d.MODIFIED) { if (!baseIds.has(r.id)) E(`${w} ${r.id}: MODIFIED but not in base spec`); errors.push(...checkReq(r, `${id}: ${w}`)); }
     for (const r of d.REMOVED) { if (!baseIds.has(r.id)) E(`${w} ${r.id}: REMOVED but not in base spec`); if (!/^Reason:\s*\S/m.test(r.lines.join('\n'))) E(`${w} ${r.id}: REMOVED needs "Reason:"`); }
@@ -266,6 +272,13 @@ export function validateChange(root, id, { asStage } = {}) {
   if (c.gates != null && !gates.length && !/none identified/i.test(c.gates)) W('gates.md lists no gates (write "- none identified — <reason>" if intentional)');
   if (at('approved')) gates.filter((g) => g.state === 'open').forEach((g) => E(`approved+ with open gate ${g.id} (${g.sev})`));
   if (at('shipped')) gates.filter((g) => g.state === 'planned').forEach((g) => E(`shipped+ with gate ${g.id} still planned — resolve it first`));
+
+  // rollback (contract §5a): medium/high risk needs a plan before approval; the restore point is recorded at implementing
+  if (at('approved') && st.size !== 'light') {
+    const rb = rollbackPlan(c);
+    if (!rb.ok) (st.risk === 'medium' || st.risk === 'high' ? E : W)(`approved+ needs a rollback plan: proposal "## Rollback plan" with Code and Data lines (or design.md "## Rollback plan")${rb.missing.length ? ` — missing ${rb.missing.join(', ')}` : ''}`);
+  }
+  if (at('verifying') && !restorePointOf(c.status)) W('STATUS has no "Restore point" — record the commit a rollback returns to (aipdk advance records it when entering implementing)');
 
   // tasks & context
   const known = new Set([...changeIds, ...Object.values(specs).flatMap((s) => s.reqs.map((r) => r.id))]);
@@ -311,6 +324,154 @@ export function validateChange(root, id, { asStage } = {}) {
   return { errors, warnings, change: c, status: st };
 }
 
+// ---------- evidence gate (COMMON-PROTOCOL §6) ----------
+const DOC_FILE = /^[\w.-]+\.(json|ya?ml|toml|md|sql|lock|env|ini|xml|gradle|csproj)$/i;
+/** Folders a cited path may be relative to: the app (parent of the delivery root) and up to two levels above (monorepo). */
+export const evidenceBases = (root) => [...new Set([1, 2, 3].map((n) => path.resolve(root, ...Array(n).fill('..'))))];
+
+/** The first checkable file reference in an evidence text: "src/a.js:88", "trips.js:4-9", "package.json". */
+export function evidencePath(text) {
+  for (const m of (text ?? '').matchAll(/(?:^|[\s(`'"«;,])((?:\.{1,2}\/)?[\w@.-]+(?:\/[\w@.-]+)*\.[A-Za-z0-9]+)(?::(\d+)(?:-(\d+))?)?(?=$|[\s)`'"»;,.])/g)) {
+    const [, p, a] = m;
+    if (p.includes('/') || a || DOC_FILE.test(p)) return { path: p, line: a ? Number(a) : null };
+  }
+  return null;
+}
+
+/**
+ * Can this evidence be checked? ok | external (a record, commit, decision or URL — nothing on disk to open)
+ * | none (nothing to check) | missing-file | missing-line.
+ */
+export function checkEvidence(text, bases) {
+  const t = stripComments(text ?? '').trim();
+  if (!t || /^</.test(t)) return { state: 'none' };
+  const ref = evidencePath(t);
+  if (!ref) return { state: /https?:\/\/|\b(D|ADR|K|L|REQ-[A-Z0-9]+)-\d+|\b[0-9a-f]{7,40}\b|\b[a-z0-9]+(-[a-z0-9]+)+\b/.test(t) ? 'external' : 'none' };
+  for (const b of bases) {
+    const abs = path.resolve(b, ref.path);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
+    const n = lines(fs.readFileSync(abs, 'utf8')).length;
+    return ref.line && ref.line > n ? { state: 'missing-line', ...ref, lines: n } : { state: 'ok', ...ref };
+  }
+  return { state: 'missing-file', ...ref };
+}
+
+const evidenceProblem = (e) => ({
+  none: 'names nothing to check',
+  'missing-file': `cites ${e.path}, which does not exist`,
+  'missing-line': `cites ${e.path}:${e.line}, but the file has ${e.lines} lines`,
+})[e.state] ?? null;
+
+/** A requirement whose Source is FACT must point at something that can be checked (contract §3). */
+function factWarning(req, where, bases) {
+  const m = /^Source:\s*FACT\b[\s—–:-]*(.*)$/m.exec(req.lines.join('\n'));
+  if (!m) return null;
+  const p = evidenceProblem(checkEvidence(m[1], bases));
+  return p ? `${where} ${req.id}: Source FACT ${p} — cite path[:line], a test, a commit or a record, or demote it to INFERRED (aipdk evidence --apply)` : null;
+}
+
+/** Rewrite FACT sources whose evidence cannot be found as INFERRED. A demotion is not a rejection: nobody has shown it yet. */
+export function demoteFacts(text, bases, date = today()) {
+  const demoted = [];
+  let req = null;
+  const out = lines(text).map((l) => {
+    const h = REQ_HEAD.exec(l);
+    if (h) req = h[1];
+    const m = /^Source:\s*FACT\b([\s—–:-]*)(.*)$/.exec(l);
+    if (!m) return l;
+    const p = evidenceProblem(checkEvidence(m[2], bases));
+    if (!p) return l;
+    demoted.push(`${req ?? '?'}: ${p}`);
+    return `Source: INFERRED${m[1]}${m[2]} (demoted ${date}: evidence ${p.replace(/^names nothing to check$/, 'missing')})`;
+  });
+  return { text: out.join(eolOf(text)), demoted };
+}
+
+/** Every FACT in specs, active deltas and the knowledge register whose evidence cannot be found; --apply demotes them. */
+export function evidenceAudit(root, { apply = false, date = today() } = {}) {
+  const bases = evidenceBases(root);
+  const files = [...listDirs(path.join(root, 'specs')).map((cap) => baseSpecPath(root, cap)),
+    ...activeChanges(root).flatMap((id) => listDirs(path.join(root, 'changes', id, 'specs')).map((cap) => path.join(root, 'changes', id, 'specs', cap, 'spec.md')))];
+  const found = [];
+  for (const f of files.filter((x) => fs.existsSync(x))) {
+    const t = fs.readFileSync(f, 'utf8');
+    const r = demoteFacts(t, bases, date);
+    r.demoted.forEach((d) => found.push(`${path.relative(root, f).split(path.sep).join('/')} ${d}`));
+    if (apply && r.demoted.length) fs.writeFileSync(f, r.text);
+  }
+  const reg = readRegister(root);
+  for (const k of reg?.known ?? []) {
+    const p = evidenceProblem(checkEvidence(k.evidence, bases));
+    if (!p) continue;
+    found.push(`${REGISTER} ${k.id}: evidence ${p}`);
+    if (apply) moveKnownToUnknown(root, k.id, date);
+  }
+  return { found, applied: apply };
+}
+
+// ---------- rollback (SPEC-CHANGE-CONTRACT §5a) ----------
+const sectionOf = (text, name) => new RegExp(`^## ${name}[^\\n]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm').exec(stripComments(text ?? ''))?.[1] ?? null;
+const filled = (v) => !!v && !/^<|^$/.test(v.trim());
+
+/** The change's rollback plan: proposal "## Rollback plan" (Code and Data filled), a legacy "- Rollback:" line, or design.md. */
+export function rollbackPlan(c) {
+  const sec = sectionOf(c.proposal, 'Rollback plan');
+  if (sec != null) {
+    const field = (k) => new RegExp(`^- ${k}:[ \\t]*(.*)$`, 'm').exec(sec)?.[1] ?? '';
+    const missing = ['Code', 'Data'].filter((k) => !filled(field(k)));
+    if (!missing.length) return { ok: true, missing, text: sec.trim() };
+    const design = sectionOf(c.design, 'Rollback plan');
+    return design && hasContent(design) ? { ok: true, missing: [], text: design.trim() } : { ok: false, missing, text: sec.trim() };
+  }
+  const legacy = /^- Rollback:[ \t]*(.*)$/m.exec(stripComments(c.proposal ?? ''))?.[1] ?? '';
+  if (filled(legacy)) return { ok: true, missing: [], text: legacy.trim() };
+  const design = sectionOf(c.design, 'Rollback plan');
+  if (design && hasContent(design)) return { ok: true, missing: [], text: design.trim() };
+  return { ok: false, missing: ['Code', 'Data'], text: '' };
+}
+
+export const restorePointOf = (status) => { const v = /^- Restore point:[ \t]*(.*)$/m.exec(stripComments(status ?? ''))?.[1]; return filled(v) ? v.trim() : null; };
+
+/** HEAD of the git repository holding `dir`: "<sha> on <branch>", noting uncommitted files; null outside git. */
+export function restorePoint(dir) {
+  const git = (...args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    const sha = git('rev-parse', '--short', 'HEAD');
+    const dirty = git('status', '--porcelain').split('\n').filter(Boolean).length;
+    return `${sha} on ${git('rev-parse', '--abbrev-ref', 'HEAD')}${dirty ? ` (${dirty} uncommitted file(s) not included)` : ''}`;
+  } catch { return null; }
+}
+
+/** Set "- <key>: value" in STATUS; a missing field is inserted after the first existing field of `after`. */
+function setStatusField(s, key, value, after) {
+  const re = new RegExp(`^- ${key}:.*$`, 'm');
+  if (re.test(s)) return s.replace(re, `- ${key}: ${value}`);
+  for (const a of after) {
+    const m = new RegExp(`^- ${a}:.*$`, 'm').exec(s);
+    if (m) return s.slice(0, m.index + m[0].length) + `${eolOf(s)}- ${key}: ${value}` + s.slice(m.index + m[0].length);
+  }
+  return s;
+}
+
+/** Find an active or archived change folder. */
+function changeDir(root, id) {
+  const active = path.join(root, 'changes', id);
+  if (fs.existsSync(active)) return active;
+  const arch = listDirs(path.join(root, 'changes', 'archive')).filter((d) => d.endsWith(`-${id}`)).pop();
+  return arch ? path.join(root, 'changes', 'archive', arch) : null;
+}
+
+/** What `aipdk rollback` prints: the plan, the restore point and the git commands to inspect it. It runs nothing. */
+export function rollbackInfo(root, id) {
+  const dir = changeDir(root, id);
+  if (!dir) throw new Error(`no active or archived change "${id}"`);
+  const c = loadChange(root, id, dir);
+  const plan = rollbackPlan(c);
+  const rp = restorePointOf(c.status);
+  const sha = /^([0-9a-f]{7,40})\b/.exec(rp ?? '')?.[1] ?? null;
+  return { id, dir, plan, restorePoint: rp, sha, risk: parseStatus(c.status).risk, stage: parseStatus(c.status).stage };
+}
+
 // ---------- stage transitions ----------
 /**
  * Move a change to `stage` only if the change satisfies that stage's conditions.
@@ -341,9 +502,14 @@ export function advanceChange(root, id, stage, { reason, next, date = today() } 
   const eol = eolOf(s);
   s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`);
   s = s.replace(/^- Next:.*$/m, `- Next: ${next ?? DEFAULT_NEXT[stage]}`);
+  let rp = null;
+  if (stage === 'implementing' && !restorePointOf(s)) {
+    rp = restorePoint(path.dirname(root)) ?? 'none — not a git repository; record the version to return to by hand';
+    s = setStatusField(s, 'Restore point', `${rp} (${date}, before implementing)`, ['Branch', 'Depends on', 'Stage']);
+  }
   s = s.replace(/\s*$/, '') + `${eol}- ${date} ${stage} — ${back ? `moved back: ${reason}` : reason ? reason : `from ${from}`} (aipdk advance)${eol}`;
   fs.writeFileSync(sp, s);
-  return { from, to: stage, warnings: v.warnings };
+  return { from, to: stage, warnings: v.warnings, restorePoint: rp };
 }
 
 // ---------- traceability (SPEC-CHANGE-CONTRACT §13) ----------
@@ -477,8 +643,211 @@ export function initRoot(root) {
   // git does not keep empty folders
   for (const d of ['specs', path.join('changes', 'archive')]) { const k = path.join(root, d, '.gitkeep'); if (!fs.existsSync(k)) fs.writeFileSync(k, ''); }
   const readme = path.join(root, 'README.md');
-  if (!fs.existsSync(readme)) fs.writeFileSync(readme, '# Delivery\n\nSpecs (current behavior) and changes (work units) per `05_RULES/SPEC-CHANGE-CONTRACT.md` of the AI Product Delivery Kit.\n\n- `node <kit>/09_TOOLS/aipdk.mjs list` — active changes\n- `node <kit>/09_TOOLS/aipdk.mjs validate --all` — check everything\n');
+  if (!fs.existsSync(readme)) fs.writeFileSync(readme, `# Delivery\n\nSpecs (current behavior) and changes (work units) per \`05_RULES/SPEC-CHANGE-CONTRACT.md\` of the AI Product Delivery Kit (created by ${CREATOR}).\n\n- \`LESSONS.md\` — lessons learned, mistakes not to repeat, improvement and feature ideas\n- \`KNOWLEDGE-REGISTER.md\` — what is known with evidence, and what is still unknown\n- \`DOCS-MAP.md\` — where architecture, data, integrations, decisions and rules are written\n- \`node <kit>/09_TOOLS/aipdk.mjs list\` — active changes\n- \`node <kit>/09_TOOLS/aipdk.mjs validate --all\` — check everything\n`);
+  // project knowledge files (v0.13.0): created once, never overwritten, so re-running init upgrades an older root
+  for (const n of [LESSONS, REGISTER, 'DOCS-MAP.md']) { const p = path.join(root, n); if (!fs.existsSync(p)) fs.writeFileSync(p, tpl(n)); }
   return root;
+}
+
+// ---------- knowledge register (COMMON-PROTOCOL §6) ----------
+export const REGISTER = 'KNOWLEDGE-REGISTER.md';
+const cells = (l) => l.split(/(?<!\\)\|/).slice(1, -1).map((x) => x.trim());
+const cell = (s) => String(s ?? '').replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
+
+export function readRegister(root) {
+  const text = read(path.join(root, REGISTER));
+  if (text == null) return null;
+  const rows = (name, re) => lines(sectionOf(text, name) ?? '').filter((l) => re.test(l)).map(cells);
+  return {
+    text,
+    known: rows('Known', /^\|\s*K-\d+/).map(([id, statement, evidence, type, date]) => ({ id, statement, evidence, type, date })),
+    unknown: rows('Unknown', /^\|\s*U-\d+/).map(([id, question, why, how, opened]) => ({ id, question, why, how, opened })),
+  };
+}
+
+const nextId = (prefix, ids) => `${prefix}-${String(Math.max(0, ...ids.map((x) => Number(x.split('-')[1]) || 0)) + 1).padStart(3, '0')}`;
+
+/** Insert a table row at the end of the table under "## <heading>". */
+function insertRow(text, heading, row) {
+  const ls = lines(text);
+  const h = ls.findIndex((l) => new RegExp(`^## ${heading}\\s*$`).test(l));
+  if (h < 0) throw new Error(`${REGISTER} has no "## ${heading}" section`);
+  let i = h + 1;
+  while (i < ls.length && !ls[i].startsWith('|') && !/^## /.test(ls[i])) i++;
+  if (i >= ls.length || !ls[i].startsWith('|')) throw new Error(`${REGISTER}: no table under "## ${heading}"`);
+  while (i < ls.length && ls[i].startsWith('|')) i++;
+  ls.splice(i, 0, row);
+  return ls.join(eolOf(text));
+}
+const removeRow = (text, id) => lines(text).filter((l) => !new RegExp(`^\\|\\s*${id}\\s*\\|`).test(l)).join(eolOf(text));
+
+function registerText(root) {
+  const t = read(path.join(root, REGISTER));
+  if (t == null) throw new Error(`no ${REGISTER} in ${root} — run "aipdk init" (it adds the missing project files)`);
+  return t;
+}
+
+/** Add a statement to Known. Refused without evidence that can be checked: such a statement belongs in Unknown. */
+export function addKnown(root, statement, { evidence, decision = false, date = today(), from } = {}) {
+  if (!statement?.trim()) throw new Error('known add needs a statement');
+  const e = checkEvidence(evidence, evidenceBases(root));
+  if (e.state === 'none') throw new Error('no evidence given — a statement without evidence goes to Unknown: aipdk unknown add "<question>"');
+  if (e.state !== 'ok' && e.state !== 'external') throw new Error(`evidence ${evidenceProblem(e)} — fix it, or record the statement as Unknown`);
+  const reg = readRegister(root) ?? { known: [] };
+  const id = nextId('K', reg.known.map((k) => k.id));
+  const row = `| ${id} | ${cell(statement)}${from ? ` (was ${from})` : ''} | ${cell(evidence)} | ${decision ? 'DECISION' : 'FACT'} | ${date} |`;
+  fs.writeFileSync(path.join(root, REGISTER), insertRow(registerText(root), 'Known', row));
+  return id;
+}
+
+export function addUnknown(root, question, { why = '', how = '', date = today() } = {}) {
+  if (!question?.trim()) throw new Error('unknown add needs a question');
+  const reg = readRegister(root) ?? { unknown: [] };
+  const id = nextId('U', reg.unknown.map((u) => u.id));
+  fs.writeFileSync(path.join(root, REGISTER), insertRow(registerText(root), 'Unknown', `| ${id} | ${cell(question)} | ${cell(why)} | ${cell(how)} | ${date} |`));
+  return id;
+}
+
+/** Evidence found for an unknown: it moves to Known (the statement defaults to the question). */
+export function resolveUnknown(root, uid, { evidence, as, decision = false, date = today() } = {}) {
+  const u = readRegister(root)?.unknown.find((x) => x.id === uid);
+  if (!u) throw new Error(`no ${uid} under Unknown in ${REGISTER}`);
+  const kid = addKnown(root, as ?? u.question, { evidence, decision, date, from: uid });
+  fs.writeFileSync(path.join(root, REGISTER), removeRow(registerText(root), uid));
+  return kid;
+}
+
+/** A Known row whose evidence is gone goes back to Unknown until evidence is found again. */
+export function moveKnownToUnknown(root, kid, date = today()) {
+  const k = readRegister(root)?.known.find((x) => x.id === kid);
+  if (!k) throw new Error(`no ${kid} under Known in ${REGISTER}`);
+  fs.writeFileSync(path.join(root, REGISTER), removeRow(registerText(root), kid));
+  return addUnknown(root, `${k.statement.replace(/\\\|/g, '|')} (was ${kid})`, { why: `evidence not found: ${k.evidence || 'none'}`, how: 'find evidence, then: aipdk unknown resolve', date });
+}
+
+export function validateRegister(root) {
+  const errors = [], warnings = [];
+  const reg = readRegister(root);
+  if (!reg) return { errors, warnings };
+  const bases = evidenceBases(root);
+  const seen = new Set();
+  for (const r of [...reg.known, ...reg.unknown]) { if (seen.has(r.id)) errors.push(`${REGISTER}: duplicate id ${r.id}`); seen.add(r.id); }
+  for (const k of reg.known) {
+    if (!filled(k.evidence)) { errors.push(`${REGISTER} ${k.id}: Known without evidence — add evidence or move it to Unknown (aipdk evidence --apply)`); continue; }
+    if (!['FACT', 'DECISION'].includes(k.type)) errors.push(`${REGISTER} ${k.id}: Type must be FACT or DECISION (an assumption belongs in Unknown)`);
+    const p = evidenceProblem(checkEvidence(k.evidence, bases));
+    if (p) warnings.push(`${REGISTER} ${k.id}: evidence ${p} — fix it or move the row to Unknown (aipdk evidence --apply)`);
+  }
+  return { errors, warnings };
+}
+
+// ---------- lessons learned (knowledge skill, lessons mode) ----------
+export const LESSONS = 'LESSONS.md';
+export const LESSON_TYPES = { mistake: 'Do not repeat', improvement: 'Improvements', feature: 'Feature ideas', kit: 'Kit improvements' };
+export const LESSON_STATES = ['proposed', 'approved', 'applied', 'validated', 'rejected', 'retired'];
+const LESSON_HEAD = /^### (L-\d{3,}) (\d{4}-\d{2}-\d{2}) \[([\w-]+)\] (.+?)\s*$/;
+const DEFAULT_REVIEW_EVERY = 5;
+
+export function readLessons(root) {
+  const text = read(path.join(root, LESSONS));
+  if (text == null) return null;
+  const clean = stripComments(text);
+  const entries = [];
+  let cur = null;
+  for (const l of lines(clean)) {
+    const m = LESSON_HEAD.exec(l);
+    if (m) { cur = { id: m[1], date: m[2], type: m[3], title: m[4], fields: {} }; entries.push(cur); continue; }
+    if (/^#{1,3} /.test(l)) { cur = null; continue; }
+    const f = /^- ([^:]+):[ \t]*(.*)$/.exec(l);
+    if (cur && f) cur.fields[f[1].trim()] = f[2].trim();
+  }
+  let every = Number(/^- Review every:\s*(\d+)/m.exec(clean)?.[1]) || DEFAULT_REVIEW_EVERY;
+  try { every = Number(JSON.parse(fs.readFileSync(path.join(root, 'aipdk.json'), 'utf8')).lessonsReviewEvery) || every; } catch { /* no override */ }
+  const lastReview = /^- Last review:\s*(\d{4}-\d{2}-\d{2})/m.exec(clean)?.[1] ?? null;
+  return { text, entries: entries.map((e) => ({ ...e, status: e.fields.Status ?? '', evidence: e.fields.Evidence ?? '' })), every, lastReview };
+}
+
+/** Archived changes since the last review; the review is due once they reach "Review every". */
+export function lessonsReview(root) {
+  const l = readLessons(root);
+  if (!l) return null;
+  const since = listDirs(path.join(root, 'changes', 'archive')).map((d) => /^(\d{4}-\d{2}-\d{2})-/.exec(d)?.[1]).filter((d) => d && (!l.lastReview || d > l.lastReview)).length;
+  const open = l.entries.filter((e) => e.status === 'proposed');
+  return { since, every: l.every, lastReview: l.lastReview, due: since >= l.every && open.length > 0, open, entries: l.entries };
+}
+
+export function addLesson(root, title, { type, evidence, observation = '', factor = '', proposal = '', check = '', date = today() } = {}) {
+  if (!LESSON_TYPES[type]) throw new Error(`--type must be one of ${Object.keys(LESSON_TYPES).join('|')}`);
+  if (!title?.trim()) throw new Error('lessons add needs a title');
+  if (!filled(evidence)) throw new Error('a lesson needs --evidence (change id, STATUS log line, deployment record or path:line); an observation nobody can point to is not a lesson');
+  const file = path.join(root, LESSONS);
+  const text = read(file);
+  if (text == null) throw new Error(`no ${LESSONS} in ${root} — run "aipdk init" (it adds the missing project files)`);
+  const id = nextId('L', (readLessons(root)?.entries ?? []).map((e) => e.id));
+  const eol = eolOf(text);
+  const block = [`### ${id} ${date} [${type}] ${title.trim()}`, `- Observation (expected vs actual): ${observation}`, `- Evidence: ${evidence}`, `- Contributing factor: ${factor}`,
+    `- Proposed change and expected effect: ${proposal}`, `- How we will know it worked: ${check}`, '- Status: proposed', '- Destination:', ''];
+  const ls = lines(text);
+  const h = ls.findIndex((l) => l.trim() === `## ${LESSON_TYPES[type]}`);
+  if (h < 0) throw new Error(`${LESSONS} has no "## ${LESSON_TYPES[type]}" section`);
+  let end = h + 1;
+  while (end < ls.length && !/^## /.test(ls[end])) end++;
+  while (end > h + 1 && !ls[end - 1].trim()) end--;
+  ls.splice(end, 0, ...(ls[end - 1]?.trim() ? [''] : []), ...block);
+  fs.writeFileSync(file, ls.join(eol).replace(/(\r?\n){3,}/g, eol + eol));
+  return id;
+}
+
+/** Change a lesson's status (and where it went) after the owner decided at review. */
+export function setLesson(root, id, status, { destination } = {}) {
+  if (!LESSON_STATES.includes(status)) throw new Error(`status must be one of ${LESSON_STATES.join('|')}`);
+  const file = path.join(root, LESSONS);
+  const ls = lines(read(file) ?? '');
+  const h = ls.findIndex((l) => l.startsWith(`### ${id} `));
+  if (h < 0) throw new Error(`no ${id} in ${LESSONS}`);
+  let end = h + 1;
+  while (end < ls.length && !/^#{2,3} /.test(ls[end])) end++;
+  const put = (key, val) => {
+    const i = ls.slice(h, end).findIndex((l) => l.startsWith(`- ${key}:`));
+    if (i >= 0) ls[h + i] = `- ${key}: ${val}`; else { ls.splice(end, 0, `- ${key}: ${val}`); end++; }
+  };
+  put('Status', status);
+  if (destination) put('Destination', destination);
+  fs.writeFileSync(file, ls.join(eolOf(read(file))));
+}
+
+export function markLessonsReviewed(root, date = today()) {
+  const r = lessonsReview(root);
+  if (!r) throw new Error(`no ${LESSONS} in ${root}`);
+  const file = path.join(root, LESSONS);
+  const t = read(file);
+  const line = `- Last review: ${date} (${r.since} archived change(s) since the previous review)`;
+  fs.writeFileSync(file, /^- Last review:.*$/m.test(t) ? t.replace(/^- Last review:.*$/m, line) : t.replace(/^(# .*)$/m, `$1${eolOf(t)}${eolOf(t)}${line}`));
+}
+
+/** Approved Kit lessons as one proposal block for the Kit Maintainer (human-roles.md). */
+export function kitProposal(root, project = path.basename(path.dirname(root))) {
+  const kit = (readLessons(root)?.entries ?? []).filter((e) => e.type === 'kit' && e.status === 'approved');
+  if (!kit.length) return null;
+  return [`## Kit improvement proposal — from ${project}, ${today()}`, '', ...kit.flatMap((e) => [`### ${e.id} ${e.title}`, ...['Observation (expected vs actual)', 'Evidence', 'Contributing factor', 'Proposed change and expected effect', 'How we will know it worked'].map((k) => `- ${k}: ${e.fields[k] ?? ''}`), ''])].join('\n');
+}
+
+export function validateLessons(root) {
+  const errors = [], warnings = [];
+  const l = readLessons(root);
+  if (!l) return { errors, warnings };
+  const seen = new Set();
+  for (const e of l.entries) {
+    if (seen.has(e.id)) errors.push(`${LESSONS}: duplicate id ${e.id}`);
+    seen.add(e.id);
+    if (!LESSON_TYPES[e.type]) errors.push(`${LESSONS} ${e.id}: type must be ${Object.keys(LESSON_TYPES).join('|')}`);
+    if (!LESSON_STATES.includes(e.status)) errors.push(`${LESSONS} ${e.id}: Status must be ${LESSON_STATES.join('|')}`);
+    if (!filled(e.evidence)) errors.push(`${LESSONS} ${e.id}: no Evidence — a lesson must point at what happened`);
+    if (['applied', 'validated'].includes(e.status) && !filled(e.fields.Destination)) warnings.push(`${LESSONS} ${e.id}: ${e.status} but no Destination (which rule, change or Kit proposal)`);
+  }
+  const r = lessonsReview(root);
+  if (r.due) warnings.push(`${LESSONS}: review due — ${r.since} change(s) archived since ${r.lastReview ?? 'the start'} (every ${r.every}) with ${r.open.length} proposed lesson(s); run the knowledge skill's review mode with the owner`);
+  return { errors, warnings };
 }
 
 export function newChange(root, id, { workflow = 'change-to-production', capabilities = [], date = today(), noSpecImpact = false, risk, light = false, dependsOn = [] } = {}) {
@@ -723,9 +1092,24 @@ export function boardWorkspace(file, { gitInfo = true, now = Date.now() } = {}) 
 const age = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`);
 
 const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
+Created by ${CREATOR}
 
 Usage: node aipdk.mjs <command> [options]
-  init                              create delivery/{specs,changes/archive}
+  version                           kit version and creator
+  init                              create delivery/{specs,changes/archive} and the project files LESSONS.md,
+                                    KNOWLEDGE-REGISTER.md, DOCS-MAP.md (only those missing: safe to re-run after an upgrade)
+  rollback <id>                     print a change's rollback plan, its restore point and the git commands to inspect
+                                    what a rollback would undo; runs nothing (rolling back production data is a FATAL gate)
+  evidence [--apply] [--json]       FACT claims (specs, deltas, Known register rows) whose evidence names nothing or a file/line
+                                    that does not exist; --apply demotes them: Source FACT → INFERRED, Known → Unknown
+  known [add "<statement>" --evidence "<path:line | record>" [--decision]] [--json]
+                                    list the Known register, or add a statement; refused without checkable evidence
+  unknown [add "<question>" [--why "…"] [--how "…"] | resolve <U-id> --evidence "…" [--as "<statement>"]] [--json]
+                                    list the Unknown register, add an open question, or move one to Known once evidence exists
+  lessons [add --type mistake|improvement|feature|kit "<title>" --evidence "…" [--observation "…"] [--factor "…"]
+          [--proposal "…"] [--check "…"] | set <L-id> <status> [--destination "…"] | reviewed | --kit] [--json]
+                                    LESSONS.md: list (and whether a review is due), add an entry, record the owner's decision
+                                    at review, mark the review done, or print approved Kit lessons as a proposal for the Kit Maintainer
   new <id> [--workflow W] [--capability a,b] [--no-spec-impact] [--risk low|medium|high] [--light] [--depends m/id,…]
                                     scaffold a change (default workflow: change-to-production);
                                     --depends: changes (member/id in a workspace) that must be archived first;
@@ -879,7 +1263,14 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     if (!f) { out('no aipdk-workspace.json found'); return 2; }
     return usageMain(a, f, out, cwd);
   }
-  if (cmd === 'init') { const r = initRoot(path.resolve(cwd, a.root ?? 'delivery')); out(`initialised ${r}`); return 0; }
+  if (cmd === 'version') { out(`aipdk ${kitVersion()} — AI Product Delivery Kit, created by ${CREATOR}`); return 0; }
+  if (cmd === 'init') {
+    const r = path.resolve(cwd, a.root ?? 'delivery');
+    const before = [LESSONS, REGISTER, 'DOCS-MAP.md'].filter((n) => fs.existsSync(path.join(r, n)));
+    initRoot(r);
+    const added = [LESSONS, REGISTER, 'DOCS-MAP.md'].filter((n) => !before.includes(n));
+    out(`initialised ${r}${added.length ? ` (added ${added.join(', ')})` : ''}`); return 0;
+  }
   const root = findRoot(cwd, a.root && path.resolve(cwd, a.root));
   if (!root) { out('no delivery root found (run "aipdk init" or pass --root)'); return 2; }
   switch (cmd) {
@@ -896,7 +1287,57 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       if (!id || !stage) { out('usage: advance <id> <stage> [--reason "…"]'); return 2; }
       const r = advanceChange(root, id, stage, { reason: typeof a.reason === 'string' ? a.reason : undefined, next: typeof a.next === 'string' ? a.next : undefined, date: a.date });
       r.warnings.forEach((w) => out(`WARN  ${w}`));
-      out(`${id}: ${r.from} → ${r.to}`); return 0;
+      out(`${id}: ${r.from} → ${r.to}`);
+      if (r.restorePoint) out(`restore point: ${r.restorePoint} (STATUS "Restore point"; aipdk rollback ${id})`);
+      return 0;
+    }
+    case 'rollback': {
+      const id = a._[1]; if (!id) { out('usage: rollback <id>'); return 2; }
+      const r = rollbackInfo(root, id);
+      out(`Rollback of ${id} (stage ${r.stage}, risk ${r.risk})`);
+      out(r.plan.ok ? r.plan.text.split('\n').map((l) => `  ${l}`).join('\n') : `  NO ROLLBACK PLAN — write proposal.md "## Rollback plan" (missing ${r.plan.missing.join(', ')}) before anything else`);
+      out(`Restore point: ${r.restorePoint ?? 'none recorded'}`);
+      if (r.sha) {
+        out(`What a rollback would undo:   git log --oneline ${r.sha}..HEAD`);
+        out(`Revert it on a shared branch: git revert --no-edit ${r.sha}..HEAD`);
+      }
+      out('aipdk runs none of this. The owner approves the rollback; production data is a FATAL gate (contract §7); deploy per the project rules; then run the plan\'s check.');
+      return 0;
+    }
+    case 'evidence': {
+      const r = evidenceAudit(root, { apply: !!a.apply, date: a.date });
+      if (a.json) { out(JSON.stringify(r, null, 2)); return 0; }
+      if (!r.found.length) { out('every FACT names evidence that exists'); return 0; }
+      r.found.forEach((f) => out(`${r.applied ? 'DEMOTED' : 'UNSUPPORTED'}  ${f}`));
+      out(r.applied ? `${r.found.length} claim(s) demoted (FACT → INFERRED, Known → Unknown)` : `${r.found.length} claim(s) without evidence — fix the citation, or run: aipdk evidence --apply`);
+      return 0;
+    }
+    case 'known': case 'unknown': {
+      if (a._[1] === 'add' && cmd === 'known') { out(`added ${addKnown(root, a._.slice(2).join(' '), { evidence: typeof a.evidence === 'string' ? a.evidence : '', decision: !!a.decision, date: a.date })}`); return 0; }
+      if (a._[1] === 'add') { out(`added ${addUnknown(root, a._.slice(2).join(' '), { why: typeof a.why === 'string' ? a.why : '', how: typeof a.how === 'string' ? a.how : '', date: a.date })}`); return 0; }
+      if (a._[1] === 'resolve' && cmd === 'unknown') { out(`${a._[2]} → ${resolveUnknown(root, a._[2], { evidence: typeof a.evidence === 'string' ? a.evidence : '', as: typeof a.as === 'string' ? a.as : undefined, decision: !!a.decision, date: a.date })}`); return 0; }
+      const reg = readRegister(root);
+      if (!reg) { out(`no ${REGISTER} — run "aipdk init"`); return 2; }
+      const rows = cmd === 'known' ? reg.known : reg.unknown;
+      if (a.json) { out(JSON.stringify(rows, null, 2)); return 0; }
+      out(`${cmd === 'known' ? 'Known' : 'Unknown'}: ${rows.length} (${cmd === 'known' ? `${reg.unknown.length} unknown` : `${reg.known.length} known`})`);
+      rows.forEach((r) => out(cmd === 'known' ? `  ${r.id}  ${r.statement}  — ${r.evidence}` : `  ${r.id}  ${r.question}${r.how ? `  — how: ${r.how}` : ''}`));
+      return 0;
+    }
+    case 'lessons': {
+      const s = (k) => (typeof a[k] === 'string' ? a[k] : undefined);
+      if (a._[1] === 'add') { out(`added ${addLesson(root, a._.slice(2).join(' '), { type: s('type'), evidence: s('evidence'), observation: s('observation'), factor: s('factor'), proposal: s('proposal'), check: s('check'), date: a.date })}`); return 0; }
+      if (a._[1] === 'set') { setLesson(root, a._[2], a._[3], { destination: s('destination') }); out(`${a._[2]}: ${a._[3]}`); return 0; }
+      if (a._[1] === 'reviewed') { markLessonsReviewed(root, a.date); out('lessons review recorded'); return 0; }
+      if (a.kit) { const p = kitProposal(root); out(p ?? 'no approved Kit lessons'); return 0; }
+      const r = lessonsReview(root);
+      if (!r) { out(`no ${LESSONS} — run "aipdk init"`); return 2; }
+      if (a.json) { out(JSON.stringify(r, null, 2)); return 0; }
+      const by = (st) => r.entries.filter((e) => e.status === st).length;
+      out(`${r.entries.length} lesson(s): ${LESSON_STATES.map((st) => `${by(st)} ${st}`).join(', ')}`);
+      out(`review: ${r.since} change(s) archived since ${r.lastReview ?? 'the start'} (every ${r.every})${r.due ? ' — DUE: run the knowledge skill\'s review mode with the owner' : ''}`);
+      r.open.forEach((e) => out(`  ${e.id} [${e.type}] ${e.title}`));
+      return 0;
     }
     case 'note': {
       const id = a._[1]; if (!id) { out('usage: note <id> [--next "…"] [--log "…"]'); return 2; }
@@ -935,6 +1376,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       else {
         if (!a.specs || a.all) activeChanges(root).forEach((id) => add(validateChange(root, id)));
         add(validateSpecs(root));
+        if (!a.specs || a.all) { add(validateRegister(root)); add(validateLessons(root)); }
       }
       if (a.strict) { res.errors.push(...res.warnings); res.warnings = []; }
       if (a.json) out(JSON.stringify(res, null, 2));

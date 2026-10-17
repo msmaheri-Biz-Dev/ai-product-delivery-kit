@@ -49,7 +49,7 @@ Common protocol §6 applies.
 ## 12. Output Contract
 Common protocol §7 applies, plus:
 
-API-SPEC.md/OpenAPI/event schema + security/error/versioning notes.
+API-SPEC.md/OpenAPI/event schema + security/error/versioning notes. Written at the path `DOCS-MAP.md` names for it (default under `docs/`); if it lives elsewhere, fix the map.
 
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:

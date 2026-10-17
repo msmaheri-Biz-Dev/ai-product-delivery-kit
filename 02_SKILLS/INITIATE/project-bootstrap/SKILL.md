@@ -94,7 +94,7 @@ See §19 Worked Example.
    | HANDOFF | HANDOFF.md, STATUS, NOTES | keep it; Kit handoff lines go there |
    | Backlog / plan | ROADMAP.md, issues, TODO | keep it; changes link to its items |
    | Agent rules | CLAUDE.md, AGENTS.md, CONTRIBUTING | authoritative for git/deploy; Kit adds gates only |
-2. **Decide delivery roots:** one per independently owned/deployed unit (monorepo: per app), recorded in CONTEXT → `## Delivery Root`. Run `aipdk init` in each.
+2. **Decide delivery roots:** one per independently owned/deployed unit (monorepo: per app), recorded in CONTEXT → `## Delivery Root`. Run `aipdk init` in each; besides `specs/` and `changes/` it creates `LESSONS.md`, `KNOWLEDGE-REGISTER.md` and `DOCS-MAP.md` (contract §5b). Fill `DOCS-MAP.md` with the files found in step 1 (where architecture, data design, integrations, ADRs and the decision log already live); put facts learned during adoption into the register: with evidence → `aipdk known add`, without → `aipdk unknown add`.
 3. **Recommend a knowledge graph** (common protocol §12; for a code-only graph, exclude `delivery/`, docs and generated HTML in `.graphifyignore`) when agents will work repeatedly in this codebase: `graphify <path>` per delivery root (or `--watch` to keep code in sync without LLM cost). State the one-time cost for document-heavy repositories and build only with the owner's agreement; record the decision.
 4. **Do not baseline specs yet.** Specs are captured per capability when a change first touches it (`spec-baseline`).
 5. Write a **mapping note** (≤ 20 lines) into the existing agent rules file or CONTEXT: where Kit artifacts live, which existing files play which role, first command (`/deliver`).

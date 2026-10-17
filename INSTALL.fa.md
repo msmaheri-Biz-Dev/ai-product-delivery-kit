@@ -1,6 +1,8 @@
 <div dir="rtl">
 
-# راهنمای نصب — AI Product Delivery Kit v0.12.13
+# راهنمای نصب — AI Product Delivery Kit v0.13.0
+
+سازنده: m.s.maheri ([LinkedIn](https://www.linkedin.com/in/sadegh-maheri))
 
 این راهنما کیت را روی **Claude Code** یا **Codex** نصب می‌کند. نصب حدود دو دقیقه طول می‌کشد.
 

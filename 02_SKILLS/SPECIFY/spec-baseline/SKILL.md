@@ -76,7 +76,7 @@ Common protocol §7 applies, plus:
 Common protocol §8 applies, plus:
 
 - [ ] Every entry point in scope maps to ≥1 requirement.
-- [ ] No INFERRED behavior is labelled FACT.
+- [ ] No INFERRED behavior is labelled FACT; every FACT cites a file, line or test that exists (`aipdk evidence` lists none).
 - [ ] Every guarded operation has a denial scenario.
 - [ ] `aipdk validate --specs` passes.
 - [ ] Suspected defects are listed, not silently corrected.

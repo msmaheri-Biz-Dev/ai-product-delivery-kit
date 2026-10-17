@@ -49,7 +49,7 @@ Common protocol §6 applies.
 ## 12. Output Contract
 Common protocol §7 applies, plus:
 
-DATA-DESIGN.md/schema + migration plan + data classification/lifecycle.
+DATA-DESIGN.md/schema + migration plan + data classification/lifecycle. Written at the path `DOCS-MAP.md` names for it (default under `docs/`); if it lives elsewhere, fix the map.
 
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:

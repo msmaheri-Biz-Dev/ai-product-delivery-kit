@@ -38,7 +38,7 @@ Orchestrator perspective (no domain persona of its own); each routed skill activ
 ## 8. Tools / Capabilities
 Common protocol §4 applies, plus:
 
-`node <kit>/09_TOOLS/aipdk.mjs list|show|validate`; whatever the routed skill requires.
+`node <kit>/09_TOOLS/aipdk.mjs list|show|validate|rollback|lessons|known|unknown`; whatever the routed skill requires.
 
 ## 9. Step-by-Step Execution Protocol
 1. **Locate state.** Run `aipdk list`. If the request says "continue" or matches an active change (by id, scope or branch), select it. If several match, ask which. Also run `git status`: uncommitted work on a change means an earlier session stopped mid-step; read its `STATUS.md` log and `tasks.md`, tell the owner in one line where it stopped, and continue from there.
@@ -60,15 +60,16 @@ Common protocol §4 applies, plus:
    |---|---|---|
    | (none) | `change-proposal` step 1 (scaffold with `aipdk new`) → `spec-baseline` if a modified capability lacks a spec (logged in the new STATUS) → rest of `change-proposal` | change exists, validate passes |
    | proposed | `change-proposal` (clarify step), then `ux-design` if the change alters a user-facing flow or look (direction mode first when the product has no `DESIGN-DIRECTION.md`, unless the owner chooses the default standard) | no open BLOCKING clarification; UX spec approved when produced |
-   | clarified | **human gate**: owner approves proposal + deltas; every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in the decision log |
+   | clarified | **human gate**: owner approves proposal + deltas, and for risk medium/high the rollback plan (contract §5a); every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in the decision log |
    | approved | `implementation-planning` (tasks.md, plus context.md unless `Size: light`) | `aipdk advance <id> planned` succeeds |
    | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked |
    | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | evidence recorded |
    | verified | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
+   | archived | **lessons:** what did this change teach? Look at its STATUS log (backward moves, late clarifications, gates, rollbacks) and record each lesson with `aipdk lessons add --type mistake\|improvement\|feature\|kit "<title>" --evidence "<change id / log line>"`; findings with evidence go to `aipdk known add`, open questions to `aipdk unknown add`. No lesson is a valid outcome; an invented one is not | lessons recorded or "none" in the report |
 
 4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly: ask for approval of the handling, and ask for a named risk acceptance only when the owner proceeds without full mitigation. Never infer approval from silence or a generic "ok" on a FATAL gate.
 5. **Persist after every step:** change the stage only with `aipdk advance <id> <stage>` (it refuses when the stage being entered is not satisfied); update `Next` and add a `Log` line **after** the advance, never before it (a manual line naming a later stage than the change has reached makes the log go backward; `aipdk validate` warns). Never chain a stage change after a validate that only warned.
-6. **Report** to the owner in 2–4 lines, always in the language the owner writes in: stage reached, what's waiting on them (if anything), next step.
+6. **Report** to the owner in 2–4 lines, always in the language the owner writes in: stage reached, what's waiting on them (if anything), next step. When `aipdk validate` says a lessons review is due, add one line offering it (`knowledge` review mode); it never runs without the owner.
 7. **Session end — handoff:** stop background processes you started, or list them (common protocol §14); derive state from `aipdk list`, git status and each active `STATUS.md` (not from memory); write only the delta since the last handoff, owner-blocking items first, one exact next action per active change; pass the cold-start test (a new agent could continue without asking). Schema and loop: `references/handoff.md`.
 
 ## 10. Decision Rules
@@ -81,6 +82,8 @@ Common protocol §5 applies, plus:
 - **As a worker of `coordinate`** (a worker brief is your prompt): never ask the owner; at every gate or question, stop and return the brief's report block; ship only when the coordinator says the owner ordered it for your member, and stop before the deploy: report `READY-TO-DEPLOY` with the exact commands; the coordinator deploys.
 - Project agent rules (CLAUDE.md/AGENTS.md) override Kit defaults for git, branches, deploy commands and confirmations; Kit gates still apply on top.
 - If a routed skill finds an upstream artifact invalid, move the change backward one stage, log why, and route accordingly.
+- **Something broke after merge or deploy:** run `aipdk rollback <id>` and present its plan and restore point to the owner as a gate (FATAL when production data is involved). Never revert, redeploy or restore data before the owner approves; afterwards run the plan's check and record a lesson.
+- A delivery root without `LESSONS.md`, `KNOWLEDGE-REGISTER.md` or `DOCS-MAP.md` (made before v0.13.0): run `aipdk init` once; it only adds the missing files.
 
 ## 11. Evidence & Assumption Rules
 Common protocol §6 applies, plus:

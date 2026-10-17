@@ -16,6 +16,7 @@ Never silently convert missing information into fact.
 - Read upstream artifacts referenced by the skill.
 - Check for unresolved Fatal Gates relevant to the work.
 - Preserve existing approved decisions unless new evidence requires an explicit decision change.
+- Before planning or coding, read `<delivery-root>/LESSONS.md` → `## Do not repeat` (entries `approved`, `applied` or `validated`) and the `## Unknown` table of `KNOWLEDGE-REGISTER.md` for the area you touch; `DOCS-MAP.md` says where each kind of project document lives.
 
 ## §3 Personas
 A skill's primary and reviewer personas are named in its §7 (or its §19 "Primary / Reviewer Personas"). Only formal personas (`01_PERSONAS/`) and defined human roles (`01_PERSONAS/human-roles.md`) may be named. Persona controls perspective; the skill controls method.
@@ -35,6 +36,8 @@ Use only tools required to obtain authoritative evidence or perform the declared
 - Inferred/generated metadata or conclusions must be labeled as inferred.
 - If freshness matters, record source/version/date.
 - Never fabricate test results, user research, metrics, approvals, citations, or tool execution.
+- **Evidence gate.** A FACT names where it can be checked: `path[:line]`, a test, a commit, a decision or record id, a URL. `aipdk validate` warns when a FACT names nothing, or a file or line that does not exist; `aipdk evidence --apply` demotes such a FACT to INFERRED. A demotion is not a rejection: the claim may be right, but nobody has shown it.
+- **Known and unknown.** A project finding with evidence goes to `KNOWLEDGE-REGISTER.md` → Known (`aipdk known add "<statement>" --evidence "<where>"`, refused without evidence). A finding without evidence goes to Unknown (`aipdk unknown add "<question>" --how "<how to find out>"`) and stays there until evidence is found (`aipdk unknown resolve`). Report what could not be established as UNKNOWN; never fill the gap with a confident sentence, and never report "not checked" as "no problems".
 
 ## §7 Output fields
 Everything addressed to the owner (questions, reports, handoffs) is written in the owner's language, the language they write to you in, even when the artifacts are in English. This holds to the last message of the session, including the ship report.

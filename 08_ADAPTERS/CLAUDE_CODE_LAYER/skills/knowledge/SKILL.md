@@ -4,7 +4,7 @@ description: "AIPDK GOVERN skill. Keep a project's lasting knowledge correct and
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.12.13. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs` in an installed project; in plugin mode the session-start message gives the runtime folder and the exact CLI path (`<plugin>/runtime/09_TOOLS/aipdk.mjs`); when that message is missing (some hosts do not run plugin hooks), the runtime is the `installPath` of `aipdk@aipdk-kit` in `~/.claude/plugins/installed_plugins.json` plus `/runtime`, never the `plugins/marketplaces/` clone.
+AIPDK v0.13.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs` in an installed project; in plugin mode the session-start message gives the runtime folder and the exact CLI path (`<plugin>/runtime/09_TOOLS/aipdk.mjs`); when that message is missing (some hosts do not run plugin hooks), the runtime is the `installPath` of `aipdk@aipdk-kit` in `~/.claude/plugins/installed_plugins.json` plus `/runtime`, never the `plugins/marketplaces/` clone.
 
 # Skill: knowledge
 
@@ -18,6 +18,7 @@ Keep a project's lasting knowledge correct and findable: write documentation tha
 ## 2. When to Use
 - **document mode:** a document is required, or shipped behavior or a decision changed what existing docs say.
 - **lessons mode:** after a release, incident, milestone, or repeated friction (e.g. changes moving backward in `STATUS.md`).
+- **review mode:** `aipdk validate` or `aipdk lessons` says a lessons review is due (every N archived changes), or the owner asks to review the lessons.
 
 ## 3. When NOT to Use
 - Recording a single decision — use `decision-management`.
@@ -56,6 +57,13 @@ Repository read/write for docs; running commands to verify documented steps. Nev
 4. Collect observations from records (backward stage moves, late clarifications, rollbacks, missed gates) as expected vs actual with evidence.
 5. Find system causes, never individual blame; classify scope with the promotion rule (project-local → project rule → Kit change; safety/privacy → FATAL now).
 6. Propose one concrete change per lesson with how its effect will be checked; retire disproved lessons.
+7. Record each lesson in `<delivery-root>/LESSONS.md` with `aipdk lessons add --type mistake|improvement|feature|kit "<title>" --evidence "<…>" --observation "…" --proposal "…" --check "…"`: `mistake` = something not to repeat, `improvement` = a better way of working, `feature` = an idea for the product, `kit` = a change to the Kit itself.
+
+**Review mode** (periodic; the owner decides every entry)
+8. `aipdk lessons` lists the `proposed` entries. Group them, merge duplicates, and for each propose one destination: `mistake` → a line in the project's agent rules (CLAUDE.md / AGENTS.md); `improvement` → a project rule, template field or CLI check; `feature` → a new change via `deliver`; `kit` → a Kit improvement proposal.
+9. Present them to the owner as one QUALITY gate: per entry the evidence, the destination and the exact text to add. Nothing is written into rules, changes or the Kit before the owner says yes to that entry.
+10. Apply what was approved, then `aipdk lessons set <L-id> applied|approved|rejected --destination "<rule file / change id / Kit proposal>"`; one decision line per approved promotion. Approved `kit` entries: `aipdk lessons --kit` prints them as one proposal for the Kit Maintainer (`01_PERSONAS/human-roles.md`), who applies it to the Kit through its own change process. Finish with `aipdk lessons reviewed`.
+11. Check older applied entries against their "How we will know it worked" signal: `validated` when it held, `retired` when disproved or obsolete.
 
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
@@ -70,7 +78,7 @@ Common protocol §6 applies.
 ## 12. Output Contract
 Common protocol §7 applies, plus:
 
-Document mode: the document with its header and a completion note (links vs copies, verified vs unverified). Lessons mode: `L-<NNN>` entries (schema in `references/lessons-learned.md`) and, where promoted, a proposed rule/template/Kit change.
+Document mode: the document with its header and a completion note (links vs copies, verified vs unverified); `DOCS-MAP.md` updated when a document's home changed. Lessons mode: `L-<NNN>` entries in `LESSONS.md` (schema in `references/lessons-learned.md`) and, where promoted, a proposed rule/template/Kit change. Review mode: each reviewed entry's decided status and destination, the applied rule lines or new change ids, the Kit proposal block if any, and the recorded review date.
 
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:
@@ -78,6 +86,7 @@ Common protocol §8 applies, plus:
 - [ ] No fact is copied away from its home.
 - [ ] Commands and paths are verified or marked.
 - [ ] Every lesson has evidence, a scope and a validation signal.
+- [ ] At review, no rule, change or Kit proposal was written without the owner's yes for that entry.
 
 ## 14. Quality / Fatal Gates
 Common protocol §9 applies, plus:

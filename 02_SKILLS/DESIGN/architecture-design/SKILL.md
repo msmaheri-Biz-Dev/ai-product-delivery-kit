@@ -55,7 +55,7 @@ Common protocol §6 applies.
 ## 12. Output Contract
 Common protocol §7 applies, plus:
 
-`ARCHITECTURE.md` (`04_TEMPLATES/ARCHITECTURE.md`; the short form for small apps) with C4 context and container diagrams in Mermaid, quality scenarios, capacity numbers and the rules-to-checks table; ADRs with their "Automated check" section. Assess mode: the architecture section of `SYSTEM-REVIEW.md`.
+`ARCHITECTURE.md` (`04_TEMPLATES/ARCHITECTURE.md`; the short form for small apps) with C4 context and container diagrams in Mermaid, quality scenarios, capacity numbers and the rules-to-checks table; ADRs with their "Automated check" section. Written at the path `DOCS-MAP.md` names for it (default under `docs/`); if it lives elsewhere, fix the map. Assess mode: the architecture section of `SYSTEM-REVIEW.md`.
 
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:

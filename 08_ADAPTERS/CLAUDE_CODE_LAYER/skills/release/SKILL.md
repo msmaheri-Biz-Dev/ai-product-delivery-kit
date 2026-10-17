@@ -4,7 +4,7 @@ description: "AIPDK RELEASE skill. Take verified changes to production safely an
 ---
 
 ## Claude Layer Runtime
-AIPDK v0.12.13. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs` in an installed project; in plugin mode the session-start message gives the runtime folder and the exact CLI path (`<plugin>/runtime/09_TOOLS/aipdk.mjs`); when that message is missing (some hosts do not run plugin hooks), the runtime is the `installPath` of `aipdk@aipdk-kit` in `~/.claude/plugins/installed_plugins.json` plus `/runtime`, never the `plugins/marketplaces/` clone.
+AIPDK v0.13.0. **First skill of the session: read `05_RULES/COMMON-PROTOCOL.md` once** — sections saying "Common protocol §N applies" depend on it. Resolve kit-relative references (`00_CORE/`, `03_WORKFLOWS/`, `04_TEMPLATES/`, `05_RULES/`, `09_TOOLS/`) against `.claude/aipdk/` (installed project) or this plugin's `runtime/` folder (plugin mode). For every RAG skill, read `05_RULES/RAG-CROSS-SKILL-CONTRACT.md` first; for SPEC skills and `deliver`, read `05_RULES/SPEC-CHANGE-CONTRACT.md` first. The spec/change CLI is `node .claude/aipdk/09_TOOLS/aipdk.mjs` in an installed project; in plugin mode the session-start message gives the runtime folder and the exact CLI path (`<plugin>/runtime/09_TOOLS/aipdk.mjs`); when that message is missing (some hosts do not run plugin hooks), the runtime is the `installPath` of `aipdk@aipdk-kit` in `~/.claude/plugins/installed_plugins.json` plus `/runtime`, never the `plugins/marketplaces/` clone.
 
 # Skill: release
 
@@ -57,6 +57,7 @@ Git, the project's deploy command, HTTP checks, `node <kit>/09_TOOLS/aipdk.mjs a
 7. **Archive each change:** when comparing files (for example a folder brought under version control), normalise line endings for text files and compare binaries byte by byte.
     reconcile deltas with what shipped, `aipdk archive <id>` dry run, then `--apply`, then `aipdk validate --specs`. (details: `references/change-archive.md`)
    If the project keeps a knowledge graph, refresh it after archiving: `graphify <path> --update` (incremental; code needs no LLM).
+   A failed deploy or post-deploy check: `aipdk rollback <id>` gives the change's plan and restore point; execute only the pre-declared plan, after the owner's approval, and record a `mistake` lesson (`aipdk lessons add`).
 8. **Report** to the owner in their language, 2–4 lines: what shipped, where to check, anything they must do. Check the language before sending: after a long session of English artifacts and tool output, the final report is where agents slip back into English.
 
 ## 10. Decision Rules

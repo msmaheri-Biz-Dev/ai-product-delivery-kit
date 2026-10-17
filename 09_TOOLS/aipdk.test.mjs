@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -98,7 +98,7 @@ test('fresh scaffold fails validation on placeholders, then passes when filled',
   const first = validateChange(root, 'add-sharing');
   assert.ok(first.errors.some((e) => /placeholder|delta has no requirements/.test(e)), first.errors.join('\n'));
   fs.writeFileSync(path.join(cdir(root, 'add-sharing'), 'specs', 'trips', 'spec.md'), DELTA);
-  write(root, 'add-sharing', 'proposal.md', '# Proposal\n\n## Why\nOwners want sharing.\n\n## Impact\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'proposal.md', '# Proposal\n\n## Why\nOwners want sharing.\n\n## Impact\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
 });
 
@@ -106,7 +106,7 @@ test('stage rules: blocking clarification, open gate, tasks, evidence', () => {
   const root = setup();
   newChange(root, 'add-sharing', { capabilities: ['trips'] });
   fs.writeFileSync(path.join(cdir(root, 'add-sharing'), 'specs', 'trips', 'spec.md'), DELTA);
-  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   write(root, 'add-sharing', 'clarifications.md', '- [open] Q1 (BLOCKING): can viewers vote?\n');
   setStage(root, 'add-sharing', 'clarified');
   assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open BLOCKING Q1/.test(e)));
@@ -160,7 +160,7 @@ test('archive: dry run, refuses unshipped, applies and moves; new capability is 
   const d = cdir(root, 'add-sharing');
   fs.writeFileSync(path.join(d, 'specs', 'trips', 'spec.md'), DELTA);
   fs.writeFileSync(path.join(d, 'specs', 'share-links', 'spec.md'), '# Share links\nCode: SHARE\n\n## Purpose\nRead-only links.\n\n## ADDED Requirements\n\n### REQ-SHARE-001: Expiry\nThe system SHALL expire links after 7 days.\nSource: DECISION — D-13\n\n#### Scenario: Old link\n- WHEN a link older than 7 days is opened\n- THEN 410 is returned\n');
-  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: ok\n');
   write(root, 'add-sharing', 'tasks.md', '- [x] 1.1 all (REQ-TRIP-004, REQ-SHARE-001)\n\n## Evidence\n- pnpm check: 212 passed\n');
   write(root, 'add-sharing', 'context.md', '## Goal\nShare trips.\n');
@@ -205,7 +205,7 @@ test('token budgets: context, proposal, STATUS log, spec size; override and --st
   const root = setup();
   newChange(root, 'big-change', { capabilities: ['trips'] });
   fs.writeFileSync(path.join(cdir(root, 'big-change'), 'specs', 'trips', 'spec.md'), DELTA);
-  write(root, 'big-change', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'big-change', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   write(root, 'big-change', 'context.md', '## Relevant code\n' + 'src/file.js — why it matters\n'.repeat(260));
   const log = Array.from({ length: 14 }, (_, i) => `- 2026-09-${String(i + 1).padStart(2, '0')} proposed — step ${i}`).join('\n');
   const sp = path.join(cdir(root, 'big-change'), 'STATUS.md');
@@ -246,7 +246,7 @@ test('v0.8.1: new --no-spec-impact --risk --light; light change needs no context
   const st = fs.readFileSync(path.join(d, 'STATUS.md'), 'utf8');
   assert.match(st, /- Risk: low/); assert.match(st, /- Size: light/);
   assert.deepEqual(planFiles(root, 'refactor-x'), ['tasks.md']);
-  write(root, 'refactor-x', 'proposal.md', '## Why\nx\n\n- Spec impact: none — same queries, new library\n');
+  write(root, 'refactor-x', 'proposal.md', '## Why\nx\n\n- Spec impact: none — same queries, new library\n- Rollback: revert the commits; no data change\n');
   write(root, 'refactor-x', 'gates.md', '- [resolved] G1 QUALITY: ok\n');
   write(root, 'refactor-x', 'tasks.md', '- [ ] 1.1 swap library (REQ-TRIP-001)\n\n## Evidence\n');
   setStage(root, 'refactor-x', 'planned');
@@ -257,7 +257,7 @@ test('v0.8.1: advance checks the stage being entered and needs a reason to go ba
   const root = setup();
   newChange(root, 'fix-z', { capabilities: ['trips'] });
   fs.writeFileSync(path.join(cdir(root, 'fix-z'), 'specs', 'trips', 'spec.md'), DELTA);
-  write(root, 'fix-z', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'fix-z', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   write(root, 'fix-z', 'gates.md', '- [open] G1 QUALITY: approval\n');
   const sp = path.join(cdir(root, 'fix-z'), 'STATUS.md');
   fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/^- Risk:.*$/m, '- Risk: medium'));
@@ -289,7 +289,7 @@ test('v0.9.0: archive moves first; a locked folder leaves everything unchanged',
   newChange(root, 'add-sharing', { capabilities: ['trips'] });
   const d = cdir(root, 'add-sharing');
   fs.writeFileSync(path.join(d, 'specs', 'trips', 'spec.md'), DELTA);
-  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: ok\n');
   write(root, 'add-sharing', 'tasks.md', '- [x] 1.1 all (REQ-TRIP-004)\n\n## Evidence\n- ok\n');
   write(root, 'add-sharing', 'context.md', '## Goal\nx\n');
@@ -308,7 +308,7 @@ test('v0.9.0: archive moves first; a locked folder leaves everything unchanged',
 test('v0.9.0: advance --next; warnings for a large light change and a missing security gate', () => {
   const root = setup();
   newChange(root, 'restyle-all', { capabilities: ['trips'], noSpecImpact: true, light: true, risk: 'low' });
-  write(root, 'restyle-all', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n- b\n- c\n- d\n- e\n\n## Impact\n- Spec impact: none — restyle only\n- Security / privacy: shows partner email on the list\n');
+  write(root, 'restyle-all', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n- b\n- c\n- d\n- e\n\n## Impact\n- Spec impact: none — restyle only\n- Security / privacy: shows partner email on the list\n- Rollback: revert the commits; no data change\n');
   write(root, 'restyle-all', 'tasks.md', Array.from({ length: 9 }, (_, i) => `- [ ] 1.${i + 1} t (non-functional)`).join('\n') + '\n\n## Evidence\n');
   const w = validateChange(root, 'restyle-all').warnings.join('\n');
   assert.match(w, /Size: light but 9 tasks \/ 5 behavior changes/);
@@ -359,7 +359,7 @@ test('v0.9.1: an app folder is accepted as root; trace --change limits to its ca
 test('v0.9.2: advance without --next writes the usual next step; tasks without a trace step warn', () => {
   const root = setup();
   newChange(root, 'move-y', { capabilities: ['trips'], noSpecImpact: true, risk: 'low' });
-  write(root, 'move-y', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n\n## Impact\n- Spec impact: none — refactor\n- Security / privacy: none\n');
+  write(root, 'move-y', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n\n## Impact\n- Spec impact: none — refactor\n- Security / privacy: none\n- Rollback: revert the commits; no data change\n');
   advanceChange(root, 'move-y', 'clarified', { next: 'owner answers Q1' });
   write(root, 'move-y', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
   advanceChange(root, 'move-y', 'approved');
@@ -522,7 +522,7 @@ test('v0.10.7: an open MATERIAL question blocks clarified; done tasks at planned
   const root = setup();
   newChange(root, 'add-sharing', { capabilities: ['trips'] });
   fs.writeFileSync(path.join(cdir(root, 'add-sharing'), 'specs', 'trips', 'spec.md'), DELTA);
-  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n');
+  write(root, 'add-sharing', 'proposal.md', '## Why\nx\n\n- Spec impact: deltas\n- Rollback: revert the commits; no data change\n');
   write(root, 'add-sharing', 'clarifications.md', '- [open] Q8 (MATERIAL): login name of the admin?\n');
   setStage(root, 'add-sharing', 'clarified');
   assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open MATERIAL Q8/.test(e)));
@@ -613,4 +613,179 @@ test('telegram status: laid out as the pane, active members from transcripts, ev
   assert.match(text, /⚪ بی‌کار: trip/);
   assert.doesNotMatch(text, /بدون پیشرفت/);
   for (const line of text.split('\n').filter((l) => l.trim())) assert.doesNotMatch(line.trim(), /^[A-Za-z0-9[]/, `starts left to right: ${line}`);
+});
+
+const ROLLBACK = '## Rollback plan\n- Trigger: smoke check fails\n- Code: revert the change commits from the restore point\n- Data: no data change\n- Check after rollback: GET /api/trips lists trips\n';
+const approvedChange = (root, id, proposal) => {
+  newChange(root, id, { capabilities: ['trips'] });
+  fs.writeFileSync(path.join(cdir(root, id), 'specs', 'trips', 'spec.md'), DELTA);
+  write(root, id, 'proposal.md', proposal);
+  write(root, id, 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+};
+
+test('v0.13.0: init adds LESSONS, KNOWLEDGE-REGISTER and DOCS-MAP once, and an older root gets them on re-run', () => {
+  const root = setup();
+  for (const n of ['LESSONS.md', 'KNOWLEDGE-REGISTER.md', 'DOCS-MAP.md']) assert.ok(fs.existsSync(path.join(root, n)), n);
+  fs.writeFileSync(path.join(root, 'LESSONS.md'), '# mine\n');
+  fs.rmSync(path.join(root, 'DOCS-MAP.md'));
+  const out = [];
+  assert.equal(main(['init', '--root', root], root, (l) => out.push(l)), 0);
+  assert.equal(fs.readFileSync(path.join(root, 'LESSONS.md'), 'utf8'), '# mine\n', 'never overwritten');
+  assert.match(out.join('\n'), /added DOCS-MAP\.md/);
+  assert.match(fs.readFileSync(path.join(root, 'DOCS-MAP.md'), 'utf8'), /docs\/ARCHITECTURE\.md/);
+  const v = [];
+  main(['version'], root, (l) => v.push(l));
+  assert.match(v[0], /created by m\.s\.maheri \(https:\/\/www\.linkedin\.com\/in\/sadegh-maheri\)/);
+});
+
+test('v0.13.0: medium/high risk needs a rollback plan to be approved; low risk only warns', () => {
+  const root = setup();
+  approvedChange(root, 'add-sharing', '## Why\nx\n\n- Spec impact: deltas\n\n## Rollback plan\n- Trigger: x\n- Code: <!-- revert -->\n- Data:\n');
+  const sp = path.join(cdir(root, 'add-sharing'), 'STATUS.md');
+  fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/^- Risk:.*$/m, '- Risk: high'));
+  advanceChange(root, 'add-sharing', 'clarified');
+  assert.throws(() => advanceChange(root, 'add-sharing', 'approved'), /needs a rollback plan[\s\S]*missing Code, Data/);
+  write(root, 'add-sharing', 'design.md', '# Design\n\n## Rollback plan\nFeature flag off, then revert.\n');
+  assert.equal(rollbackPlan({ proposal: fs.readFileSync(path.join(cdir(root, 'add-sharing'), 'proposal.md'), 'utf8'), design: fs.readFileSync(path.join(cdir(root, 'add-sharing'), 'design.md'), 'utf8') }).ok, true, 'design.md plan counts');
+  write(root, 'add-sharing', 'proposal.md', `## Why\nx\n\n- Spec impact: deltas\n\n${ROLLBACK}`);
+  fs.rmSync(path.join(cdir(root, 'add-sharing'), 'design.md'));
+  assert.equal(advanceChange(root, 'add-sharing', 'approved').to, 'approved');
+
+  approvedChange(root, 'fix-low', '## Why\nx\n\n- Spec impact: deltas\n');
+  const sl = path.join(cdir(root, 'fix-low'), 'STATUS.md');
+  fs.writeFileSync(sl, fs.readFileSync(sl, 'utf8').replace(/^- Risk:.*$/m, '- Risk: low'));
+  const v = validateChange(root, 'fix-low', { asStage: 'approved' });
+  assert.deepEqual(v.errors, []);
+  assert.match(v.warnings.join('\n'), /needs a rollback plan/);
+});
+
+test('v0.13.0: entering implementing records the restore point; rollback prints plan and git commands', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-git-'));
+  const git = (...x) => execFileSync('git', ['-C', dir, ...x], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  const root = initRoot(path.join(dir, 'delivery'));
+  fs.mkdirSync(path.join(root, 'specs', 'trips'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'specs', 'trips', 'spec.md'), BASE);
+  git('add', '.'); git('commit', '-q', '-m', 'base');
+  const sha = git('rev-parse', '--short', 'HEAD');
+  approvedChange(root, 'add-sharing', `## Why\nx\n\n- Spec impact: deltas\n\n${ROLLBACK}`);
+  const sp = path.join(cdir(root, 'add-sharing'), 'STATUS.md');
+  fs.writeFileSync(sp, fs.readFileSync(sp, 'utf8').replace(/^- Risk:.*$/m, '- Risk: medium'));
+  for (const st of ['clarified', 'approved']) advanceChange(root, 'add-sharing', st);
+  planFiles(root, 'add-sharing');
+  write(root, 'add-sharing', 'tasks.md', '- [ ] 1.1 share link (REQ-TRIP-004)\n- [ ] 1.2 aipdk trace --change add-sharing (non-functional)\n\n## Evidence\n');
+  write(root, 'add-sharing', 'context.md', '## Relevant code\n- src/x.js\n');
+  advanceChange(root, 'add-sharing', 'planned');
+  const r = advanceChange(root, 'add-sharing', 'implementing', { date: '2026-10-17' });
+  assert.match(r.restorePoint, new RegExp(`^${sha} on main \\(\\d+ uncommitted`));
+  const status = fs.readFileSync(sp, 'utf8');
+  assert.match(restorePointOf(status), new RegExp(`^${sha} on main`));
+  assert.match(status, /- Branch:.*\r?\n- Restore point: /, 'placed after Branch');
+  const out = [];
+  main(['rollback', 'add-sharing', '--root', root], root, (l) => out.push(l));
+  const text = out.join('\n');
+  assert.match(text, /Code: revert the change commits/);
+  assert.match(text, new RegExp(`git log --oneline ${sha}\\.\\.HEAD`));
+  assert.match(text, /runs none of this/);
+
+  const plain = setup();
+  approvedChange(plain, 'fix-y', `## Why\nx\n\n- Spec impact: deltas\n\n${ROLLBACK}`);
+  const s2 = path.join(cdir(plain, 'fix-y'), 'STATUS.md');
+  fs.writeFileSync(s2, fs.readFileSync(s2, 'utf8').replace(/^- Restore point:.*\r?\n/m, '').replace(/^- Risk:.*$/m, '- Risk: medium'));
+  for (const st of ['clarified', 'approved']) advanceChange(plain, 'fix-y', st);
+  planFiles(plain, 'fix-y');
+  write(plain, 'fix-y', 'tasks.md', '- [ ] 1.1 x (REQ-TRIP-004)\n\n## Evidence\n');
+  write(plain, 'fix-y', 'context.md', '## Relevant code\n- src/x.js\n');
+  advanceChange(plain, 'fix-y', 'planned');
+  advanceChange(plain, 'fix-y', 'implementing');
+  assert.match(fs.readFileSync(s2, 'utf8'), /- Restore point: none — not a git repository/, 'an older STATUS without the field gets it');
+});
+
+test('v0.13.0: evidence gate — a FACT must cite something that exists; --apply demotes it to INFERRED', () => {
+  const root = setup();
+  const app = path.dirname(root);
+  assert.deepEqual(evidencePath('src/routes/trips.js:88; test "x"'), { path: 'src/routes/trips.js', line: 88 });
+  assert.equal(evidencePath('runs on Node.js 20'), null);
+  assert.equal(evidencePath('package.json').path, 'package.json');
+  fs.mkdirSync(path.join(app, 'src', 'routes'), { recursive: true });
+  fs.writeFileSync(path.join(app, 'src', 'routes', 'trips.js'), Array(100).fill('x').join('\n'));
+  const bases = [app];
+  assert.equal(checkEvidence('src/routes/trips.js:88', bases).state, 'ok');
+  assert.equal(checkEvidence('src/routes/trips.js:188', bases).state, 'missing-line');
+  assert.equal(checkEvidence('src/routes/gone.js', bases).state, 'missing-file');
+  assert.equal(checkEvidence('commit 3f9a1c2', bases).state, 'external');
+  assert.equal(checkEvidence('seen it', bases).state, 'none');
+  const w = validateSpecs(root).warnings.join('\n');
+  assert.doesNotMatch(w, /REQ-TRIP-001: Source FACT/, 'trips.js:10 exists');
+  assert.match(w, /REQ-TRIP-003: Source FACT cites src\/routes\/export\.js, which does not exist/);
+  const dry = evidenceAudit(root);
+  assert.equal(dry.found.length, 1, dry.found.join('\n'));
+  assert.match(fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8'), /Source: FACT — src\/routes\/export\.js:4/, 'dry run writes nothing');
+  evidenceAudit(root, { apply: true, date: '2026-10-17' });
+  const spec = fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8');
+  assert.match(spec, /Source: INFERRED — src\/routes\/export\.js:4 \(demoted 2026-10-17: evidence cites src\/routes\/export\.js, which does not exist\)/);
+  assert.match(spec, /Source: FACT — src\/routes\/trips\.js:88/, 'supported FACT untouched');
+  assert.deepEqual(validateSpecs(root).errors, []);
+});
+
+test('v0.13.0: knowledge register — Known needs evidence, Unknown waits for it, resolve moves it', () => {
+  const root = setup();
+  const app = path.dirname(root);
+  fs.writeFileSync(path.join(app, 'wrangler.toml'), 'name = "trips"\n');
+  assert.throws(() => addKnown(root, 'The API runs on Workers'), /goes to Unknown/);
+  assert.throws(() => addKnown(root, 'The API runs on Workers', { evidence: 'src/worker.js' }), /does not exist/);
+  assert.equal(addKnown(root, 'The API runs on Cloudflare Workers', { evidence: 'wrangler.toml', date: '2026-10-17' }), 'K-001');
+  assert.equal(addUnknown(root, 'Is the D1 database backed up daily?', { why: 'restore point for migrations', how: 'ask the owner', date: '2026-10-17' }), 'U-001');
+  assert.equal(addUnknown(root, 'Who owns the | pipe?'), 'U-002');
+  assert.equal(resolveUnknown(root, 'U-001', { evidence: 'D-014', as: 'D1 is backed up daily', decision: true, date: '2026-10-18' }), 'K-002');
+  const reg = readRegister(root);
+  assert.deepEqual(reg.known.map((k) => [k.id, k.type]), [['K-001', 'FACT'], ['K-002', 'DECISION']]);
+  assert.match(reg.known[1].statement, /\(was U-001\)/);
+  assert.deepEqual(reg.unknown.map((u) => u.id), ['U-002']);
+  assert.deepEqual(validateRegister(root), { errors: [], warnings: [] });
+  fs.rmSync(path.join(app, 'wrangler.toml'));
+  assert.match(validateRegister(root).warnings.join('\n'), /K-001: evidence cites wrangler\.toml, which does not exist/);
+  evidenceAudit(root, { apply: true, date: '2026-10-19' });
+  const after = readRegister(root);
+  assert.deepEqual(after.known.map((k) => k.id), ['K-002']);
+  assert.ok(after.unknown.some((u) => /Cloudflare Workers \(was K-001\)/.test(u.question)), 'moved back to Unknown');
+  const p = path.join(root, 'KNOWLEDGE-REGISTER.md');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/\| K-002 \|([^|]*)\| D-014 \|/, '| K-002 |$1|  |'));
+  assert.match(validateRegister(root).errors.join('\n'), /K-002: Known without evidence/);
+  const out = [];
+  main(['unknown', '--root', root], root, (l) => out.push(l));
+  assert.match(out[0], /^Unknown: 2/);
+});
+
+test('v0.13.0: lessons — evidence required, filed by type, review due after N archived changes, Kit proposal', () => {
+  const root = setup();
+  assert.throws(() => addLesson(root, 'x', { type: 'mistake' }), /needs --evidence/);
+  assert.throws(() => addLesson(root, 'x', { type: 'oops', evidence: 'y' }), /--type must be/);
+  assert.equal(addLesson(root, 'Smoke checks skipped signed-in pages', { type: 'mistake', evidence: 'fix-trip-delete STATUS 2026-10-02', date: '2026-10-17' }), 'L-001');
+  assert.equal(addLesson(root, 'Ask the error code before api-design', { type: 'kit', evidence: 'add-sharing moved back', date: '2026-10-17' }), 'L-002');
+  assert.equal(addLesson(root, 'Export trips as PDF', { type: 'feature', evidence: 'owner request 2026-10-16', date: '2026-10-17' }), 'L-003');
+  const text = fs.readFileSync(path.join(root, 'LESSONS.md'), 'utf8');
+  assert.ok(text.indexOf('L-001') > text.indexOf('## Do not repeat') && text.indexOf('L-001') < text.indexOf('## Improvements'));
+  assert.ok(text.indexOf('L-002') > text.indexOf('## Kit improvements'));
+  assert.ok(text.indexOf('L-003') > text.indexOf('## Feature ideas') && text.indexOf('L-003') < text.indexOf('## Kit improvements'));
+  assert.deepEqual(validateLessons(root), { errors: [], warnings: [] });
+  for (let i = 1; i <= 5; i++) fs.mkdirSync(path.join(root, 'changes', 'archive', `2026-10-0${i}-c${i}`));
+  const r = lessonsReview(root);
+  assert.equal(r.since, 5); assert.equal(r.due, true);
+  assert.match(validateLessons(root).warnings.join('\n'), /review due — 5 change\(s\) archived/);
+  setLesson(root, 'L-001', 'applied', { destination: 'CLAUDE.md: smoke checks include a signed-in page' });
+  setLesson(root, 'L-002', 'approved', { destination: 'Kit proposal' });
+  setLesson(root, 'L-003', 'approved', { destination: 'change add-pdf-export' });
+  assert.equal(readLessons(root).entries.find((e) => e.id === 'L-001').fields.Destination, 'CLAUDE.md: smoke checks include a signed-in page');
+  assert.equal(lessonsReview(root).due, false, 'nothing left proposed');
+  markLessonsReviewed(root, '2026-10-17');
+  assert.equal(lessonsReview(root).since, 0);
+  const kit = kitProposal(root, 'trips');
+  assert.match(kit, /Kit improvement proposal — from trips/);
+  assert.match(kit, /L-002 Ask the error code before api-design/);
+  assert.doesNotMatch(kit, /L-003/);
+  const out = [];
+  main(['lessons', '--root', root], root, (l) => out.push(l));
+  assert.match(out[0], /^3 lesson\(s\): 0 proposed, 2 approved, 1 applied/);
 });

@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|mcp__.*context-mode.*__ctx_(execute|execute_file|batch_execute)",
         "hooks": [
           {
             "type": "command",

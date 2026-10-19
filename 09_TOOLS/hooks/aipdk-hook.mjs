@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code hooks for the Kit's non-negotiable rules (05_RULES/SPEC-CHANGE-CONTRACT.md §15).
 // Reads the hook event as JSON on stdin; prints a JSON decision on stdout (or nothing to allow).
-//   node aipdk-hook.mjs pre-bash   PreToolUse on Bash: production D1 needs the owner; no skipped git hooks; no force-push
+//   node aipdk-hook.mjs pre-bash   PreToolUse on Bash and context-mode ctx_execute/ctx_execute_file/ctx_batch_execute: production D1 needs the owner; no skipped git hooks; no force-push
 //   node aipdk-hook.mjs pre-edit   PreToolUse on Edit/Write/MultiEdit: INBOX.md only through `aipdk inbox`
 //   node aipdk-hook.mjs stop       Stop: no finishing a turn while a delivery root this session changed fails `aipdk validate`
 //   node aipdk-hook.mjs session-start   SessionStart (plugin): tell the agent where the Kit runtime and CLI are
@@ -14,9 +14,18 @@ import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange,
 const ask = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } });
 const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
 
-/** Bash commands the project rules never allow silently. */
-export function preBash(input) {
-  const cmd = String(input?.tool_input?.command ?? '');
+/**
+ * The command text a tool call will run: Bash `command`, or the code of a sandbox tool that runs it outside Bash
+ * (context-mode `ctx_execute` / `ctx_execute_file` `code`, `ctx_batch_execute` `commands[].command`).
+ */
+export function commandsOf(input) {
+  const ti = input?.tool_input ?? {};
+  const out = [ti.command, ti.code];
+  if (Array.isArray(ti.commands)) for (const c of ti.commands) out.push(typeof c === 'string' ? c : c?.command);
+  return out.filter((c) => c != null && c !== '').map(String);
+}
+
+function checkCommand(cmd) {
   if (/\bd1\b[^\n|;&]*--remote\b/.test(cmd) || /--remote\b[^\n|;&]*\bd1\b/.test(cmd))
     return ask('Production D1 (--remote): the project rules require the owner\'s explicit approval for this exact command. Show the owner what will run and take a restore point first.');
   if (/\bgit\b[^\n|;&]*\s--no-verify\b/.test(cmd) || /\bgit\b[^\n|;&]*\scommit\b[^\n|;&]*\s-n\b/.test(cmd) || /core\.hooksPath=/.test(cmd))
@@ -24,6 +33,12 @@ export function preBash(input) {
   if (/\bgit\b[^\n|;&]*\spush\b[^\n|;&]*(\s--force\b|\s-f\b|\s--force-with-lease\b)/.test(cmd))
     return deny('Force-push is not allowed. Pull, merge and push normally, or ask the owner.');
   return null;
+}
+
+/** Commands the project rules never allow silently, whichever tool runs them; a deny anywhere beats an ask. */
+export function preBash(input) {
+  const results = commandsOf(input).map(checkCommand).filter(Boolean);
+  return results.find((r) => r.hookSpecificOutput.permissionDecision === 'deny') ?? results[0] ?? null;
 }
 
 /** The owner's inbox is changed only through `aipdk inbox add|take|done`. */

@@ -24,6 +24,21 @@ test('pre-bash: production D1 asks the owner; skipped hooks and force-push are d
   assert.equal(bash('pnpm check'), null);
 });
 
+test('pre-bash: the same rules hold for commands run through context-mode sandbox tools', () => {
+  const decision = (tool_input) => preBash({ tool_input })?.hookSpecificOutput.permissionDecision ?? null;
+  assert.equal(decision({ language: 'shell', code: 'git push --force origin main' }), 'deny');
+  assert.equal(decision({ language: 'shell', code: 'npx wrangler d1 execute x --remote --command "select 1"' }), 'ask');
+  assert.equal(decision({ path: 'log.txt', language: 'shell', code: 'git commit --no-verify -m x' }), 'deny');
+  assert.equal(decision({ commands: [{ label: 'ok', command: 'pnpm check' }, { label: 'push', command: 'git push -f' }], queries: ['x'] }), 'deny');
+  assert.equal(decision({ commands: [{ label: 'd1', command: 'wrangler d1 migrations apply db --remote' }, { label: 'push', command: 'git push --force' }] }), 'deny');
+  assert.equal(decision({ commands: ['wrangler d1 execute db --remote'] }), 'ask');
+  assert.equal(decision({ language: 'javascript', code: 'console.log(1)' }), null);
+  assert.equal(decision({ commands: [{ label: 'ok', command: 'pnpm check' }] }), null);
+  const matcher = new RegExp(`^(?:${JSON.parse(fs.readFileSync(new URL('../04_TEMPLATES/claude-hooks.json', import.meta.url), 'utf8')).hooks.PreToolUse[0].matcher})$`);
+  for (const t of ['Bash', 'mcp__plugin_context-mode_context-mode__ctx_execute', 'mcp__context-mode__ctx_execute_file', 'mcp__plugin_context-mode_context-mode__ctx_batch_execute']) assert.ok(matcher.test(t), t);
+  for (const t of ['mcp__plugin_context-mode_context-mode__ctx_search', 'Read', 'mcp__other__execute']) assert.ok(!matcher.test(t), t);
+});
+
 test('pre-edit: INBOX.md only through the CLI', () => {
   assert.equal(preEdit({ tool_input: { file_path: 'C:/Prj/Prj-Ma-wt/INBOX.md' } }).hookSpecificOutput.permissionDecision, 'deny');
   assert.equal(preEdit({ tool_input: { file_path: 'C:/x/README.md' } }), null);

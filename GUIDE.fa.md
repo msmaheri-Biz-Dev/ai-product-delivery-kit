@@ -440,4 +440,8 @@ schtasks /Create /F /SC MINUTE /MO 1 /IT /TN "AIPDK watch" /TR "conhost.exe --he
 **skillها را چطور تغییر دهم؟**
 فقط فایل‌های `02_SKILLS/` را ویرایش کنید، سپس `node 09_TOOLS/build.mjs` و `node 09_TOOLS/validate.mjs` را اجرا کنید. فایل‌های `08_ADAPTERS/CLAUDE_CODE_LAYER/` خودکار ساخته می‌شوند. دستی ویرایششان نکنید.
 
+## ۱۱. مقایسه با روش‌های دیگر
+
+مقایسهٔ AIPDK با OpenSpec، Spec Kit، Kiro، Tessl و BMAD Method در چرخهٔ کار، نگهداری spec، کنترل انسانی، اجرای خودکار قواعد، کار چنداپی و جامعه، با جدول کامل و راهنمای انتخاب: [`COMPARISON.fa.md`](COMPARISON.fa.md). نسخهٔ تصویری: [صفحهٔ مقایسه](https://claude.ai/artifact/HSzJaFnBYrwLm8txqsJ39M) (خصوصی؛ فقط با اشتراک‌گذاری مالک باز می‌شود).
+
 </div>

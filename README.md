@@ -2,7 +2,7 @@
 
 Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
-**فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md)
+**فارسی:** [راهنمای استفاده](GUIDE.fa.md) · [راهنمای نصب](INSTALL.fa.md) · [مقایسه با OpenSpec، Spec Kit، Kiro، Tessl و BMAD](COMPARISON.fa.md)
 
 Reusable operating kit for building software and AI/RAG products with coding agents (Claude Code and Codex): 26 executable skills organised by the product lifecycle, dependency-aware workflows, human gates for risk, and an on-disk spec/change layer so every piece of work has a place, a state and a verified behavior baseline.
 

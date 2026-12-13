@@ -35,7 +35,11 @@ Common protocol §4 applies.
 3. Select test levels deliberately: unit, component, contract, integration, end-to-end, exploratory, performance/security.
 4. Define deterministic test data and environment assumptions; avoid production personal data unless explicitly authorized.
 5. Execute tests and record reproducible failures with expected/actual evidence.
-6. Assess regression surface and run targeted plus necessary broader suites.
+6. **Test budget.** Assess the regression surface, then spend test time in this order:
+   - **While working:** only the tests of the behavior being changed (one file, one title filter, one browser or device project). After a fix, rerun what failed, not everything.
+   - **Full suite once,** when the change is finished and before the owner is asked to approve the release, in the background, while other work that does not touch the code goes on. It counts only for the code it ran on: record the commit and the result in Evidence. Code changed after it → rerun the affected tests; run everything again only when the change reaches shared code (data layer, auth, routing, build or test setup) or the project rules ask for it.
+   - **Flaky test** (passes and fails on the same code): repeat it at most three times to confirm it is flaky, and look for the cause once, for at most about ten minutes. Not found → record it (`aipdk unknown add`, and under Skipped / Flaky / Blocked in the results) and go on. Two exceptions, where the cause must be found before release: the test covers the behavior of this very change, or it guards data, money, security or permissions. Never make it pass by raising a timeout, adding retries or deleting it without saying so.
+   - **Slow suite** (the full run takes more than about five minutes, or testing took longer than building): say so in the report with the minutes, and propose a separate change to speed it up.
 7. Check NFRs with appropriate measurements rather than functional proxies.
 8. Summarize residual risk, skipped tests, flaky tests, and release recommendation.
 9. **Traceability:** name tests after the requirement they prove (`REQ-<CODE>-<NNN>: …`); in an existing codebase, add the ids to every test this change adds or touches (title or a comment beside it), without renaming unrelated tests. Run `aipdk trace --change <id>` and either test every uncovered scenario of the change's capabilities or record it in `delivery/test-exemptions.md` with a reason. A coverage map written only as prose in `tasks.md` does not count.
@@ -44,7 +48,7 @@ Common protocol §4 applies.
 ## 10. Decision Rules
 Common protocol §5 applies, plus:
 
-A failing critical scenario is not waived by overall pass rate. Test gaps are explicit residual risk.
+A failing critical scenario is not waived by overall pass rate, nor by the test budget: the budget limits repetition, never coverage. Test gaps are explicit residual risk.
 
 ## 11. Evidence & Assumption Rules
 Common protocol §6 applies.

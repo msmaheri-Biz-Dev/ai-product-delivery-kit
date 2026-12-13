@@ -60,6 +60,7 @@ Next workflow skill.
 - Active changes: <id — stage — next action>   (from aipdk list)
 - Repository state: <branch, uncommitted?, pushed?, deployed?>
 - Done this session: <change ids / artifacts, with paths>
+- Last full test run: <commit, result, minutes; or "not run"> — the next session does not repeat it while the code is the same
 - Do not assume: <traps, partial work, flaky checks>
 ```
 Written into the project's handoff file (as mapped by `project-bootstrap`), newest entry at the top.

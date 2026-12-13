@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.13.2
+# AI Product Delivery Kit v0.13.3
 
 Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
@@ -215,6 +215,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.13.3 — Test budget
+- Only the affected tests while working, the full suite once before release, a cap on repeating flaky tests; the handoff carries the last full run.
 
 ## v0.13.2 — Field fixes
 - `known add`, `unknown resolve` and `lessons add` read `--evidence` and their other values again; a hook warns the agent when code changes with no open change.

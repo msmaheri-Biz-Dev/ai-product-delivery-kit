@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.13.4
+# AI Product Delivery Kit v0.13.5
 
 Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
@@ -215,6 +215,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.13.5 — Owner's acts and coding too early
+- A gate that waits for the owner's export or backup is not closed by his release order; a hook warns when code changes before the change is at `implementing`.
 
 ## v0.13.4 — Gates need the owner's words
 - `advance` refuses a stage while an owner gate is closed without his words or a decision id; gate lines with notes are no longer skipped.

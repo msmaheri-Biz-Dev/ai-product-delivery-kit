@@ -117,6 +117,7 @@ Every change says how it is undone, before the owner approves it.
 ```
 - `open`: no agreed handling yet. `planned`: the owner agreed how it will be resolved (e.g. "regression test proves 404 before deploy"); it must become `resolved` before `shipped`. `resolved`: evidence exists. `accepted`: risk knowingly taken.
 - **The owner's words.** A gate that is the owner's decision (his approval, or any `accepted`) is closed only with what he said after he saw what he approves: `— owner <date> «his words», shown: <summary | screenshots | SQL>`, or the decision id (`D-<n>`). `aipdk advance` refuses `approved` and later stages without it. An order to start, to make a change or to continue is not an approval, and words he did not say are never written: no answer yet means the gate is `open` (or `planned` when it is decided later). The tool checks that words are there, not that they answer the gate; the next report to the owner therefore names the gates closed and the words used.
+- **The owner's own acts.** A gate that waits for something the owner does himself (an export or backup on his phones, a check on a device) gets its own question before the release question, and is closed with his answer to that question. «Publish it» is not that answer, even when the message reminded him. A closed gate whose text says the condition was not confirmed, or a FATAL export/backup gate that carries only his release order, is a validation error: it stays `planned`, and `planned` blocks `shipped`. Ask before deploying, not after.
 - A closed gate whose text says it is still owed, and a line in `gates.md` that cannot be read as a gate, are validation errors. A note after the state or the severity (`[resolved 2026-12-09: …]`, `FATAL (F1):`) is allowed; `- [open] G6 update …` is a note of G6.
 - `planned` and `resolved` on a FATAL gate need the owner's explicit approval of the handling, recorded in one line; they do **not** need a named risk acceptance.
 - `accepted` on a FATAL gate (going ahead without full mitigation) requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in the project's decision log (§12).
@@ -179,7 +180,7 @@ Some rules are too important to rely on an agent remembering them. In Claude Cod
 - a Bash command on a production D1 database (`--remote`) always asks the owner;
 - `--no-verify`, an empty `core.hooksPath` and force-push are refused;
 - `INBOX.md` is edited only through `aipdk inbox add|take|done`;
-- code that changes while its delivery root has no open change gets a warning to the agent, once per session and commit, and is never blocked (documents, `delivery/`, `docs/` and settings do not count; edits made by scripts are seen at the next command through `git status`);
+- code that changes while its delivery root has no open change gets a warning to the agent, once per session and commit, and is never blocked (documents, `delivery/`, `docs/` and settings do not count; edits made by scripts are seen at the next command through `git status`). The same warning comes when the change the branch names, or else every open change, is not at `implementing` yet;
 - a turn cannot end while a delivery root with uncommitted changes fails `aipdk validate` (errors only; blocks once per turn).
 Where hooks are not enabled, the same rules hold as written rules.
 

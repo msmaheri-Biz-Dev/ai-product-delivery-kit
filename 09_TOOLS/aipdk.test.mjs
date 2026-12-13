@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS, parseGates, unreadGates, gatesWithoutOwnerWords, openItems } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS, parseGates, unreadGates, gatesWithoutOwnerWords, gatesNotConfirmed, openItems } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -870,4 +870,20 @@ test('v0.13.4: gates with notes are read, unread lines and "still owed" are erro
   assert.throws(() => advanceChange(root, 'quick', 'approved'), /G1 \(resolved\) closed without the owner's words/);
   gates('- [resolved] G1 QUALITY: proposal approved by owner — owner 2026-12-13 «بله، تأیید است», shown: summary\n');
   assert.equal(advanceChange(root, 'quick', 'approved').to, 'approved');
+});
+
+test('v0.13.5: a gate is not closed while its condition is unconfirmed, nor by the release order', () => {
+  const bad = (l) => gatesNotConfirmed(parseGates(`- ${l}\n`)).length;
+  assert.equal(bad('[resolved 2026-12-13: owner was asked twice, then said «بله، منتشر کن»; the exports themselves were not confirmed in words] G3 FATAL: «خروجی اکسل» on both phones before the release'), 1);
+  assert.equal(bad('[resolved] G3 QUALITY: owner exports both phones (owner answered «منتشر کن»; the exports were not confirmed separately)'), 1);
+  assert.equal(bad('[resolved 2026-12-13: owner «بله، منتشر کن»] G3 FATAL: «خروجی اکسل» on both phones before the release'), 1, 'the admission left out');
+  assert.equal(bad('[resolved 2026-12-13: owner «خروجی هر دو گوشی را گرفتم»] G3 FATAL: «خروجی اکسل» on both phones before the release'), 0);
+  assert.equal(bad('[planned] G3 FATAL: «خروجی اکسل» on both phones before the release'), 0);
+  assert.equal(bad('[resolved] G2 QUALITY: screenshots approved by the owner — owner «بله، منتشر کن»'), 0);
+  assert.equal(bad('[resolved] G2 FATAL: owner approved («Approve and ship»); export endpoint never returns private rows, API test'), 0);
+  assert.equal(bad('[resolved] G4 FATAL: a login whose e-mail is not verified gets 401, test'), 0);
+  const root = initRoot(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-gc-')), 'delivery'));
+  newChange(root, 'quick', { risk: 'low', light: true, noSpecImpact: true });
+  fs.writeFileSync(path.join(root, 'changes', 'quick', 'gates.md'), '- [resolved: owner «منتشر کن»] G1 FATAL: owner exports both phones before the release\n');
+  assert.ok(validateChange(root, 'quick').errors.some((e) => /G1: resolved, but the owner has not confirmed/.test(e)));
 });

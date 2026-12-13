@@ -3,7 +3,7 @@
 // Reads the hook event as JSON on stdin; prints a JSON decision on stdout (or nothing to allow).
 //   node aipdk-hook.mjs pre-bash   PreToolUse on Bash and context-mode ctx_execute/ctx_execute_file/ctx_batch_execute: production D1 needs the owner; no skipped git hooks; no force-push
 //   node aipdk-hook.mjs pre-edit   PreToolUse on Edit/Write/MultiEdit: INBOX.md only through `aipdk inbox`
-//   both pre-* modes also warn (never block) when code changes while no change is open
+//   both pre-* modes also warn (never block) when code changes while no change is open, or before the open change is at implementing
 //   node aipdk-hook.mjs stop       Stop: no finishing a turn while a delivery root this session changed fails `aipdk validate`
 //   node aipdk-hook.mjs session-start   SessionStart (plugin): tell the agent where the Kit runtime and CLI are
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
-import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange, activeChanges } from '../aipdk.mjs';
+import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange, activeChanges, parseStatus } from '../aipdk.mjs';
 
 const ask = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } });
 const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
@@ -59,37 +59,52 @@ const isCode = (rel) => !!rel && !/^(\.\.|delivery\/|docs\/|\.claude\/|\.git|\.v
 const slash = (p) => p.replace(/\\/g, '/');
 
 /** Uncommitted code files of the app around a delivery root; null when git cannot tell or a change was just archived with them. */
-export function uncommittedCode(root) {
+export function uncommittedCode(root, { archiving = true } = {}) {
   const tree = path.dirname(root);
   const out = git(tree, ['status', '--porcelain', '-z', '--', '.']);
   if (out == null) return null;
   const prefix = (git(tree, ['rev-parse', '--show-prefix']) ?? '').trim();
   const rels = out.split('\0').filter((l) => /^[ MADRCU?!]{2} /.test(l)).map((l) => l.slice(3)).map((f) => (f.startsWith(prefix) ? f.slice(prefix.length) : f));
-  if (rels.some((f) => f.startsWith('delivery/changes/'))) return null; // a change is being archived or removed in the same commit
+  if (archiving && rels.some((f) => f.startsWith('delivery/changes/'))) return null; // a change is being archived or removed in the same commit
   return rels.filter(isCode);
 }
 
 /** One warning per session, branch and commit; the state is a small file in the temp folder. */
-function warnedOnce(session, root, stateDir) {
+function warnedOnce(session, root, stateDir, kind = '') {
   const head = `${(git(path.dirname(root), ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '').trim()}@${(git(path.dirname(root), ['rev-parse', 'HEAD']) ?? '').trim()}`;
-  const file = path.join(stateDir, `aipdk-no-change-${createHash('sha1').update(`${session}|${root}|${head}`).digest('hex').slice(0, 16)}`);
+  const file = path.join(stateDir, `aipdk-no-change-${createHash('sha1').update(`${session}|${root}|${head}${kind && `|${kind}`}`).digest('hex').slice(0, 16)}`);
   if (fs.existsSync(file)) return true;
   try { fs.writeFileSync(file, ''); } catch { /* cannot remember: warn anyway */ }
   return false;
 }
 
+const EARLY = ['proposed', 'clarified', 'approved', 'planned'];
+/** The open change this code belongs to, when it is not at implementing yet: the one the branch names, else only if every open change is that early. */
+function earlyChange(root, open) {
+  const stageOf = (id) => { try { return parseStatus(fs.readFileSync(path.join(root, 'changes', id, 'STATUS.md'), 'utf8')).stage; } catch { return null; } };
+  const branch = (git(path.dirname(root), ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '').trim();
+  const mine = open.filter((id) => branch === id || branch.endsWith(`/${id}`));
+  const list = (mine.length ? mine : open).map((id) => ({ id, stage: stageOf(id) }));
+  return list.every((c) => EARLY.includes(c.stage)) ? list[0] : null;
+}
+
 /**
- * Code changes while the app's delivery root has no open change: tell the agent once, and let the tool run. With an Edit or
+ * Code changes while the app's delivery root has no open change, or before its change is at implementing: tell the agent once, and let the tool run. With an Edit or
  * Write the file decides; with a command, the uncommitted files do, so edits made by scripts are seen at the next command.
  */
 export function noChangeWarning(input, { stateDir = os.tmpdir() } = {}) {
   const p = input?.tool_input?.file_path;
   const cwd = input?.cwd ?? process.cwd();
   const root = findRoot(p ? path.dirname(path.resolve(cwd, String(p))) : cwd);
-  if (!root || activeChanges(root).length) return null;
-  const code = p ? [slash(path.relative(path.dirname(root), path.resolve(cwd, String(p))))].filter(isCode) : uncommittedCode(root);
-  if (!code?.length || warnedOnce(input?.session_id ?? '', root, stateDir)) return null;
-  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AIPDK: code is changing (${code.slice(0, 3).join(', ')}${code.length > 3 ? `, +${code.length - 3} more` : ''}) but ${root} has no open change. Create it now, before more code: aipdk new <id> (--light for a small one), then the proposal, acceptance criteria and gates, and the owner's approval. If the code already exists, write them from it and say so in the STATUS log. Only a typo, format, dependency or docs fix goes without a change (commit with "no-change: <reason>").` } };
+  if (!root) return null;
+  const open = activeChanges(root);
+  const early = open.length ? earlyChange(root, open) : null;
+  if (open.length && !early) return null;
+  const code = p ? [slash(path.relative(path.dirname(root), path.resolve(cwd, String(p))))].filter(isCode) : uncommittedCode(root, { archiving: !early });
+  if (!code?.length || warnedOnce(input?.session_id ?? '', root, stateDir, early ? `${early.id}:early` : '')) return null;
+  const files = `${code.slice(0, 3).join(', ')}${code.length > 3 ? `, +${code.length - 3} more` : ''}`;
+  if (early) return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AIPDK: code is changing (${files}) but change "${early.id}" is still at "${early.stage}". Before more code: ${['proposed', 'clarified'].includes(early.stage) ? "the owner's approval, then " : ''}write tasks.md and context.md, then aipdk advance ${early.id} ${early.stage === 'planned' ? '' : 'planned, then '}implementing, which records the restore point. If code was already written, say so in the STATUS log. Code of another change or a throwaway spike: go on.` } };
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AIPDK: code is changing (${files}) but ${root} has no open change. Create it now, before more code: aipdk new <id> (--light for a small one), then the proposal, acceptance criteria and gates, and the owner's approval. If the code already exists, write them from it and say so in the STATUS log. Only a typo, format, dependency or docs fix goes without a change (commit with "no-change: <reason>").` } };
 }
 
 /** Delivery roots under cwd (a workspace's members, or the nearest root) that have uncommitted changes. */

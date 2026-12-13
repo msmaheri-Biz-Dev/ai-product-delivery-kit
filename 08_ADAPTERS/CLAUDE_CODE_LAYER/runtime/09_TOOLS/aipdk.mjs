@@ -144,6 +144,20 @@ const OWNER_WORDS = /(\bowner\b|مالک)[^«"“\n]{0,80}[«"“][^»"”]{2,}[
 const OWNER_DECIDES = /(approv|accept|confirm)[^.;]{0,60}\bowner\b|\bowner\b[^.;]{0,40}(approv|accept|confirm)|(تأیید|پذیرش)[^.;]{0,40}مالک/i;
 /** Closed gates that are the owner's decision but carry neither his words nor a decision id. */
 export const gatesWithoutOwnerWords = (gates) => gates.filter((g) => isClosed(g) && (g.state === 'accepted' || OWNER_DECIDES.test(`${g.note} ${g.text}`)) && !OWNER_WORDS.test(`${g.note} ${g.text}`));
+/** The gate's own text admits that the owner's answer or action is missing. */
+const UNMET = /\b(?:was|were|is|are|has|have)(?: been)? (?:not|never)(?: \w+){0,2} (?:confirmed|answered|taken|met)\b|(?:تأیید|انجام|گرفته) نشده/i;
+/** Something the owner does himself before the release: an export or backup on his own devices. */
+const OWNER_ACTS = /\bowner\b[^.;]{0,60}\b(?:exports?|backs? up|takes? (?:an? )?(?:export|backup))\b|\b(?:exports?|backups?)\b[^.;]{0,60}\bphones?\b|(?:خروجی|پشتیبان)[^.;]{0,60}(?:\bphones?\b|گوشی|مالک)/i;
+const RELEASE_ORDER = /منتشر|انتشار|بفرست|\b(?:publish|release|ship|deploy|go ahead)\b/i;
+const ownerSaid = (t) => [...t.matchAll(/(?:\bowner\b|مالک)[^«"“\n]{0,80}[«"“]([^»"”]{2,})[»"”]/gi)].map((m) => m[1]);
+/** Closed gates whose condition was not confirmed: the text says so, or a FATAL gate waits for the owner's act and only his release order is recorded. */
+export const gatesNotConfirmed = (gates) => gates.filter((g) => {
+  if (!isClosed(g)) return false;
+  const t = `${g.note} ${g.text}`;
+  if (UNMET.test(t) && /\bowner\b|مالک/i.test(t)) return true;
+  const said = ownerSaid(t);
+  return g.state === 'resolved' && g.sev === 'FATAL' && OWNER_ACTS.test(t) && said.length > 0 && said.every((w) => RELEASE_ORDER.test(w));
+});
 export const parseClarifications = (text) => parseItems(text, /^- \[(\w+)\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):/).map((m) => ({ state: m[1], id: m[2], cls: m[3] }));
 
 // ---------- root discovery ----------
@@ -285,6 +299,7 @@ export function validateChange(root, id, { asStage } = {}) {
   gates.filter((g) => !['open', 'planned', 'resolved', 'accepted'].includes(g.state)).forEach((g) => E(`${g.id}: state must be open|planned|resolved|accepted`));
   unreadGates(c.gates).forEach((l) => E(`gates.md: not read as a gate, so nothing checks it: "${l.trim().slice(0, 90)}" — write "- [open|planned|resolved|accepted] G<n> FATAL|QUALITY: …"`));
   gates.filter((g) => isClosed(g) && /still (owed|open|pending|needed)|not yet (shown|approved|done|checked)|هنوز (لازم|مانده|باز)/i.test(`${g.note} ${g.text}`)).forEach((g) => E(`${g.id}: ${g.state}, but its own text says it is still owed — a gate decided later is "planned"`));
+  gatesNotConfirmed(gates).forEach((g) => E(`${g.id}: ${g.state}, but the owner has not confirmed its condition (his release order is not that). Ask him about this condition alone, for example "have you taken the export on both phones?", and record: owner <date> «his answer». Until then it is "planned"; do not only reword the note`));
   if (c.gates != null && !gates.length && !/none identified/i.test(c.gates)) W('gates.md lists no gates (write "- none identified — <reason>" if intentional)');
   if (at('approved')) gates.filter((g) => g.state === 'open').forEach((g) => E(`approved+ with open gate ${g.id} (${g.sev})`));
   if (at('shipped')) gates.filter((g) => g.state === 'planned').forEach((g) => E(`shipped+ with gate ${g.id} still planned — resolve it first`));

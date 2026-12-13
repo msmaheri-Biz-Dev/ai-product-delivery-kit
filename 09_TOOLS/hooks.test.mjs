@@ -186,6 +186,17 @@ test('code without an open change: warned once per session and commit, never blo
   g('commit', '-qam', 'y');
   assert.ok(edit('src/a.ts', 's1'), 'new commit: warned again');
   newChange(root, 'do-it', { risk: 'low' });
-  assert.equal(edit('src/a.ts', 's3'), null, 'a change is open');
+  const stage = (id, s) => { const f = path.join(root, 'changes', id, 'STATUS.md'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^- Stage:.*$/m, `- Stage: ${s}`)); };
+  assert.match(edit('src/a.ts', 's3').hookSpecificOutput.additionalContext, /"do-it" is still at "proposed".*owner's approval/);
+  assert.equal(edit('src/a.ts', 's3'), null, 'once');
+  fs.writeFileSync(path.join(app, 'src', 'a.ts'), '3');
+  stage('do-it', 'approved');
+  assert.match(cmd('s5').hookSpecificOutput.additionalContext, /src\/a\.ts.*"do-it" is still at "approved"/, 'seen although delivery/changes is uncommitted too');
+  stage('do-it', 'implementing');
+  assert.equal(edit('src/a.ts', 's6'), null, 'the change is being implemented');
+  newChange(root, 'next-one', { risk: 'low' });
+  assert.equal(edit('src/a.ts', 's6'), null, 'another change is being implemented');
+  g('switch', '-qc', 'change/next-one');
+  assert.match(edit('src/a.ts', 's6').hookSpecificOutput.additionalContext, /"next-one" is still at/, 'the branch names the change');
   assert.equal(noChangeWarning({ session_id: 's4', cwd: os.tmpdir(), tool_input: { command: 'ls' } }, { stateDir }), null, 'no delivery root');
 });

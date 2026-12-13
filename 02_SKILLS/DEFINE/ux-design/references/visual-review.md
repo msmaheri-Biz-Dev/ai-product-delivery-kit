@@ -4,7 +4,7 @@ A visual claim without a screenshot is an assumption. This review runs before de
 
 ## 1. Capture
 - Tool: Playwright, the host's browser, or any headless browser against the dev server or preview deploy. Mock the API when real data or a session is not available, and say so in Evidence.
-- Widths: **390px** (phone) and **1440px** (desktop); add 768px when tablets matter.
+- Widths: **390px** (phone) and **1440px** (desktop); on desktop also **1280px** (a 1920px screen at 150% scaling) or the owner's own width when known, with side panels open; add 768px when tablets matter.
 - Themes: light and dark. Direction: the product's (RTL for Persian products).
 - States: every changed screen in its normal state plus empty, loading, error, long text, and many items; interactive states (hover, focus, open menu) when the change touches them.
 - Budget: only changed screens and states; scale screenshots down; reuse a saved capture script so later changes rerun it instead of rebuilding it.

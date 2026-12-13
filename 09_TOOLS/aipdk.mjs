@@ -301,7 +301,7 @@ export function validateChange(root, id, { asStage } = {}) {
   gates.filter((g) => isClosed(g) && /still (owed|open|pending|needed)|not yet (shown|approved|done|checked)|هنوز (لازم|مانده|باز)/i.test(`${g.note} ${g.text}`)).forEach((g) => E(`${g.id}: ${g.state}, but its own text says it is still owed — a gate decided later is "planned"`));
   gatesNotConfirmed(gates).forEach((g) => E(`${g.id}: ${g.state}, but the owner has not confirmed its condition (his release order is not that). Ask him about this condition alone, for example "have you taken the export on both phones?", and record: owner <date> «his answer». Until then it is "planned"; do not only reword the note`));
   if (c.gates != null && !gates.length && !/none identified/i.test(c.gates)) W('gates.md lists no gates (write "- none identified — <reason>" if intentional)');
-  if (at('approved')) gates.filter((g) => g.state === 'open').forEach((g) => E(`approved+ with open gate ${g.id} (${g.sev})`));
+  if (at('approved')) gates.filter((g) => g.state === 'open').forEach((g) => E(`approved+ with open gate ${g.id} (${g.sev}) — once the owner agreed how and when it is decided (screenshots, a check after coding), it is "planned"`));
   if (at('shipped')) gates.filter((g) => g.state === 'planned').forEach((g) => E(`shipped+ with gate ${g.id} still planned — resolve it first`));
 
   // rollback (contract §5a): medium/high risk needs a plan before approval; the restore point is recorded at implementing
@@ -833,6 +833,8 @@ export const LESSONS = 'LESSONS.md';
 export const LESSON_TYPES = { mistake: 'Do not repeat', improvement: 'Improvements', feature: 'Feature ideas', kit: 'Kit improvements' };
 export const LESSON_STATES = ['proposed', 'approved', 'applied', 'validated', 'rejected', 'retired'];
 const LESSON_HEAD = /^### (L-\d{3,}) (\d{4}-\d{2}-\d{2}) \[([\w-]+)\] (.+?)\s*$/;
+/** Lines that name a lesson but are not its heading: nothing lists, counts or reviews them. */
+const LESSON_LIKE = /^(?:[-*]|#{1,6})\s+[*`]*(L-\d+)\b/;
 const DEFAULT_REVIEW_EVERY = 5;
 
 export function readLessons(root) {
@@ -851,7 +853,7 @@ export function readLessons(root) {
   let every = Number(/^- Review every:\s*(\d+)/m.exec(clean)?.[1]) || DEFAULT_REVIEW_EVERY;
   try { every = Number(JSON.parse(fs.readFileSync(path.join(root, 'aipdk.json'), 'utf8')).lessonsReviewEvery) || every; } catch { /* no override */ }
   const lastReview = /^- Last review:\s*(\d{4}-\d{2}-\d{2})/m.exec(clean)?.[1] ?? null;
-  return { text, entries: entries.map((e) => ({ ...e, status: e.fields.Status ?? '', evidence: e.fields.Evidence ?? '' })), every, lastReview };
+  return { text, entries: entries.map((e) => ({ ...e, status: e.fields.Status ?? '', evidence: e.fields.Evidence ?? '' })), unread: lines(clean).filter((l) => !LESSON_HEAD.test(l)).map((l) => LESSON_LIKE.exec(l)?.[1]).filter(Boolean), every, lastReview };
 }
 
 /** Archived changes since the last review; the review is due once they reach "Review every". */
@@ -860,7 +862,7 @@ export function lessonsReview(root) {
   if (!l) return null;
   const since = listDirs(path.join(root, 'changes', 'archive')).map((d) => /^(\d{4}-\d{2}-\d{2})-/.exec(d)?.[1]).filter((d) => d && (!l.lastReview || d > l.lastReview)).length;
   const open = l.entries.filter((e) => e.status === 'proposed');
-  return { since, every: l.every, lastReview: l.lastReview, due: since >= l.every && open.length > 0, open, entries: l.entries };
+  return { since, every: l.every, lastReview: l.lastReview, due: since >= l.every && open.length + l.unread.length > 0, open, unread: l.unread, entries: l.entries };
 }
 
 export function addLesson(root, title, { type, evidence, observation = '', factor = '', proposal = '', check = '', date = today() } = {}) {
@@ -870,7 +872,7 @@ export function addLesson(root, title, { type, evidence, observation = '', facto
   const file = path.join(root, LESSONS);
   const text = read(file);
   if (text == null) throw new Error(`no ${LESSONS} in ${root} — run "aipdk init" (it adds the missing project files)`);
-  const id = nextId('L', (readLessons(root)?.entries ?? []).map((e) => e.id));
+  const id = nextId('L', [...(readLessons(root)?.entries ?? []).map((e) => e.id), ...(readLessons(root)?.unread ?? [])]);
   const eol = eolOf(text);
   const block = [`### ${id} ${date} [${type}] ${title.trim()}`, `- Observation (expected vs actual): ${observation}`, `- Evidence: ${evidence}`, `- Contributing factor: ${factor}`,
     `- Proposed change and expected effect: ${proposal}`, `- How we will know it worked: ${check}`, '- Status: proposed', '- Destination:', ''];
@@ -912,6 +914,12 @@ export function markLessonsReviewed(root, date = today()) {
   fs.writeFileSync(file, /^- Last review:.*$/m.test(t) ? t.replace(/^- Last review:.*$/m, line) : t.replace(/^(# .*)$/m, `$1${eolOf(t)}${eolOf(t)}${line}`));
 }
 
+/** One line for the owner when a review is due, else null. */
+export function reviewDueLine(root) {
+  const r = lessonsReview(root);
+  return r?.due ? `TELL THE OWNER in the report: a lessons review is due — ${r.open.length + r.unread.length} lesson(s) waiting, ${r.since} change(s) archived since ${r.lastReview ?? 'the start'}; offer it (knowledge skill, review mode)` : null;
+}
+
 /** Approved Kit lessons as one proposal block for the Kit Maintainer (human-roles.md). */
 export function kitProposal(root, project = path.basename(path.dirname(root))) {
   const kit = (readLessons(root)?.entries ?? []).filter((e) => e.type === 'kit' && e.status === 'approved');
@@ -932,8 +940,9 @@ export function validateLessons(root) {
     if (!filled(e.evidence)) errors.push(`${LESSONS} ${e.id}: no Evidence — a lesson must point at what happened`);
     if (['applied', 'validated'].includes(e.status) && !filled(e.fields.Destination)) warnings.push(`${LESSONS} ${e.id}: ${e.status} but no Destination (which rule, change or Kit proposal)`);
   }
+  if (l.unread.length) warnings.push(`${LESSONS}: ${l.unread.join(', ')} not read as lessons, so nothing lists or reviews them — write each as "### L-<NNN> <date> [mistake|improvement|feature|kit] <title>" with Evidence, Status and Destination lines (aipdk lessons add does it)`);
   const r = lessonsReview(root);
-  if (r.due) warnings.push(`${LESSONS}: review due — ${r.since} change(s) archived since ${r.lastReview ?? 'the start'} (every ${r.every}) with ${r.open.length} proposed lesson(s); run the knowledge skill's review mode with the owner`);
+  if (r.due) warnings.push(`${LESSONS}: review due — ${r.since} change(s) archived since ${r.lastReview ?? 'the start'} (every ${r.every}) with ${r.open.length + r.unread.length} proposed lesson(s); run the knowledge skill's review mode with the owner`);
   return { errors, warnings };
 }
 
@@ -1429,6 +1438,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       out(`${r.entries.length} lesson(s): ${LESSON_STATES.map((st) => `${by(st)} ${st}`).join(', ')}`);
       out(`review: ${r.since} change(s) archived since ${r.lastReview ?? 'the start'} (every ${r.every})${r.due ? ' — DUE: run the knowledge skill\'s review mode with the owner' : ''}`);
       r.open.forEach((e) => out(`  ${e.id} [${e.type}] ${e.title}`));
+      if (r.unread.length) out(`not read (wrong format, see aipdk validate): ${r.unread.join(', ')}`);
       return 0;
     }
     case 'note': {
@@ -1495,6 +1505,8 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
       const r = archiveChange(root, a._[1], { apply: !!a.apply, abandon: !!a.abandon, date: a.date });
       r.plan.forEach((p) => out(`  ${p}`));
       out(r.applied ? 'applied' : 'dry run — re-run with --apply to write');
+      const due = r.applied ? reviewDueLine(root) : null;
+      if (due) out(due);
       return 0;
     }
     default: out(`unknown command "${cmd}"\n\n${HELP}`); return 2;

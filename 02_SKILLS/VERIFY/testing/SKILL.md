@@ -61,7 +61,7 @@ TEST-PLAN/RESULTS with traceability, evidence, defects, residual risk, recommend
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:
 
-Critical requirements covered; negative/security paths included; failures reproducible; residual risk visible.
+Critical requirements covered; every check and suite reports how many files or tests it ran, and zero counts as a failure, not a pass; a new check or regression test was seen failing once before its pass is trusted; negative/security paths included; failures reproducible; residual risk visible.
 
 ## 14. Quality / Fatal Gates
 Common protocol §9 applies, plus:

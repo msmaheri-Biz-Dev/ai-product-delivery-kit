@@ -63,8 +63,8 @@ Common protocol §4 applies, plus:
    | clarified | **human gate**: owner approves proposal + deltas, and for risk medium/high the rollback plan (contract §5a); every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in the decision log |
    | approved | `implementation-planning` (tasks.md, plus context.md unless `Size: light`) | `aipdk advance <id> planned` succeeds |
    | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked |
-   | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | evidence recorded |
-   | verified | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
+   | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | all tasks checked and evidence recorded (the stage stays `verifying`) |
+   | verifying, evidence recorded | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
    | archived | **lessons:** what did this change teach? Look at its STATUS log (backward moves, late clarifications, gates, rollbacks) and record each lesson with `aipdk lessons add --type mistake\|improvement\|feature\|kit "<title>" --evidence "<change id / log line>"`; findings with evidence go to `aipdk known add`, open questions to `aipdk unknown add`. No lesson is a valid outcome; an invented one is not | lessons recorded or "none" in the report |
 
 4. **At every human gate**, stop and present: what was produced, the decision needed, options, your recommendation. FATAL gates follow ORCHESTRATOR step 9 exactly: ask for approval of the handling, and ask for a named risk acceptance only when the owner proceeds without full mitigation. Never infer approval from silence or a generic "ok" on a FATAL gate.
@@ -101,7 +101,7 @@ Common protocol §8 applies, plus:
 - [ ] The change and workflow were identified explicitly.
 - [ ] STATUS.md reflects reality and `aipdk validate` passes.
 - [ ] No gate was crossed without the recorded decision; a gate the owner decides carries his own words, said after he saw the proposal summary, screenshots or SQL (contract §7). His order to start, make a change or continue is not that approval.
-- [ ] The owner knows exactly what (if anything) is waiting on them.
+- [ ] The owner knows exactly what (if anything) is waiting on them, including a lessons review that `aipdk archive` or `aipdk validate` says is due.
 
 ## 14. Quality / Fatal Gates
 Common protocol §9 applies, plus:

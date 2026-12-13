@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS, parseGates, unreadGates, gatesWithoutOwnerWords, gatesNotConfirmed, openItems } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS, parseGates, unreadGates, gatesWithoutOwnerWords, gatesNotConfirmed, openItems, STAGES } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -886,4 +886,26 @@ test('v0.13.5: a gate is not closed while its condition is unconfirmed, nor by t
   newChange(root, 'quick', { risk: 'low', light: true, noSpecImpact: true });
   fs.writeFileSync(path.join(root, 'changes', 'quick', 'gates.md'), '- [resolved: owner «منتشر کن»] G1 FATAL: owner exports both phones before the release\n');
   assert.ok(validateChange(root, 'quick').errors.some((e) => /G1: resolved, but the owner has not confirmed/.test(e)));
+});
+
+test('v0.13.6: lessons in another format are reported and counted, archive tells the owner, deliver names real stages', () => {
+  const root = setup();
+  const f = path.join(root, 'LESSONS.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^## Do not repeat$/m, '## Do not repeat\n- L-002 mistake · proposed · 2026-12-05 · a check cruised 0 files. Evidence: x\n'));
+  assert.deepEqual(readLessons(root).unread, ['L-002']);
+  assert.match(validateLessons(root).warnings.join('\n'), /L-002 not read as lessons/);
+  assert.equal(lessonsReview(root).due, false);
+  assert.equal(addLesson(root, 'L-002 came back', { type: 'mistake', evidence: 'y' }), 'L-003', 'an unread id is not used again');
+  assert.deepEqual(readLessons(root).unread, ['L-002']);
+  for (let i = 1; i <= 5; i++) fs.mkdirSync(path.join(root, 'changes', 'archive', `2026-10-0${i}-c${i}`));
+  assert.match(validateLessons(root).warnings.join('\n'), /review due .* with 2 proposed/);
+  newChange(root, 'gone', { risk: 'low', light: true, noSpecImpact: true });
+  const out = [];
+  main(['archive', 'gone', '--abandon', '--apply', '--root', root], root, (l) => out.push(l));
+  assert.match(out.at(-1), /^TELL THE OWNER .*2 lesson\(s\) waiting/);
+  const skill = fs.readFileSync(new URL('../02_SKILLS/INITIATE/deliver/SKILL.md', import.meta.url), 'utf8');
+  const map = skill.split('| (none) |')[1].split('\n\n')[0];
+  const named = [...map.matchAll(/^\s*\| ([a-z /]+?)(?:,[^|]*)? \|/gm)].flatMap((m) => m[1].split(' / '));
+  assert.ok(named.length >= 6);
+  for (const s of named) assert.ok(STAGES.includes(s), `deliver names stage "${s}"`);
 });

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS, parseGates, unreadGates, gatesWithoutOwnerWords, openItems } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -115,7 +115,7 @@ test('stage rules: blocking clarification, open gate, tasks, evidence', () => {
 
   setStage(root, 'add-sharing', 'approved');
   assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open gate G1/.test(e)));
-  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n- [planned] G2 FATAL: wrong path deletes prod trip — regression test before deploy\n');
+  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: approved — owner «yes»\n- [planned] G2 FATAL: wrong path deletes prod trip — regression test before deploy\n');
   assert.deepEqual(validateChange(root, 'add-sharing').errors, []);
 
   setStage(root, 'add-sharing', 'planned');
@@ -264,7 +264,7 @@ test('v0.8.1: advance checks the stage being entered and needs a reason to go ba
   assert.equal(advanceChange(root, 'fix-z', 'clarified', { date: '2026-10-01' }).to, 'clarified');
   assert.throws(() => advanceChange(root, 'fix-z', 'approved'), /cannot enter "approved"[\s\S]*open gate G1/);
   assert.match(fs.readFileSync(sp, 'utf8'), /- Stage: clarified/, 'refused advance leaves STATUS untouched');
-  write(root, 'fix-z', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  write(root, 'fix-z', 'gates.md', '- [resolved] G1 QUALITY: approved — owner «yes»\n');
   advanceChange(root, 'fix-z', 'approved');
   // planned: tasks cite requirement ids without the REQ- prefix -> refused (the field-test case)
   planFiles(root, 'fix-z');
@@ -361,7 +361,7 @@ test('v0.9.2: advance without --next writes the usual next step; tasks without a
   newChange(root, 'move-y', { capabilities: ['trips'], noSpecImpact: true, risk: 'low' });
   write(root, 'move-y', 'proposal.md', '## Why\nx\n\n## What changes\n- a\n\n## Impact\n- Spec impact: none — refactor\n- Security / privacy: none\n- Rollback: revert the commits; no data change\n');
   advanceChange(root, 'move-y', 'clarified', { next: 'owner answers Q1' });
-  write(root, 'move-y', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  write(root, 'move-y', 'gates.md', '- [resolved] G1 QUALITY: approved — owner «yes»\n');
   advanceChange(root, 'move-y', 'approved');
   const status = fs.readFileSync(path.join(cdir(root, 'move-y'), 'STATUS.md'), 'utf8');
   assert.match(status, /- Next: write tasks\.md and context\.md/);
@@ -500,7 +500,7 @@ test('v0.10.7: board warns without a coordinator lock and lists planned gates th
   const ws = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-ws-'));
   const root = initRoot(path.join(ws, 'planner', 'delivery'));
   newChange(root, 'repeat', { noSpecImpact: true, risk: 'low' });
-  write(root, 'repeat', 'gates.md', '- [resolved] G1 QUALITY: proposal approved by owner\n- [planned] G2 QUALITY: post-code screenshots approved by owner before ship\n- [planned] G3 FATAL: regression test before deploy\n');
+  write(root, 'repeat', 'gates.md', '- [resolved] G1 QUALITY: proposal approved by owner «yes»\n- [planned] G2 QUALITY: post-code screenshots approved by owner before ship\n- [planned] G3 FATAL: regression test before deploy\n');
   const f = path.join(ws, 'aipdk-workspace.json');
   fs.writeFileSync(f, JSON.stringify({ members: [{ name: 'planner', worktree: 'planner', root: 'delivery' }] }));
   let lines = [];
@@ -527,7 +527,7 @@ test('v0.10.7: an open MATERIAL question blocks clarified; done tasks at planned
   setStage(root, 'add-sharing', 'clarified');
   assert.ok(validateChange(root, 'add-sharing').errors.some((e) => /open MATERIAL Q8/.test(e)));
   write(root, 'add-sharing', 'clarifications.md', '- [resolved] Q8 (MATERIAL): login name of the admin?\n  - Answer: admin — owner, 2026-10-03\n');
-  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  write(root, 'add-sharing', 'gates.md', '- [resolved] G1 QUALITY: approved — owner «yes»\n');
   setStage(root, 'add-sharing', 'planned');
   planFiles(root, 'add-sharing');
   write(root, 'add-sharing', 'tasks.md', '## 1. Build\n- [x] 1.1 share endpoint (REQ-TRIP-004)\n- [ ] 1.2 path guard (REQ-TRIP-002)\n\n## Evidence\n');
@@ -620,7 +620,7 @@ const approvedChange = (root, id, proposal) => {
   newChange(root, id, { capabilities: ['trips'] });
   fs.writeFileSync(path.join(cdir(root, id), 'specs', 'trips', 'spec.md'), DELTA);
   write(root, id, 'proposal.md', proposal);
-  write(root, id, 'gates.md', '- [resolved] G1 QUALITY: approved — owner\n');
+  write(root, id, 'gates.md', '- [resolved] G1 QUALITY: approved — owner «yes»\n');
 };
 
 test('v0.13.0: init adds LESSONS, KNOWLEDGE-REGISTER and DOCS-MAP once, and an older root gets them on re-run', () => {
@@ -841,4 +841,33 @@ test('v0.13.2: every option HELP shows with a value takes one; known, unknown an
   assert.match(run('unknown', 'resolve', 'U-001', '--evidence', 'wrangler.toml', '--as', 'Region is auto'), /K-002/);
   assert.match(run('lessons', 'add', 'Check the build', '--type', 'mistake', '--evidence', 'wrangler.toml'), /added L-001/);
   assert.equal(readLessons(root).entries[0].type, 'mistake');
+});
+
+test('v0.13.4: gates with notes are read, unread lines and "still owed" are errors, closing needs the owner\'s words', () => {
+  const field = '- [resolved 2026-12-09: owner «تأیید، منتشر کن»] G5 QUALITY: «عکس فیش» flow — screenshots\n- [planned] G2 FATAL (F1): rows lost\n- [open] G6 QUALITY: spike\n- [open] G6 update 2026-10-12: voice A\n';
+  assert.deepEqual(parseGates(field).map((g) => [g.state, g.id, g.sev]), [['resolved', 'G5', 'QUALITY'], ['planned', 'G2', 'FATAL'], ['open', 'G6', 'QUALITY']]);
+  assert.deepEqual(unreadGates(field), []);
+  assert.deepEqual(openItems({ gates: field }).gates.map((g) => g.id), ['G6']);
+  assert.equal(unreadGates('- [open] G3 DANGER: x\n- [done] gate two\n').length, 2);
+  const mute = (l) => gatesWithoutOwnerWords(parseGates(`- ${l}\n`)).length;
+  assert.equal(mute('[accepted] G2 QUALITY: screenshots before release'), 1);
+  assert.equal(mute('[resolved] G1 QUALITY: proposal approved by owner'), 1);
+  assert.equal(mute('[resolved] G5 QUALITY: «عکس فیش» flow, screenshots in light and dark mode approved by the owner'), 1, 'a quoted label is not his answer');
+  assert.equal(mute('[resolved] G1 QUALITY: proposal approved by owner — owner 2026-12-13 «بله، G1 تأیید است»'), 0);
+  assert.equal(mute('[resolved] G1 QUALITY: approved by owner (D-018)'), 0);
+  assert.equal(mute('[resolved] G3 QUALITY: security review done, no findings'), 0, 'not his decision');
+
+  const root = initRoot(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-gw-')), 'delivery'));
+  newChange(root, 'quick', { risk: 'low', light: true, noSpecImpact: true });
+  const dir = path.join(root, 'changes', 'quick');
+  const gates = (s) => fs.writeFileSync(path.join(dir, 'gates.md'), s);
+  gates('- [resolved] G1 QUALITY: proposal approved by owner «ok»\n- [accepted] G2 QUALITY (still owed before release): screenshots\n');
+  assert.ok(validateChange(root, 'quick').errors.some((e) => /G2: accepted, but its own text says it is still owed/.test(e)));
+  gates('- [resolved] G1 QUALITY: proposal approved by owner\n');
+  const st = path.join(dir, 'STATUS.md');
+  fs.writeFileSync(st, fs.readFileSync(st, 'utf8').replace(/^- Stage:.*$/m, '- Stage: clarified'));
+  fs.writeFileSync(path.join(dir, 'proposal.md'), '## Why\nx\n\n- Spec impact: none — copy only\n- Rollback: revert the commits; no data change\n');
+  assert.throws(() => advanceChange(root, 'quick', 'approved'), /G1 \(resolved\) closed without the owner's words/);
+  gates('- [resolved] G1 QUALITY: proposal approved by owner — owner 2026-12-13 «بله، تأیید است», shown: summary\n');
+  assert.equal(advanceChange(root, 'quick', 'approved').to, 'approved');
 });

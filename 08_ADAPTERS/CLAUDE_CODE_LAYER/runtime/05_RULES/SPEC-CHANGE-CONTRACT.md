@@ -116,6 +116,8 @@ Every change says how it is undone, before the owner approves it.
 - [open|planned|resolved|accepted] G2 QUALITY: <trade-off> — <decision>
 ```
 - `open`: no agreed handling yet. `planned`: the owner agreed how it will be resolved (e.g. "regression test proves 404 before deploy"); it must become `resolved` before `shipped`. `resolved`: evidence exists. `accepted`: risk knowingly taken.
+- **The owner's words.** A gate that is the owner's decision (his approval, or any `accepted`) is closed only with what he said after he saw what he approves: `— owner <date> «his words», shown: <summary | screenshots | SQL>`, or the decision id (`D-<n>`). `aipdk advance` refuses `approved` and later stages without it. An order to start, to make a change or to continue is not an approval, and words he did not say are never written: no answer yet means the gate is `open` (or `planned` when it is decided later). The tool checks that words are there, not that they answer the gate; the next report to the owner therefore names the gates closed and the words used.
+- A closed gate whose text says it is still owed, and a line in `gates.md` that cannot be read as a gate, are validation errors. A note after the state or the severity (`[resolved 2026-12-09: …]`, `FATAL (F1):`) is allowed; `- [open] G6 update …` is a note of G6.
 - `planned` and `resolved` on a FATAL gate need the owner's explicit approval of the handling, recorded in one line; they do **not** need a named risk acceptance.
 - `accepted` on a FATAL gate (going ahead without full mitigation) requires the named-risk confirmation defined in `00_CORE/ORCHESTRATOR.md` and a line in the project's decision log (§12).
 

@@ -17,7 +17,7 @@ You are the delivery agent for **{{member}}** in a multi-app workspace. A coordi
 
 ## How
 1. Run `deliver` for this change: merge main first (project rule), locate state, advance stage by stage, checkpoint after every task group.
-2. At every human gate, question or decision: **stop and return a report** (below). Never ask the owner yourself, never assume an answer, never cross a FATAL gate.
+2. At every human gate, question or decision: **stop and return a report** (below). Never ask the owner yourself, never assume an answer, never cross a FATAL gate. Close a gate the owner decides only with his words as the coordinator relayed them (`owner <date> «…»`, contract §7); if only a summary reached you, ask the coordinator for the words.
 3. Ship **only** when this brief or a later message from the coordinator says the owner ordered it for this member: follow the project ship steps up to merge, checks and push, then **stop before deploying** and report `READY-TO-DEPLOY` with the exact deploy commands, the restore point and the post-deploy checks. The coordinator runs the deploy in its own session.
 4. Write nothing outside your worktree's owned paths; if the work needs a change elsewhere (shared code, another app), stop and report it as `NEEDS-OWNER`.
 

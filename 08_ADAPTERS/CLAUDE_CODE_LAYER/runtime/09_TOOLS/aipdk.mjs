@@ -129,7 +129,21 @@ export function parseStatus(text) {
 export const parseDeps = (v) => (!v || /^(none|n\/a|-)$/i.test(v.trim()) ? [] : v.split(/[,\s]+/).map((x) => x.replace(/`/g, '')).filter(Boolean));
 export const parseItems = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
 export const parseTasks = (text) => parseItems(text, /^\s*- \[( |x|X)\] (\S+) (.*)$/).map((m) => ({ done: m[1] !== ' ', num: m[2], text: m[3] }));
-export const parseGates = (text) => parseItems(text, /^- \[(\w+)\] (G\d+) (FATAL|QUALITY):/).map((m) => ({ state: m[1], id: m[2], sev: m[3] }));
+/** A gate line; a note after the state ("[resolved 2026-12-09: …]") or the severity ("FATAL (F1):") is read, not a reason to skip the gate. */
+const GATE_LINE = /^- \[(\w+)([^\]]*)\] (G\d+) (FATAL|QUALITY)\b([^:]*):\s*(.*)$/;
+export const parseGates = (text) => parseItems(text, GATE_LINE).map((m) => ({ state: m[1], id: m[3], sev: m[4], note: `${m[2]} ${m[5]}`.trim(), text: m[6] }));
+/** Lines that look like a gate but are not read as one; "G6 update …" notes of a gate that has its own line are fine. */
+export function unreadGates(text) {
+  const ids = new Set(parseGates(text).map((g) => g.id));
+  return lines(stripComments(text ?? '')).filter((l) => /^\s*[-*] \[[^\]]*\]/.test(l) && !GATE_LINE.test(l))
+    .filter((l) => { const u = /^- \[\w+[^\]]*\] (G\d+) (update|note)\b/i.exec(l); return !(u && ids.has(u[1])); });
+}
+const isClosed = (g) => g.state === 'resolved' || g.state === 'accepted';
+/** The owner's own words near his name, or a decision-log id. */
+const OWNER_WORDS = /(\bowner\b|مالک)[^«"“\n]{0,80}[«"“][^»"”]{2,}[»"”]|[«"“][^»"”]{2,}[»"”][^\n]{0,25}(\bowner\b|مالک)|\bD-\d+/i;
+const OWNER_DECIDES = /(approv|accept|confirm)[^.;]{0,60}\bowner\b|\bowner\b[^.;]{0,40}(approv|accept|confirm)|(تأیید|پذیرش)[^.;]{0,40}مالک/i;
+/** Closed gates that are the owner's decision but carry neither his words nor a decision id. */
+export const gatesWithoutOwnerWords = (gates) => gates.filter((g) => isClosed(g) && (g.state === 'accepted' || OWNER_DECIDES.test(`${g.note} ${g.text}`)) && !OWNER_WORDS.test(`${g.note} ${g.text}`));
 export const parseClarifications = (text) => parseItems(text, /^- \[(\w+)\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):/).map((m) => ({ state: m[1], id: m[2], cls: m[3] }));
 
 // ---------- root discovery ----------
@@ -269,6 +283,8 @@ export function validateChange(root, id, { asStage } = {}) {
   clar.filter((q) => !['open', 'resolved'].includes(q.state)).forEach((q) => E(`${q.id}: state must be open|resolved`));
   const gates = parseGates(c.gates);
   gates.filter((g) => !['open', 'planned', 'resolved', 'accepted'].includes(g.state)).forEach((g) => E(`${g.id}: state must be open|planned|resolved|accepted`));
+  unreadGates(c.gates).forEach((l) => E(`gates.md: not read as a gate, so nothing checks it: "${l.trim().slice(0, 90)}" — write "- [open|planned|resolved|accepted] G<n> FATAL|QUALITY: …"`));
+  gates.filter((g) => isClosed(g) && /still (owed|open|pending|needed)|not yet (shown|approved|done|checked)|هنوز (لازم|مانده|باز)/i.test(`${g.note} ${g.text}`)).forEach((g) => E(`${g.id}: ${g.state}, but its own text says it is still owed — a gate decided later is "planned"`));
   if (c.gates != null && !gates.length && !/none identified/i.test(c.gates)) W('gates.md lists no gates (write "- none identified — <reason>" if intentional)');
   if (at('approved')) gates.filter((g) => g.state === 'open').forEach((g) => E(`approved+ with open gate ${g.id} (${g.sev})`));
   if (at('shipped')) gates.filter((g) => g.state === 'planned').forEach((g) => E(`shipped+ with gate ${g.id} still planned — resolve it first`));
@@ -551,6 +567,10 @@ export function advanceChange(root, id, stage, { reason, next, date = today() } 
   if (back && !reason) throw new Error(`"${from}" → "${stage}" moves backward; pass --reason "<why>"`);
   const v = validateChange(root, id, { asStage: stage });
   if (v.errors.length) throw new Error(`cannot enter "${stage}":\n  ${v.errors.join('\n  ')}`);
+  if (!back && STAGES.indexOf(stage) >= STAGES.indexOf('approved')) {
+    const mute = gatesWithoutOwnerWords(parseGates(loadChange(root, id).gates));
+    if (mute.length) throw new Error(`cannot enter "${stage}": ${mute.map((g) => `${g.id} (${g.state})`).join(', ')} closed without the owner's words. Write what he said after he saw it: "— owner <date> «his words», shown: <summary | screenshots | SQL>", or the decision id (D-<n>). An order to start, to make a change or to continue is not an approval. If he has not answered this gate, set it to "open" (or "planned" when it is decided later) and ask him; never write words he did not say.`);
+  }
   const eol = eolOf(s);
   s = s.replace(/^- Stage:.*$/m, `- Stage: ${stage}`);
   s = s.replace(/^- Next:.*$/m, `- Next: ${next ?? DEFAULT_NEXT[stage]}`);
@@ -966,9 +986,10 @@ export function parseArgs(argv) {
 export function openItems(c) {
   const grab = (text, re) => lines(stripComments(text ?? '')).map((l) => re.exec(l)).filter(Boolean);
   const questions = grab(c.clar, /^- \[open\] (Q\d+) \((BLOCKING|MATERIAL|NON-BLOCKING)\):\s*(.*)$/).map((m) => ({ id: m[1], cls: m[2], text: m[3] }));
-  const gates = grab(c.gates, /^- \[open\] (G\d+) (FATAL|QUALITY):\s*(.*)$/).map((m) => ({ id: m[1], sev: m[2], text: m[3] }));
+  const all = parseGates(c.gates);
+  const gates = all.filter((g) => g.state === 'open').map(({ id, sev, text }) => ({ id, sev, text }));
   // planned gates the owner still has to approve or check later (screenshots after code, SQL before a migration)
-  const later = grab(c.gates, /^- \[planned\] (G\d+) (FATAL|QUALITY):\s*(.*)$/).filter((m) => /\bowner\b/i.test(m[3]) && /approv|check|confirm|sees|runs/i.test(m[3])).map((m) => ({ id: m[1], sev: m[2], text: m[3] }));
+  const later = all.filter((g) => g.state === 'planned' && /\bowner\b/i.test(g.text) && /approv|check|confirm|sees|runs/i.test(g.text)).map(({ id, sev, text }) => ({ id, sev, text }));
   return { questions, gates, later };
 }
 

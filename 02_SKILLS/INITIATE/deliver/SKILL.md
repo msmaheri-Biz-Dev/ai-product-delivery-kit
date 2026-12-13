@@ -100,7 +100,7 @@ Common protocol §8 applies, plus:
 
 - [ ] The change and workflow were identified explicitly.
 - [ ] STATUS.md reflects reality and `aipdk validate` passes.
-- [ ] No gate was crossed without the recorded decision.
+- [ ] No gate was crossed without the recorded decision; a gate the owner decides carries his own words, said after he saw the proposal summary, screenshots or SQL (contract §7). His order to start, make a change or continue is not that approval.
 - [ ] The owner knows exactly what (if anything) is waiting on them.
 
 ## 14. Quality / Fatal Gates

@@ -949,11 +949,14 @@ export function planFiles(root, id, date = today()) {
 }
 
 // ---------- CLI ----------
-function parseArgs(argv) {
+/** Options that take a value; every `--x "…"` or `--x <…>` in HELP must be here (a test compares them). */
+export const VALUE_OPTIONS = ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session', 'listen',
+  'evidence', 'as', 'why', 'how', 'type', 'observation', 'factor', 'proposal', 'check', 'destination'];
+export function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
-    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session', 'listen'].includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
+    if (x.startsWith('--')) { const k = x.slice(2); const nx = argv[i + 1]; if (nx != null && !nx.startsWith('--') && VALUE_OPTIONS.includes(k)) { a[k] = nx; i++; } else a[k] = true; } else a._.push(x);
   }
   return a;
 }
@@ -1143,7 +1146,7 @@ export function boardWorkspace(file, { gitInfo = true, now = Date.now() } = {}) 
 
 const age = (min) => (min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min}m`);
 
-const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
+export const HELP = `aipdk — AI Product Delivery Kit spec/change tool (05_RULES/SPEC-CHANGE-CONTRACT.md)
 Created by ${CREATOR}
 
 Usage: node aipdk.mjs <command> [options]

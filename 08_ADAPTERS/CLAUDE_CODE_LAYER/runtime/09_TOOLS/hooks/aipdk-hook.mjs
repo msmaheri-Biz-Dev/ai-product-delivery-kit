@@ -3,10 +3,13 @@
 // Reads the hook event as JSON on stdin; prints a JSON decision on stdout (or nothing to allow).
 //   node aipdk-hook.mjs pre-bash   PreToolUse on Bash and context-mode ctx_execute/ctx_execute_file/ctx_batch_execute: production D1 needs the owner; no skipped git hooks; no force-push
 //   node aipdk-hook.mjs pre-edit   PreToolUse on Edit/Write/MultiEdit: INBOX.md only through `aipdk inbox`
+//   both pre-* modes also warn (never block) when code changes while no change is open
 //   node aipdk-hook.mjs stop       Stop: no finishing a turn while a delivery root this session changed fails `aipdk validate`
 //   node aipdk-hook.mjs session-start   SessionStart (plugin): tell the agent where the Kit runtime and CLI are
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange, activeChanges } from '../aipdk.mjs';
@@ -50,6 +53,44 @@ export function preEdit(input) {
 }
 
 const git = (cwd, args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+
+/** Product code: everything in the app folder except the delivery root, documents and agent or git settings. */
+const isCode = (rel) => !!rel && !/^(\.\.|delivery\/|docs\/|\.claude\/|\.git|\.vscode\/)/.test(rel) && !/\.(md|mdx|txt)$/i.test(rel);
+const slash = (p) => p.replace(/\\/g, '/');
+
+/** Uncommitted code files of the app around a delivery root; null when git cannot tell or a change was just archived with them. */
+export function uncommittedCode(root) {
+  const tree = path.dirname(root);
+  const out = git(tree, ['status', '--porcelain', '-z', '--', '.']);
+  if (out == null) return null;
+  const prefix = (git(tree, ['rev-parse', '--show-prefix']) ?? '').trim();
+  const rels = out.split('\0').filter((l) => /^[ MADRCU?!]{2} /.test(l)).map((l) => l.slice(3)).map((f) => (f.startsWith(prefix) ? f.slice(prefix.length) : f));
+  if (rels.some((f) => f.startsWith('delivery/changes/'))) return null; // a change is being archived or removed in the same commit
+  return rels.filter(isCode);
+}
+
+/** One warning per session, branch and commit; the state is a small file in the temp folder. */
+function warnedOnce(session, root, stateDir) {
+  const head = `${(git(path.dirname(root), ['rev-parse', '--abbrev-ref', 'HEAD']) ?? '').trim()}@${(git(path.dirname(root), ['rev-parse', 'HEAD']) ?? '').trim()}`;
+  const file = path.join(stateDir, `aipdk-no-change-${createHash('sha1').update(`${session}|${root}|${head}`).digest('hex').slice(0, 16)}`);
+  if (fs.existsSync(file)) return true;
+  try { fs.writeFileSync(file, ''); } catch { /* cannot remember: warn anyway */ }
+  return false;
+}
+
+/**
+ * Code changes while the app's delivery root has no open change: tell the agent once, and let the tool run. With an Edit or
+ * Write the file decides; with a command, the uncommitted files do, so edits made by scripts are seen at the next command.
+ */
+export function noChangeWarning(input, { stateDir = os.tmpdir() } = {}) {
+  const p = input?.tool_input?.file_path;
+  const cwd = input?.cwd ?? process.cwd();
+  const root = findRoot(p ? path.dirname(path.resolve(cwd, String(p))) : cwd);
+  if (!root || activeChanges(root).length) return null;
+  const code = p ? [slash(path.relative(path.dirname(root), path.resolve(cwd, String(p))))].filter(isCode) : uncommittedCode(root);
+  if (!code?.length || warnedOnce(input?.session_id ?? '', root, stateDir)) return null;
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AIPDK: code is changing (${code.slice(0, 3).join(', ')}${code.length > 3 ? `, +${code.length - 3} more` : ''}) but ${root} has no open change. Create it now, before more code: aipdk new <id> (--light for a small one), then the proposal, acceptance criteria and gates, and the owner's approval. If the code already exists, write them from it and say so in the STATUS log. Only a typo, format, dependency or docs fix goes without a change (commit with "no-change: <reason>").` } };
+}
 
 /** Delivery roots under cwd (a workspace's members, or the nearest root) that have uncommitted changes. */
 export function changedRoots(cwd) {
@@ -138,7 +179,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     try { input = JSON.parse(raw || '{}'); } catch { /* malformed input: allow */ }
     const mode = process.argv[2];
     let res = null;
-    try { res = mode === 'pre-bash' ? preBash(input) : mode === 'pre-edit' ? preEdit(input) : mode === 'stop' ? stop(input) : mode === 'session-start' ? sessionStart(input) : null; }
+    try { res = mode === 'pre-bash' ? preBash(input) ?? noChangeWarning(input) : mode === 'pre-edit' ? preEdit(input) ?? noChangeWarning(input) : mode === 'stop' ? stop(input) : mode === 'session-start' ? sessionStart(input) : null; }
     catch { res = null; } // a hook must never break the session
     if (res) process.stdout.write(JSON.stringify(res));
   });

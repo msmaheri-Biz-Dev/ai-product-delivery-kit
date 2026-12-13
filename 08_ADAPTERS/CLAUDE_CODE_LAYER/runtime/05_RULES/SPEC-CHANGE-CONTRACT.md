@@ -177,6 +177,7 @@ Some rules are too important to rely on an agent remembering them. In Claude Cod
 - a Bash command on a production D1 database (`--remote`) always asks the owner;
 - `--no-verify`, an empty `core.hooksPath` and force-push are refused;
 - `INBOX.md` is edited only through `aipdk inbox add|take|done`;
+- code that changes while its delivery root has no open change gets a warning to the agent, once per session and commit, and is never blocked (documents, `delivery/`, `docs/` and settings do not count; edits made by scripts are seen at the next command through `git status`);
 - a turn cannot end while a delivery root with uncommitted changes fails `aipdk validate` (errors only; blocks once per turn).
 Where hooks are not enabled, the same rules hold as written rules.
 

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons } from './aipdk.mjs';
+import { initRoot, newChange, planFiles, validateChange, validateSpecs, archiveChange, mergeDelta, parseDelta, parseSpec, advanceChange, findRoot, traceRequirements, checkCommitMessage, boardWorkspace, findWorkspace, logOrderProblems, noteChange, readInbox, takeInbox, doneInbox, coordinatorStart, coordinatorCheck, membersAbout, memberActivity, statusTextOf, addInbox, main, rollbackPlan, restorePointOf, evidenceAudit, checkEvidence, evidencePath, addKnown, addUnknown, resolveUnknown, readRegister, validateRegister, addLesson, setLesson, readLessons, lessonsReview, markLessonsReviewed, kitProposal, validateLessons, HELP, VALUE_OPTIONS } from './aipdk.mjs';
 
 const BASE = `# Trips
 Code: TRIP
@@ -824,4 +824,21 @@ test('v0.13.1: a file cited by name or partial path resolves in the app; ambiguo
   const spec = fs.readFileSync(path.join(root, 'specs', 'trips', 'spec.md'), 'utf8');
   assert.match(spec, /Source: FACT — index\.js:88/, 'ambiguous stays FACT');
   assert.match(spec, /Source: INFERRED — gone\.js:4 \(demoted/);
+});
+
+test('v0.13.2: every option HELP shows with a value takes one; known, unknown and lessons work from the command line', () => {
+  const shown = new Set([...HELP.matchAll(/--([a-z-]+) ["<]/g)].map((m) => m[1]));
+  assert.ok(shown.size > 15);
+  assert.deepEqual([...shown].filter((k) => !VALUE_OPTIONS.includes(k)), []);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aipdk-val-'));
+  const root = initRoot(path.join(dir, 'delivery'));
+  fs.writeFileSync(path.join(dir, 'wrangler.toml'), 'name = "x"');
+  const run = (...args) => { const out = []; main([...args, '--root', root], dir, (l) => out.push(l)); return out.join('\n'); };
+  assert.match(run('known', 'add', 'Runs on Workers', '--evidence', 'wrangler.toml'), /added K-001/);
+  assert.match(run('unknown', 'add', 'Which region?', '--how', 'ask the owner', '--why', 'latency'), /added U-001/);
+  assert.equal(readRegister(root).unknown[0].question, 'Which region?');
+  assert.equal(readRegister(root).unknown[0].how, 'ask the owner');
+  assert.match(run('unknown', 'resolve', 'U-001', '--evidence', 'wrangler.toml', '--as', 'Region is auto'), /K-002/);
+  assert.match(run('lessons', 'add', 'Check the build', '--type', 'mistake', '--evidence', 'wrangler.toml'), /added L-001/);
+  assert.equal(readLessons(root).entries[0].type, 'mistake');
 });

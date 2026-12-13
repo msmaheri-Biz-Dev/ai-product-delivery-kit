@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای استفاده — AI Product Delivery Kit v0.13.1
+# راهنمای استفاده — AI Product Delivery Kit v0.13.2
 
 سازنده: m.s.maheri ([LinkedIn](https://www.linkedin.com/in/sadegh-maheri))
 
@@ -331,6 +331,7 @@ Source: FACT — src/routes/trips.js:88
 | دستور روی دیتابیس واقعی (`d1 ... --remote`) | همیشه از شما اجازه می‌پرسد |
 | `--no-verify`، دور زدن hookهای git، `push --force` | رد می‌شود |
 | ویرایش مستقیم `INBOX.md` | رد می‌شود؛ فقط با `aipdk inbox add/take/done` |
+| تغییر کد وقتی هیچ change بازی نیست | فقط به ایجنت هشدار می‌دهد که اول change بسازد؛ جلوی کار را نمی‌گیرد. در هر نشست و برای هر کامیت یک بار |
 | پایان نوبت ایجنت | اگر روی پوشهٔ `delivery`ای که عوض شده `aipdk validate` خطا بدهد، یک بار جلوی پایان را می‌گیرد |
 
 فعال کردنش با شماست، چون ایجنت نمی‌تواند تنظیمات مجوز خودش را عوض کند:
@@ -421,7 +422,7 @@ schtasks /Create /F /SC MINUTE /MO 1 /IT /TN "AIPDK watch" /TR "conhost.exe --he
 - **۲۱ از ۲۶ skill** یا audit عمیق شده‌اند، یا از skillهای audit‌شده ادغام شده‌اند (روش کامل آن‌ها در `references/` حفظ شده).
 - **۴ skill** روی پروژهٔ واقعی آزموده شده‌اند: `deliver`، `change-proposal` و `spec-baseline` روی Trip، و حالت change در `ux-design` روی Planner. یافته‌ها در v0.8.1 تا v0.9.0 اصلاح شده‌اند.
 - **حالت‌های جدید v0.9.0** (جهت و سیستم طراحی، `system-review`، ارزیابی امنیت و معماری، `trace`) هنوز در میدان آزموده نشده‌اند.
-- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.12.9.md`.
+- گذشتن از validate یعنی ساختار درست است و هیچ روش، gate یا مرحله‌ای در ادغام گم نشده، نه اینکه نتیجهٔ کار در دنیای واقعی تضمین شده باشد. جزئیات در `SKILL-COVERAGE-v0.13.2.md`.
 
 ## ۱۰. سؤال‌های رایج
 

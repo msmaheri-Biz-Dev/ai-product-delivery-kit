@@ -62,7 +62,7 @@ Common protocol §4 applies, plus:
    | proposed | `change-proposal` (clarify step), then `ux-design` if the change alters a user-facing flow or look (direction mode first when the product has no `DESIGN-DIRECTION.md`, unless the owner chooses the default standard) | no open BLOCKING clarification; UX spec approved when produced |
    | clarified | **human gate**: owner approves proposal + deltas, and for risk medium/high the rollback plan (contract §5a); every gate gets agreed handling (`planned` / `resolved` / `accepted`) | no `open` gate; approval in the decision log |
    | approved | `implementation-planning` (tasks.md, plus context.md unless `Size: light`) | `aipdk advance <id> planned` succeeds |
-   | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked |
+   | planned / implementing | `coding` ↔ `code-review`, task by task, ticking `tasks.md` | all tasks checked, code review recorded in Evidence |
    | verifying | `testing` (+ `security-review` if a security FATAL gate exists) | all tasks checked and evidence recorded (the stage stays `verifying`) |
    | verifying, evidence recorded | `release`: decision → deploy per project rules → verify → archive; FATAL gates before any production-data or irreversible step | shipped and archived |
    | archived | **lessons:** what did this change teach? Look at its STATUS log (backward moves, late clarifications, gates, rollbacks) and record each lesson with `aipdk lessons add --type mistake\|improvement\|feature\|kit "<title>" --evidence "<change id / log line>"`; findings with evidence go to `aipdk known add`, open questions to `aipdk unknown add`. No lesson is a valid outcome; an invented one is not | lessons recorded or "none" in the report |

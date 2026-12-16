@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.13.6
+# AI Product Delivery Kit v0.13.7
 
 Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
@@ -215,6 +215,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.13.7 — Parallel tests and recorded reviews
+- `aipdk` warns from `verifying` on when no code review is recorded; worktrees that test at the same time use their own port and server.
 
 ## v0.13.6 — Lessons from the field projects
 - A due lessons review reaches the owner at archive time; lessons in another format are no longer read as zero; migrate, list and deploy are separate commands; a check on zero files is a failure; 1280px screenshots.

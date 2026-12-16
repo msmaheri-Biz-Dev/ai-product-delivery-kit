@@ -52,7 +52,7 @@ Common protocol §6 applies.
 ## 12. Output Contract
 Common protocol §7 applies, plus:
 
-Review findings with severity, location, rationale, and required/suggested action.
+Review findings with severity, location, rationale, and required/suggested action. For a change, also one line under `tasks.md` "## Evidence": `<date> code review by <the author agent | another agent | a person>: <open findings, or "no open finding">` (or a `review.md` in the change folder when there is more to say). `aipdk` warns from `verifying` on when it is missing.
 
 ## 13. Quality Checklist
 Common protocol §8 applies, plus:

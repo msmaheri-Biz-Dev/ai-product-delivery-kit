@@ -34,7 +34,7 @@ Common protocol §4 applies.
 2. Cover happy paths, boundaries, invalid input, permissions, state transitions, retries/timeouts, dependency failures, concurrency where relevant.
 3. Select test levels deliberately: unit, component, contract, integration, end-to-end, exploratory, performance/security.
 4. Define deterministic test data and environment assumptions; avoid production personal data unless explicitly authorized.
-5. Execute tests and record reproducible failures with expected/actual evidence.
+5. Execute tests and record reproducible failures with expected/actual evidence. **Know which build you are testing:** when the tests start or reuse a local server, each worktree uses its own port and starts its own server (in Playwright: `reuseExistingServer: false` and a strict port, set through an environment variable or a config of its own). A server left on a shared port serves another worktree's or an older build, so neither its passes nor its failures count.
 6. **Test budget.** Assess the regression surface, then spend test time in this order:
    - **While working:** only the tests of the behavior being changed (one file, one title filter, one browser or device project). After a fix, rerun what failed, not everything.
    - **Full suite once,** when the change is finished and before the owner is asked to approve the release, in the background, while other work that does not touch the code goes on. It counts only for the code it ran on: record the commit and the result in Evidence. Code changed after it → rerun the affected tests; run everything again only when the change reaches shared code (data layer, auth, routing, build or test setup) or the project rules ask for it.

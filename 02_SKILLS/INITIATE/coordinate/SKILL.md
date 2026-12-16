@@ -85,7 +85,7 @@ Common protocol §8 applies, plus:
 
 - [ ] Every work item belongs to exactly one member and one change.
 - [ ] Every dependency is recorded and respected in dispatch and ship order.
-- [ ] No two workers ran in one worktree, and no two ships overlapped.
+- [ ] No two workers ran in one worktree, no two tested against one port (`testing` step 5), and no two ships overlapped.
 - [ ] Every owner decision was asked, answered and relayed to the right worker.
 
 ## 14. Quality / Fatal Gates

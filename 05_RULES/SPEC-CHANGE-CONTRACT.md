@@ -88,7 +88,7 @@ Stage transitions are forward-only except `→ abandoned`, or a documented backw
 | approved | human approval of proposal + deltas recorded (QUALITY gate); no gate in `gates.md` is `open` (each is `planned`, `resolved` or `accepted`); risk medium or high: a rollback plan (§5a) |
 | planned | `tasks.md` exists and, unless `Size: light`, `context.md`; every task cites ≥1 requirement ID or `(non-functional)` |
 | verifying | all tasks checked |
-| shipped | verification evidence recorded in `tasks.md` → `## Evidence`; no gate is `open` or `planned`; release/deploy done or `n/a` |
+| shipped | verification evidence recorded in `tasks.md` → `## Evidence`, with one line for the code review (a warning from `verifying` on when missing; not for `Size: light`); no gate is `open` or `planned`; release/deploy done or `n/a` |
 | archived | deltas merged into `specs/` by `aipdk archive` |
 
 ## 5a. Rollback plan and restore point

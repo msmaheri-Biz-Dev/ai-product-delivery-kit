@@ -909,3 +909,19 @@ test('v0.13.6: lessons in another format are reported and counted, archive tells
   assert.ok(named.length >= 6);
   for (const s of named) assert.ok(STAGES.includes(s), `deliver names stage "${s}"`);
 });
+
+test('v0.13.7: from verifying on, a change without a recorded code review is warned about', () => {
+  const root = setup();
+  const warn = (evidence, stage = 'verifying') => {
+    write(root, 'move-y', 'tasks.md', `- [x] 1.1 move (REQ-TRIP-001)\n- [x] 1.2 code review (non-functional)\n\n## Evidence\n${evidence}\n`);
+    return /no code review recorded/.test(validateChange(root, 'move-y', { asStage: stage }).warnings.join('\n'));
+  };
+  newChange(root, 'move-y', { risk: 'low', capabilities: ['trips'] });
+  assert.equal(warn('- 206 unit tests pass; screenshots in review/invoices/'), true, 'a screenshots folder is not a review');
+  assert.equal(warn('<!-- code review -->'), true);
+  assert.equal(warn('- nothing yet', 'implementing'), false);
+  assert.equal(warn('- 2026-12-16 code review by the same agent: no open finding'), false);
+  assert.equal(warn('- ۱۴۰۵ بازبینی کد: بدون مورد باز'), false);
+  write(root, 'move-y', 'review.md', '# Review\n');
+  assert.equal(warn('- tests pass'), false);
+});

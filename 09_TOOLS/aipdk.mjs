@@ -237,6 +237,9 @@ function loadChange(root, id, dir = path.join(root, 'changes', id)) {
 }
 
 /** Validate a change. `asStage` checks the conditions of a stage the change is about to enter. */
+/** An Evidence line that records a code review (a "review/" screenshots folder is not one). */
+const REVIEW_RECORD = /\b(?:code|self|peer)[- ]review|\breviewed by\b|بازبینی کد/i;
+
 export function validateChange(root, id, { asStage } = {}) {
   const errors = [], warnings = [];
   const E = (m) => errors.push(`${id}: ${m}`), W = (m) => warnings.push(`${id}: ${m}`);
@@ -335,6 +338,7 @@ export function validateChange(root, id, { asStage } = {}) {
       if (!hasContent(ev)) E('shipped+ requires content under tasks.md "## Evidence"');
     }
     if (at('planned') && st.size !== 'light' && tasks.length && !/aipdk(\.mjs)?\s+trace|`trace --change/.test(c.tasks)) W('tasks.md has no `aipdk trace --change <id>` step (implementation-planning; contract §13)');
+    if (['verifying', 'shipped'].includes(st.stage) && st.size !== 'light' && tasks.length && !fs.existsSync(path.join(changeDir(root, id), 'review.md')) && !REVIEW_RECORD.test(stripComments(/## Evidence\s*\n([\s\S]*)$/.exec(c.tasks)?.[1] ?? ''))) W('no code review recorded — run code-review and write one line under tasks.md "## Evidence" (who reviewed, findings or "no open finding"), or a review.md');
   }
   // token budgets (COMMON-PROTOCOL §13): warnings; --strict turns them into errors
   const budgets = loadBudgets(root);

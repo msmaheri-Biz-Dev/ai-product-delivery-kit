@@ -49,7 +49,7 @@ handoff; lessons-learned.
 1. **Project rules first.** Read the project's agent rules (CLAUDE.md / AGENTS.md / runbooks): exact deploy command, which targets need redeploy, what requires owner confirmation, what is forbidden. They override Kit defaults; Kit gates still apply.
 2. **Pre-flight (all must pass, else stop):**
    - candidate = the reviewed commit (hash recorded), working tree clean, checks green on that commit;
-   - `aipdk deploy start <production host>` succeeded: no other session is deploying and the candidate contains the live commit;
+   - `aipdk deploy wait` gave this session its turn and `aipdk deploy start <production host> --token <turn>` succeeded: no other session is deploying and the candidate contains the live commit;
    - release decision is GO (from `release-management`) or the change is low-risk with no FATAL gate;
    - config/secrets present — checked by name only, values never printed;
    - migrations: restore point taken and recorded if any FATAL data gate exists.

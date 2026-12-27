@@ -1,4 +1,4 @@
-# AI Product Delivery Kit v0.14.0
+# AI Product Delivery Kit v0.15.0
 
 Created by **m.s.maheri** · [LinkedIn](https://www.linkedin.com/in/sadegh-maheri)
 
@@ -215,6 +215,9 @@ node 09_TOOLS/build.mjs          # regenerate the Claude layer after editing 02_
 node 09_TOOLS/validate.mjs       # all release checks (sections, SKILL-MAP, RAG, CLI tests, frozen baseline, layer drift)
 ```
 `09_TOOLS/validate.ps1` and `09_TOOLS/package.ps1` wrap these on Windows.
+
+## v0.15.0 — Release queue
+- `aipdk deploy wait`: sessions that share a site queue for it and are woken when it is their turn, so the owner orders a release once and never carries messages between sessions. The hook accepts only a deploy started from the same worktree.
 
 ## v0.14.0 — One deploy at a time per site
 - `aipdk deploy start|done|abort|status`: a deploy lock shared by all worktrees, and a refusal when the candidate lacks the commit that is live. It works without a coordinator; the hook refuses known deploy commands without it. A shipped commit goes to main at once.

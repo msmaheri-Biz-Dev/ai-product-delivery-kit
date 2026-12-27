@@ -1000,7 +1000,7 @@ export function planFiles(root, id, date = today()) {
 // ---------- CLI ----------
 /** Options that take a value; every `--x "…"` or `--x <…>` in HELP must be here (a test compares them). */
 export const VALUE_OPTIONS = ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session', 'listen',
-  'evidence', 'as', 'why', 'how', 'type', 'observation', 'factor', 'proposal', 'check', 'destination', 'live', 'main', 'rollback', 'take-over'];
+  'evidence', 'as', 'why', 'how', 'type', 'observation', 'factor', 'proposal', 'check', 'destination', 'live', 'main', 'rollback', 'take-over', 'token', 'minutes'];
 export function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -1253,7 +1253,9 @@ Usage: node aipdk.mjs <command> [options]
   go [--workspace <file>]           start one headless coordinator round (claude -p, auto mode) in the workspace folder:
                                     inbox, dispatch, workers; no merge, ship, deploy or production; questions and the
                                     report go to Telegram. One at a time (.aipdk-go.json); output in .aipdk-go.log
-  deploy start <host> [--change <id>] [--live <commit> | --first] | done <host> <token> | abort <host> <token> | status
+  deploy wait <host> --change <id>  queue for the site and block until it is this change's turn (run it in the background):
+                                    exit 0 your turn, 4 still waiting (run again), 5 a stuck deploy needs the owner
+  deploy start <host> [--token <turn>] [--change <id>] [--live <commit> | --first] | done <host> <token> | abort <host> <token> | status
                                     one deploy at a time per site, shared by all worktrees of the clone: start takes the lock
                                     and exits 3 when another session is deploying, or when the commit that is live is not in
                                     yours; done records what is live and says when main lacks it; it runs no deploy itself.

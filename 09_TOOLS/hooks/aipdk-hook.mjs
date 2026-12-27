@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange, activeChanges, parseStatus } from '../aipdk.mjs';
-import { deployState } from '../deploy.mjs';
+import { deployingHere } from '../deploy.mjs';
 
 const ask = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } });
 const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
@@ -57,8 +57,8 @@ function checkDeploy(cmd, cwd) {
   if (process.platform === 'win32') dir = dir.replace(/^\/([a-zA-Z])\//, '$1:/');
   dir = path.resolve(cwd, dir);
   if (!findRoot(dir) || git(dir, ['rev-parse', '--git-dir']) == null) return null;
-  if (deployState(dir).some((s) => s.lock)) return null;
-  return deny('No deploy is started. Run `aipdk deploy start <production host> --change <id>` first: it checks that no other session is deploying and that your commit contains what is live now. After the smoke checks: `aipdk deploy done`.');
+  if (deployingHere(dir)) return null;
+  return deny('No deploy is started from this worktree. Run `aipdk deploy wait <production host> --change <id>` in the background; when it says YOUR TURN, merge what is live, test, and run `aipdk deploy start`. Another session\'s turn does not count for you. After the smoke checks: `aipdk deploy done`.');
 }
 
 /** Commands the project rules never allow silently, whichever tool runs them; a deny anywhere beats an ask. */

@@ -9,6 +9,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import * as notify from './notify.mjs';
 import { usageMain, loadWorkspace, boardLines } from './usage.mjs';
+import { deployMain } from './deploy.mjs';
 
 export const STAGES = ['proposed', 'clarified', 'approved', 'planned', 'implementing', 'verifying', 'shipped', 'archived', 'abandoned'];
 export const WORKFLOWS = ['change-to-production', 'feature-to-production', 'bug-to-fix', 'idea-to-product', 'idea-to-product-fast', 'knowledge-base-to-rag'];
@@ -999,7 +1000,7 @@ export function planFiles(root, id, date = today()) {
 // ---------- CLI ----------
 /** Options that take a value; every `--x "…"` or `--x <…>` in HELP must be here (a test compares them). */
 export const VALUE_OPTIONS = ['root', 'workflow', 'capability', 'date', 'risk', 'reason', 'for', 'next', 'tests', 'message', 'file', 'change', 'workspace', 'depends', 'log', 'note', 'agent', 'member', 'projects', 'session', 'listen',
-  'evidence', 'as', 'why', 'how', 'type', 'observation', 'factor', 'proposal', 'check', 'destination'];
+  'evidence', 'as', 'why', 'how', 'type', 'observation', 'factor', 'proposal', 'check', 'destination', 'live', 'main', 'rollback', 'take-over'];
 export function parseArgs(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -1252,6 +1253,11 @@ Usage: node aipdk.mjs <command> [options]
   go [--workspace <file>]           start one headless coordinator round (claude -p, auto mode) in the workspace folder:
                                     inbox, dispatch, workers; no merge, ship, deploy or production; questions and the
                                     report go to Telegram. One at a time (.aipdk-go.json); output in .aipdk-go.log
+  deploy start <host> [--change <id>] [--live <commit> | --first] | done <host> <token> | abort <host> <token> | status
+                                    one deploy at a time per site, shared by all worktrees of the clone: start takes the lock
+                                    and exits 3 when another session is deploying, or when the commit that is live is not in
+                                    yours; done records what is live and says when main lacks it; it runs no deploy itself.
+                                    On the owner's word only: --rollback "…" (an older version), --take-over "…" (a dead session)
   coordinator start | check <token> | (no argument: show)
                                     one coordinator per workspace: start takes over (newest wins) and prints
                                     a token; check exits 3 when another session has taken over
@@ -1331,6 +1337,7 @@ export function main(argv = process.argv.slice(2), cwd = process.cwd(), out = co
     out(startHeadlessRound(f).text);
     return 0;
   }
+  if (cmd === 'deploy') return deployMain(a, out, cwd);
   if (cmd === 'coordinator') {
     const f = findWorkspace(cwd, typeof a.workspace === 'string' ? a.workspace : undefined);
     if (!f) { out('no aipdk-workspace.json found'); return 2; }

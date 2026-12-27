@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAYER = path.join(KIT, '08_ADAPTERS', 'CLAUDE_CODE_LAYER');
 export const RUNTIME_DIRS = ['00_CORE', '01_PERSONAS', '03_WORKFLOWS', '04_TEMPLATES', '05_RULES'];
-export const RUNTIME_TOOLS = ['09_TOOLS/aipdk.mjs', '09_TOOLS/hooks/commit-msg', '09_TOOLS/hooks/aipdk-hook.mjs', '09_TOOLS/notify.mjs', '09_TOOLS/usage.mjs'];
+export const RUNTIME_TOOLS = ['09_TOOLS/aipdk.mjs', '09_TOOLS/hooks/commit-msg', '09_TOOLS/hooks/aipdk-hook.mjs', '09_TOOLS/notify.mjs', '09_TOOLS/usage.mjs', '09_TOOLS/deploy.mjs'];
 export const AGENTS = ['aipdk-worker.md'];
 
 export const lf = (s) => s.replace(/\r\n/g, '\n');

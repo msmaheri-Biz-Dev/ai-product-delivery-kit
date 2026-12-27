@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code hooks for the Kit's non-negotiable rules (05_RULES/SPEC-CHANGE-CONTRACT.md §15).
 // Reads the hook event as JSON on stdin; prints a JSON decision on stdout (or nothing to allow).
-//   node aipdk-hook.mjs pre-bash   PreToolUse on Bash and context-mode ctx_execute/ctx_execute_file/ctx_batch_execute: production D1 needs the owner; no skipped git hooks; no force-push
+//   node aipdk-hook.mjs pre-bash   PreToolUse on Bash and context-mode ctx_execute/ctx_execute_file/ctx_batch_execute: production D1 needs the owner; no skipped git hooks; no force-push; no production deploy without `aipdk deploy start`
 //   node aipdk-hook.mjs pre-edit   PreToolUse on Edit/Write/MultiEdit: INBOX.md only through `aipdk inbox`
 //   both pre-* modes also warn (never block) when code changes while no change is open, or before the open change is at implementing
 //   node aipdk-hook.mjs stop       Stop: no finishing a turn while a delivery root this session changed fails `aipdk validate`
@@ -13,6 +13,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { findRoot, findWorkspace, boardWorkspace, validateSpecs, validateChange, activeChanges, parseStatus } from '../aipdk.mjs';
+import { deployState } from '../deploy.mjs';
 
 const ask = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: reason } });
 const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
@@ -38,9 +39,31 @@ function checkCommand(cmd) {
   return null;
 }
 
+const ARG = String.raw`(?:"[^"]*"|'[^']*'|[^\s;&|]+)`;
+const RUNNER = String.raw`(?:^|[\n;&|(])\s*(?:\w+=${ARG}?\s+)*(?:(?:npx|pnpx|bunx)\s+(?:-\S+\s+)*|(?:pnpm|npm|yarn)\s+(?:-\S+\s+${ARG}\s+)*(?:exec|dlx)\s+(?:--\s+)?)?`;
+const DEPLOYS = [
+  new RegExp(`${RUNNER}wrangler(?:@\\S+)?\\s+(?:pages\\s+|versions\\s+)?(?:deploy|publish)\\b(?![^\\n;&|]*--dry-run)`),
+  new RegExp(`${RUNNER}vercel(?:@\\S+)?\\b(?:(?!\\s+(?:ls|list|build|env|logs?|pull|inspect|alias|domains?|dev|link|projects?|curl|open)\\b)[^\\n;&|]*\\s(?:--prod(?![\\w-])|--target[ =]production\\b)|\\s+(?:promote|rollback)\\b(?!\\s+status))`),
+  new RegExp(`(?:^|[\\n;&|(])\\s*(?:pnpm|npm|yarn)\\s+(?:-\\S+\\s+${ARG}\\s+)*run\\s+deploy(?![\\w-])`),
+];
+/** A known production deploy command; build scripts with other names and deploys made by a git push are not seen. */
+export const isDeploy = (cmd) => DEPLOYS.some((re) => re.test(cmd));
+
+/** In a project the Kit runs, a production deploy needs the deploy lock, which also proves the live version is included. */
+function checkDeploy(cmd, cwd) {
+  if (!cwd || !isDeploy(cmd) || /\bdeploy\s+start\s/.test(cmd)) return null;
+  const to = /^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))\s*(?:&&|;|\n)/.exec(cmd);
+  let dir = to ? to[1] ?? to[2] ?? to[3] : '.';
+  if (process.platform === 'win32') dir = dir.replace(/^\/([a-zA-Z])\//, '$1:/');
+  dir = path.resolve(cwd, dir);
+  if (!findRoot(dir) || git(dir, ['rev-parse', '--git-dir']) == null) return null;
+  if (deployState(dir).some((s) => s.lock)) return null;
+  return deny('No deploy is started. Run `aipdk deploy start <production host> --change <id>` first: it checks that no other session is deploying and that your commit contains what is live now. After the smoke checks: `aipdk deploy done`.');
+}
+
 /** Commands the project rules never allow silently, whichever tool runs them; a deny anywhere beats an ask. */
 export function preBash(input) {
-  const results = commandsOf(input).map(checkCommand).filter(Boolean);
+  const results = commandsOf(input).flatMap((c) => [checkCommand(c), checkDeploy(c, input?.cwd)]).filter(Boolean);
   return results.find((r) => r.hookSpecificOutput.permissionDecision === 'deny') ?? results[0] ?? null;
 }
 

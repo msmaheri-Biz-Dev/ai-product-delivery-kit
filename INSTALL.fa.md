@@ -1,6 +1,6 @@
 <div dir="rtl">
 
-# راهنمای نصب — AI Product Delivery Kit v0.13.7
+# راهنمای نصب — AI Product Delivery Kit v0.14.0
 
 سازنده: m.s.maheri ([LinkedIn](https://www.linkedin.com/in/sadegh-maheri))
 

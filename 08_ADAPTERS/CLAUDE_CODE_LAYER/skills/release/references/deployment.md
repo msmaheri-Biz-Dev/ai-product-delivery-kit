@@ -49,6 +49,7 @@ handoff; lessons-learned.
 1. **Project rules first.** Read the project's agent rules (CLAUDE.md / AGENTS.md / runbooks): exact deploy command, which targets need redeploy, what requires owner confirmation, what is forbidden. They override Kit defaults; Kit gates still apply.
 2. **Pre-flight (all must pass, else stop):**
    - candidate = the reviewed commit (hash recorded), working tree clean, checks green on that commit;
+   - `aipdk deploy start <production host>` succeeded: no other session is deploying and the candidate contains the live commit;
    - release decision is GO (from `release-management`) or the change is low-risk with no FATAL gate;
    - config/secrets present — checked by name only, values never printed;
    - migrations: restore point taken and recorded if any FATAL data gate exists.
@@ -78,6 +79,7 @@ Stored in `tasks.md` → `## Evidence` when inside a change; otherwise in the re
 SUCCESS only when every smoke check's *actual* result matches the expected one and the observation window passed. Anything else is ROLLED BACK or PARTIAL with explicit follow-up; the change does not move to `shipped`.
 
 ### Anti-patterns
+- Deploying a branch that lacks the live version: it silently takes another change off the site (in the field 2.2.0 removed the fixes of 2.1.1 ten minutes after they went live).
 - Deploying from a dirty tree or an unreviewed merge result.
 - Deploying every app "to be safe" — or forgetting consumers of a changed shared package.
 - Printing secrets to verify them.

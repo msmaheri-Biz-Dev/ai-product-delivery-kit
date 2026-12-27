@@ -180,6 +180,7 @@ Some rules are too important to rely on an agent remembering them. In Claude Cod
 - a Bash command on a production D1 database (`--remote`) always asks the owner;
 - `--no-verify`, an empty `core.hooksPath` and force-push are refused;
 - `INBOX.md` is edited only through `aipdk inbox add|take|done`;
+- in a project with a delivery root, a known production deploy command (`wrangler deploy`, `vercel --prod|promote|rollback`, `<npm|pnpm|yarn> run deploy`) is refused while no `aipdk deploy start` holds a lock (§18); other deploy scripts, a deploy triggered by `git push` and tools the hook does not watch (PowerShell, MCP) are not seen;
 - code that changes while its delivery root has no open change gets a warning to the agent, once per session and commit, and is never blocked (documents, `delivery/`, `docs/` and settings do not count; edits made by scripts are seen at the next command through `git status`). The same warning comes when the change the branch names, or else every open change, is not at `implementing` yet;
 - a turn cannot end while a delivery root with uncommitted changes fails `aipdk validate` (errors only; blocks once per turn).
 Where hooks are not enabled, the same rules hold as written rules.
@@ -191,3 +192,11 @@ Where hooks are not enabled, the same rules hold as written rules.
 
 ## 17. Token usage ledger
 `aipdk usage record --agent <id>` (`09_TOOLS/usage.mjs`) writes `changes/<id>/USAGE.jsonl` (moves with the change on archive): one line per agent and model with numbers and ids only; usage not tied to a change goes to `USAGE-UNASSIGNED.jsonl`, the coordinator's own to `USAGE-COORDINATOR.jsonl` (both next to `aipdk-workspace.json`). TOTAL = input + output + cache-write; cache-read is reported apart. The worker brief carries the fixed line `- Change: <member>/<id>`. Never store text; the cost estimate needs the owner's `usage-prices.json` (template `04_TEMPLATES/usage-prices.json`). `aipdk board` shows a tokens line per member and for the coordinator.
+
+## 18. One deploy at a time per site
+Holds for every deploy, with or without a workspace or a coordinator: two sessions with their own worktrees still share one site.
+- `aipdk deploy start <production host> --change <id>` takes the site's lock and refuses (exit 3) when another session holds it, when tracked files are uncommitted, or when the live commit is not an ancestor of the candidate. The first time, the live commit is given with `--live <commit>`, or `--first` when nothing was ever deployed.
+- `aipdk deploy done <host> <token>` after the smoke checks records what is live; `deploy abort` keeps the record when nothing new went live. `deploy status` shows both.
+- **Every shipped commit goes to main at once.** `done` prints `MERGE NOW` and `status` prints `NOT ON <main>` until it is there.
+- `--rollback "<words>"` (an older version on purpose) and `--take-over "<words>"` (the other session is stopped) carry the owner's words; an agent never uses them on its own judgement. A rollback on the hosting side is recorded the same way.
+- The target is always the production host name. The state lives in the git folder shared by all worktrees of a clone (`aipdk-deploy/`), so another clone, another computer or a deploy made without the command is not seen: compare the record with what the site reports.
